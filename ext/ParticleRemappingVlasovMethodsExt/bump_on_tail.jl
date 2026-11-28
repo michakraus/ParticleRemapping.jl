@@ -15,9 +15,11 @@ function ParticleRemapping.bump_on_tail_case(; N::Integer = 10_000, seed::Intege
     finally
         copy!(Random.default_rng(), state)
     end
+    # the type of a `ParticleDistribution` depends on the values of its dimensions, which
+    # inference does not see; the assertion gives the markers their concrete type
     markers = Markers(
         mod.(vec(particles.x), L) .- L / 2, vec(particles.v), vec(particles.w);
-        m = 1.0)
+        m = 1.0)::Markers{Float64, Vector{Float64}, Vector{Float64}}
     function density(x, v)
         xs = x + L / 2  # the position on VlasovMethods' interval [0, L)
         (1 - ε * cos(κ * xs)) *
