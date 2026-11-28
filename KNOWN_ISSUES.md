@@ -413,7 +413,10 @@
   `(status, error_class, failed_at, rate)`, and one that multiplies every weight by `0` with
   `R = 40` gives `(:success, NaN)` for `(status, rate)`, with `W[42] = 0.0`.
 - **kind:** found late
-- **found:** 2026-11-28
+- **found:** 2026-11-28; the fit "half the least-squares slope of `log W` over the times
+  `t ∈ [window[1], window[2]]`" of the requirement *The run without remaps, against the reference
+  rate*, and "`rate` the fit when the history reaches the window, else `nothing`" of the
+  requirement *A failure in a run* of the family P
 
 ### K29 · A remap that returns no markers makes `run_pic` throw a reduction error
 
@@ -426,16 +429,18 @@
   `Markers(Float64[], Float64[], Float64[])` throws `ArgumentError: reducing over an empty
   collection is not allowed`.
 - **kind:** found late
-- **found:** 2026-11-28
+- **found:** 2026-11-28; "`max_v` the largest `|v|` after every push and every remap" of the
+  requirement *The run with a remap every R steps* of the family P
 
 ### K30 · `bump_on_tail_case` throws `InexactError` for an `N` above `typemax(Int)`
 
 - **location:** `ext/ParticleRemappingVlasovMethodsExt/bump_on_tail.jl:14`
-- **problem:** `Int(N)` throws a raw `InexactError` for an `N` that no `Int` holds, in place of
-  the documented `ArgumentError`; such an `N` cannot be drawn in memory.
+- **problem:** `Int(N)` throws a raw `InexactError` for an `N` that no `Int` holds; such an `N`
+  cannot be drawn in memory.
 - **evidence:** `bump_on_tail_case(; N = big(2)^70)` throws `InexactError`.
 - **kind:** found late
-- **found:** 2026-11-28
+- **found:** 2026-11-28; the guard "`N < 1` or a negative seed SHALL throw `ArgumentError(…)`" of
+  the requirement *P2, the bump-on-tail run of VlasovMethods* of the family P
 
 ### K31 · The density of P1 is `NaN` for `|v|` above about `1.34e154`
 
