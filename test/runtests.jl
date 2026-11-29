@@ -18,6 +18,7 @@ if "core" in GROUPS
     @safetestset "Standard test set: reference" include("standard/reference.jl")
     @safetestset "Standard test set: family P" include("standard/pic.jl")
     @safetestset "Standard test set: family P runs" include("standard/pic_run.jl")
+    @safetestset "Standard test set: failure map" include("standard/failure_map.jl")
     @safetestset "Remapping: symplecticity condition" include("remapping/canonicity.jl")
     @safetestset "Remapping: gauge rezoning" include("remapping/gauge.jl")
     @safetestset "Remapping: gauge worked examples" include("remapping/gauge_examples.jl")
