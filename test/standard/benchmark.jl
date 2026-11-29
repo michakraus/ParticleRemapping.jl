@@ -248,6 +248,14 @@ end
     end
 end
 
+@testset "a run of P2 remaps every R = 50 steps" begin
+    plan = [(; family = :P, key = :grid_lumped, variant = :positive,
+        case = (; name = :P2, N = 2500, seed = 1234), R = 50, warmup = false)]
+    r = only(B.benchmark_rows(plan))
+    @test r.row.R == 50
+    @test [x.step for x in r.row.remaps] == [50, 100, 150, 200, 250]
+end
+
 # W rows built in the test: the fields that the summaries read.
 function built(key, T, seed, class, strength)
     (; family = :W, key, variant = :positive, case = (; N = 144, T, seed, V = 3.0),
@@ -308,6 +316,15 @@ end
     @test [x.seeds for x in B.tb_table(filter(r -> r.case.seed == 0, rows))] == ["0"]
     @test Set(x.seeds for x in B.failure_map_table(filter(r -> r.case.seed == 0, rows))) ==
           Set(["0"])
+    # the strength of a rung is the mean over the seeds of the set: at seed 0 the rung 1.25 is
+    # the weaker (0.10 against 0.30), over 0:4 the rung 2.5 (0.22 against 0.42)
+    seeded = Dict((1.25, 0) => 0.10, (2.5, 0) => 0.30)
+    rows = NamedTuple[built(:projection, T, seed, T in (1.25, 2.5) ? :fit : :pass,
+                          get(seeded, (T, seed), T == 1.25 ? 0.5 : T == 2.5 ? 0.2 : 0.6))
+                      for T in rungs for seed in 0:4]
+    fm = Dict(x.seeds => x for x in B.failure_map_table(rows))
+    @test fm["0"].rung == 1.25 && fm["0"].strength ≈ 0.10
+    @test fm["0:4"].rung == 2.5 && fm["0:4"].strength ≈ 0.22
 end
 
 @testset "the failure map of C, E, S and P" begin
@@ -317,12 +334,17 @@ end
     rows = NamedTuple[c(:gauge, k, seed, k == 4 && seed == 506 ? :outside : :pass)
                       for k in (1, 2, 4, 8) for seed in 505:509]
     append!(rows, [c(:transport, k, seed, :pass) for k in (1, 2, 4, 8) for seed in 505:509])
+    # a key that fails at two orders: the first, k = 2, is its entry
+    append!(rows,
+        [c(:sliced, k, seed, k in (2, 8) && seed == 507 ? :outside : :pass)
+         for k in (1, 2, 4, 8) for seed in 505:509])
     push!(rows,
         (; family = :E, key = :sliced, variant = :positive,
             case = (; N = 144, deformed = true), R = nothing, warmup = false, V = 4.0,
             row = nothing, class = :harm, reasons = NamedTuple[], hole_weight = missing))
     fm = B.failure_map_table(rows)
-    @test length(fm) == 3
+    @test length(fm) == 4
+    @test only(filter(x -> x.family === :C && x.key === :sliced, fm)).rung == 2
     gauge = only(filter(x -> x.key === :gauge, fm))
     @test gauge.family === :C && gauge.rung == 4 && gauge.class === :outside
     @test gauge.seeds == "505 506 507 508 509"
@@ -334,11 +356,14 @@ end
 
 @testset "the weight in the holes of C" begin
     case = hole_case(; k = 2, seed = 505)
-    # one marker in each cell of the 2 × 2 checkerboard, and one beyond |v| = 1 and one beyond
-    # |x| = 1 whose clamped cell indices would name a hole
-    mk = Markers([-0.5, 0.5, -0.5, 0.5, -0.5, 1.5], [-0.5, -0.5, 0.5, 0.5, 1.5, -0.5],
-        [1.0, 2.0, 4.0, 8.0, 16.0, 32.0])
-    @test B.hole_weight(case, mk) == 2.0 + 4.0
+    # one marker in each cell of the 2 × 2 checkerboard, one beyond |v| = 1 and one at v = 1 in
+    # the hole above x = −0.5; x is periodic on [−1, 1), so x = 1.5 lies at −0.5 (no hole),
+    # x = −1.5 at 0.5 (a hole) and x = 1 at −1 (no hole), where the clamped cell indices of the
+    # unwrapped x name a hole for all three
+    mk = Markers([-0.5, 0.5, -0.5, 0.5, -0.5, -0.5, 1.5, -1.5, 1.0],
+        [-0.5, -0.5, 0.5, 0.5, 1.5, 1.0, -0.5, -0.5, -0.5],
+        [1.0, 2.0, 4.0, 8.0, 16.0, 256.0, 32.0, 64.0, 128.0])
+    @test B.hole_weight(case, mk) == 2.0 + 4.0 + 256.0 + 64.0
     k4 = hole_case(; k = 4, seed = 506)
     mk = Markers([-0.75, -0.25, 0.75, 0.99], [-0.75, -0.75, 0.25, 0.99], [
         1.0, 2.0, 4.0, 8.0])
@@ -391,4 +416,16 @@ end
         "ArgumentError: benchmark_plan needs a family")
     @test startswith(shown(ArgumentError, () -> B.main(["C", "--subset=fast"])),
         "ArgumentError: benchmark_plan needs a family")
+    # an N that no run of a family has stops the script before any run and any table
+    dir = mktempdir()
+    @test shown(ArgumentError, () -> B.main(["W", "--N=145", "--results-dir=$dir"])) ==
+          "ArgumentError: no run of the family W has N = 145"
+    @test shown(ArgumentError,
+        () -> B.main(["W", "--subset=fast", "--N=16", "--results-dir=$dir"])) ==
+          "ArgumentError: no run of the family W has N = 16"
+    @test isempty(readdir(dir))
+    # an N that the plan holds runs: the fast subset at its one size writes the four tables
+    B.main(["W", "--subset=fast", "--N=144", "--results-dir=$dir"])
+    @test sort(readdir(dir)) == ["W.csv", "failure_map.csv", "summary.csv", "tb.csv"]
+    @test length(readlines(joinpath(dir, "W.csv"))) == 24
 end

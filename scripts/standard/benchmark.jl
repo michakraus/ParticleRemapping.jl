@@ -5,7 +5,8 @@
 #     julia --startup-file=no --project=scripts scripts/standard/benchmark.jl [W|C|E|S|P ...] [--subset=full|fast|cost] [--N=<n>] [--results-dir=DIR]
 #
 # Every family runs by default (W alone for the subsets fast and cost), with --subset=full, into
-# DIR, by default results/standard/ in the package root. --N=<n> keeps the runs of n markers only.
+# DIR, by default results/standard/ in the package root. --N=<n> keeps the runs of n markers only,
+# and stops the script before any run when a family has none.
 # The output: one table <family>.csv per family, the failure map failure_map.csv and the rung T_b
 # of the basic example tb.csv when W runs, and summary.csv with one line per configuration and the
 # seeds folded. Each table starts with a line of the date, the versions and the subset.
@@ -31,12 +32,15 @@
 # - the subset cost: W at seed 0, V = 3.0 and T of (5.0, 25.0), every size and every key with
 #   :positive, each run with a warm-up, the spline at 576 at T = 5.0 only: 63 runs.
 #
-# The time, estimated from one remap per construction and case and from the cost of the measures
-# (one BLAS thread, OPENBLAS_NUM_THREADS=1, Apple M4 Max): about 5.5 h of CPU for the whole plan
-# with the integrals of the measures once per case and variant. Run one process per family and one
-# per size of W (--N=<n>), each into its own --results-dir: W at 576 takes about 1.3 h and W at
-# 900 about 1.1 h, remaps and measures; the remaps take about 1.0 h for P, 0.4 h for S, 0.1 h for
-# C and under a minute for E; the subset fast takes under a minute.
+# The time, summed over the plan from the measured time of one remap per construction and case
+# and of one evaluation of the measures (one BLAS thread, OPENBLAS_NUM_THREADS=1, Apple M4 Max):
+# about 5.5 h of CPU for the whole plan with the integrals of the measures once per case and
+# variant. Run one process per family and one per size of W (--N=<n>), each into its own
+# --results-dir: W at 576 takes about 1.3 h and W at 900 about 1.1 h, remaps and measures; the
+# remaps take about 0.3 h for W at 16 and 0.9 h for W at 144 (the projection's 140 runs with
+# :positive at 7.9 s and 10.9 s a remap at T = 5, and at 144 the spline's 140 runs at 11 s), 1.0 h
+# for P, 0.4 h for S, 0.1 h for C and under a minute for E; the measures of W at 16 and at 144 are
+# not timed per size. The subset fast takes under a minute.
 
 using ParticleRemapping
 using VlasovMethods
@@ -142,15 +146,15 @@ function build_case(e)
 end
 
 # The weight of the markers `mk` in the cells of the k × k checkerboard of [−1, 1]² with i + j
-# odd, where the represented density of the hole case is zero; a marker with |x| > 1 or |v| > 1
-# lies in no cell.
+# odd, where the represented density of the hole case is zero. x is periodic on the box
+# [−1, 1), so it is wrapped into the box first; a marker with |v| > 1 lies in no cell.
 function hole_weight(case, mk)
     k = case.parameters.k
     cell(z) = min(floor(Int, (z + 1) * k / 2), k - 1)
     sum(
         (w
         for (x, v, w) in zip(mk.x, mk.v, mk.w)
-        if abs(x) <= 1 && abs(v) <= 1 && isodd(cell(x) + cell(v)));
+        if abs(v) <= 1 && isodd(cell(periodic_wrap(x, case.L / 2)) + cell(v)));
         init = 0.0)
 end
 
@@ -485,6 +489,9 @@ function main(args = ARGS)
     families = [Symbol(a) for a in args if !startswith(a, "--")]
     isempty(families) && (families = subset === :full ? collect(FAMILIES) : [:W])
     plans = [benchmark_plan(f; subset, N) for f in families]  # every check before any run
+    for (f, plan) in zip(families, plans)
+        isempty(plan) && throw(ArgumentError("no run of the family $f has N = $N"))
+    end
     rows = NamedTuple[]
     for plan in plans
         append!(rows, benchmark_rows(plan; io = stdout))

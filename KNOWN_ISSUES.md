@@ -452,3 +452,42 @@
 - **kind:** found late
 - **found:** 2026-11-28; the form `f₀(x, v) = (1 + α cos(k x)) v² e^{−v²/2}/√(2π)` of the
   requirement *P1, the two-stream instability, on the lattice* of the family P
+
+### K32 · The failure map passes the growth rule of a run of P whose window rate is `NaN`
+
+- **location:** `src/standard/failure_map.jl:188`
+- **problem:** `_window_rate` fits `log W` on the window, so a history with `W = 0` in the window
+  gives `γ = NaN`, every comparison of the growth rule is `false`, and the row has no `:growth`
+  reason, although a remap that zeroes the field destroys the growth; the decided edge "a `NaN`
+  comparison is `false`, so it passes the rule it reaches" names the rows of `run_case` only.
+- **evidence:** a row of `two_stream_case()` with `W = zeros(401)` and a `W_reference` that
+  grows at the rate `0.25` gives no reason of class `:growth`; a field energy of exactly `0`
+  does not occur in any run measured.
+- **kind:** found late
+- **found:** 2026-11-29; the decided edge "`NaN` in a measure of a row that succeeded cannot
+  occur" of the failure map
+
+### K33 · The window rate of the failure map repeats the growth rate of `run_pic`
+
+- **location:** `src/standard/failure_map.jl:84`
+- **problem:** `_window_rate` is a copy of `_growth_rate` in
+  `ext/ParticleRemappingVlasovMethodsExt/run.jl:20`, seven lines, because the failure map fits
+  its own window and the part that adds it keeps the extension's sources unchanged.
+- **evidence:** `src/standard/failure_map.jl:84-90` against
+  `ext/ParticleRemappingVlasovMethodsExt/run.jl:20-26`: the same guard on `t[end]`, the same
+  selection of the window and the same slope.
+- **kind:** defect
+- **found:** 2026-11-29; "I's and J's sources SHALL not change" of the requirement *The sources,
+  the registration and the entries*
+
+### K34 · No test sees that `benchmark_rows` passes the warm-up of an entry to `run_case`
+
+- **location:** `scripts/standard/benchmark.jl:185`
+- **problem:** a warm-up changes only the time of a row, which no test may assert, and
+  `benchmark_rows` has no seam that shows the remaps it runs, so dropping the entry's warm-up
+  from the call of `run_case` passes every test.
+- **evidence:** the mutant `warmup = warmup || e.warmup, reference)` → `warmup, reference)` at
+  the call of `run_case` survives `test/standard/benchmark.jl`.
+- **kind:** missing test
+- **found:** 2026-11-29; "No test asserts a wall time" of the requirement *The tests, the quality
+  files and the second Julia*

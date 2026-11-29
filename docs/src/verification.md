@@ -163,9 +163,10 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   `scripts/standard/benchmark.jl`, included into a module of the test: the counts of the plan of
   each family and subset and its guard; one reference per case and variant; the fast subset end
   to end, the classes of its 22 rows and its tables; three runs of P1 with a remap every 40
-  steps, each of which changes the growth rate; the failure map and `T_b` on rows built in the
-  test; the weight in the holes of C; the summary with the seeds folded; and the guards of
-  `main`.
+  steps, each of which changes the growth rate; a run of P2 with a remap every 50 steps; the
+  failure map and `T_b` on rows built in the test; the weight in the holes of C, with `x`
+  periodic on the box; the summary with the seeds folded; and the guards of `main`, among them
+  the size that no run of a family has.
 - **`test/standard.jl`** (group `slow`): the [standard experiments](@ref standard-experiments):
   the densities (normalisation, constancy along the discrete characteristics, the cut of the
   represented one), the quadrants kept by the gauge rezoning and the transport and filled by the
