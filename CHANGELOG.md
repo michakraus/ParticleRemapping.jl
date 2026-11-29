@@ -158,6 +158,19 @@
   the new extension `ParticleRemappingVlasovMethodsExt` on the weak dependency VlasovMethods
   (`compat = "0.5.1"`). Tests: `test/standard/pic.jl` and `test/standard/pic_run.jl` in the group
   `core`; VlasovMethods and ReducedComplexityModeling are added to `test/Project.toml`.
+- The failure map and the benchmark of the standard test set. `FAILURE_LIMITS`, `FAILURE_KEEPS`
+  and `FAILURE_CLASSES` name the thresholds, the totals that each construction keeps and the
+  classes of a failure; `failure_reasons` and `failure_class` judge a row of `run_case` or of
+  `run_pic` by them: a remap that throws or gives a non-finite result, markers outside the box,
+  a kept total that changes, a fit or a homotopy that ends before its target, a less even box, a
+  harmful remap of the family E, and a growth rate of the family P away from the run without
+  remaps. The script `scripts/standard/benchmark.jl` runs every construction and the reference
+  on the families W, C, E, S and P with their seeds, sizes and the box sweep, or the subsets
+  `fast` and `cost`, and writes one table per family, the failure map, the rung `T_b` of the
+  basic example and a summary with the seeds folded to `results/standard/`; VlasovMethods
+  (`compat = "0.5.1"`) is added to `scripts/Project.toml`. Tests:
+  `test/standard/failure_map.jl` in the group `core`, `test/standard/benchmark.jl` in the group
+  `slow`.
 
 ### Fixed
 

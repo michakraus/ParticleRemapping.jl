@@ -452,3 +452,63 @@
 - **kind:** found late
 - **found:** 2026-11-28; the form `f₀(x, v) = (1 + α cos(k x)) v² e^{−v²/2}/√(2π)` of the
   requirement *P1, the two-stream instability, on the lattice* of the family P
+
+### K32 · The failure map passes the growth rule of a run of P whose window rate is `NaN`
+
+- **location:** `src/standard/failure_map.jl:188`
+- **problem:** `_window_rate` fits `log W` on the window, so a history with `W = 0` in the window
+  gives `γ = NaN`, every comparison of the growth rule is `false`, and the row has no `:growth`
+  reason, although a remap that zeroes the field destroys the growth; the decided edge "a `NaN`
+  comparison is `false`, so it passes the rule it reaches" names the rows of `run_case` only.
+- **evidence:** a row of `two_stream_case()` with `W = zeros(401)` and a `W_reference` that
+  grows at the rate `0.25` gives no reason of class `:growth`; a field energy of exactly `0`
+  does not occur in any run measured.
+- **kind:** found late
+- **found:** 2026-11-29; the decided edge "`NaN` in a measure of a row that succeeded cannot
+  occur" of the failure map
+
+### K33 · The window rate of the failure map repeats the growth rate of `run_pic`
+
+- **location:** `src/standard/failure_map.jl:84`
+- **problem:** `_window_rate` is a copy of `_growth_rate` in
+  `ext/ParticleRemappingVlasovMethodsExt/run.jl:20`, seven lines, because the failure map fits
+  its own window and leaves the extension's sources unchanged.
+- **evidence:** `src/standard/failure_map.jl:84-90` against
+  `ext/ParticleRemappingVlasovMethodsExt/run.jl:20-26`: the same guard on `t[end]`, the same
+  selection of the window and the same slope.
+- **kind:** defect
+- **found:** 2026-11-29; "I's and J's sources SHALL not change" of the requirement *The sources,
+  the registration and the entries*
+
+### K34 · No test sees that `benchmark_rows` passes the warm-up of an entry to `run_case`
+
+- **location:** `scripts/standard/benchmark.jl:185`
+- **problem:** a warm-up changes only the time of a row, which no test may assert, and
+  `benchmark_rows` has no seam that shows the remaps it runs, so dropping the entry's warm-up
+  from the call of `run_case` passes every test.
+- **evidence:** the mutant `warmup = warmup || e.warmup, reference)` → `warmup, reference)` at
+  the call of `run_case` survives `test/standard/benchmark.jl`.
+- **kind:** missing test
+- **found:** 2026-11-29; "No test asserts a wall time" of the requirement *The tests, the quality
+  files and the second Julia*
+
+### K35 · The Schur step of the gauge rezoning is singular to round-off when lattice columns sit on grid nodes
+
+- **location:** `src/remapping/gauge.jl:229`
+- **problem:** on `wave_case(; N = 144, T = 0)` at seed 0, four of the twelve marker columns
+  sit on nodes of the 16-node grid, so the constraint matrix `G` at `μ = 0` has rank 24 of 32,
+  the Schur matrix that the dense `\` solves is singular to round-off, and the class of the row
+  is `:pass` or `:throws` (`SingularException`) by the platform's LU kernel: CI's Julia 1 and pre
+  on ubuntu throw, Julia min and nightly on ubuntu and Apple silicon pass.
+- **evidence:** `rank(Matrix(G))` from `Remapping.gauge_constraints` at `μ = 0` is 24 of 32 on
+  `W(144, T = 0)` at seed 0 on each box `V ∈ (2.5, 3.0, 3.5, 4.0)`, 32 at seeds 1–4 and at
+  `T = 5`, 32 on `W(576, 0)` and `W(900, 0)` at seeds 0–4, and 8 on `W(16, 0)` at seed 0 and
+  16 at seeds 1–4, where `G` has 16 columns, so the Schur matrix is singular at every seed, and
+  the gauge rezoning throws on `W(16, ·)` at `V = 3.0` at every rung and seed but `T = 0` at
+  seed 4, which passes on Apple silicon; the test *the gauge rezoning's constraints on W(144)
+  at T = 0 and 5* of `test/standard/benchmark.jl` checks the ranks at 144, and CI's Julia 1 and
+  pre on ubuntu throw on the gauge row at `T = 0` of the fast subset of the benchmark (on
+  `d6980d3`; Julia min and nightly on ubuntu pass there).
+- **kind:** defect
+- **found:** 2026-11-29; the scenario *the fast subset end to end* of the benchmark of the
+  standard test set
