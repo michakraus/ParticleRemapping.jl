@@ -1,14 +1,14 @@
-# The numbers of the standard experiments: the tables of the pages "Numerical experiments" of every
-# chapter and of the comparison.
+# The numbers of the runs with remaps of the standard experiments: the sections "Remaps during the
+# run" of the pages "Numerical experiments" of every chapter.
 #
 #     julia --startup-file=no --project=scripts scripts/standard/standard_experiments.jl
 #
-# Runs every construction on the checkerboard and on the long run, with both densities, and the
-# runs with a remap after every 100 steps, about 15 minutes. The spline-projection redistribution
-# also runs its reduced sizes. Prints the return code of each fit of the projection maps with the
-# positive density, and checks every number of these rows that the pages "Numerical experiments" of
-# the projection and "Comparison" quote, with the digits they are quoted with, a number quoted as a
-# range within that range widened on each side by its width.
+# Runs the long run with a remap after every 100 steps for the projection maps with the positive
+# density and for the other constructions of those sections. Prints the return code of each fit of
+# the projection maps, and checks the outcomes of `HISTORY` that the projection page quotes, with
+# the digits they are quoted with, a number quoted as a range within that range widened on each
+# side by its width. The numbers of a single remap of the checkerboard and of the long run come
+# from the benchmark of the standard test set, scripts/standard/benchmark.jl.
 
 using ParticleRemapping
 using Printf
@@ -38,20 +38,6 @@ end
 
 # The return code of a fit by its name, with "stationary" where the stationarity test ended it.
 const stop = ParticleRemapping.Projection._fit_stop
-
-# The quoted numbers of the projection maps with the positive density, and the return code and
-# the iterations of the fit. Checkerboard: the quadrant counts, the weight in Q2 ∪ Q4 and the empty
-# cells of 64. Long run: the empty cells, the relative std, the L² difference, the change of the
-# kinetic energy and the largest |v|. No fit ends on the stationarity test, so a number whose
-# digits move when the targets move by 1e-13 relative, or on Julia 1.13 and 1.14, or that lies
-# within a tenth of a unit of a rounding boundary, is a range over those runs.
-const CHECKERBOARD = Dict(
-    :projection => (("160", "40", "165", "35"), "0.1875", "13", "MAXITERS", 20),
-    :nonseparable => (("127", "72", "128", "73"), "0.3625", "19", "MAXITERS", 5))
-const LONG_RUN = Dict(
-    :projection => (("3–6", "0.808–0.837", "0.494–0.507", "1.36–1.43", "32.4–33.4"),
-        "MAXITERS", 20),
-    :nonseparable => (("12", "1.01", "0.623", "2.144", "65.16"), "MAXITERS", 5))
 
 # The remaps after every 100 steps with the positive density: the outcomes that the runs give. In
 # each outcome, every fit lists the return codes and iterations that it ends on and the largest |v|
@@ -124,58 +110,7 @@ end
 
 checked = Dict{Symbol, Any}()
 
-println("== the checkerboard (before: quadrants (200, 0, 200, 0), 32 of 64 cells empty)")
-for variant in (:represented, :positive), key in STANDARD_METHODS
-
-    r = standard_checkerboard(key; variant)
-    if r.after === nothing
-        println(rpad("$key, $variant", 28), "fails: ", short(r.error))
-    else
-        @printf("%-28s quadrants %s, weight in Q2 ∪ Q4 %.3f, empty %d, rstd %.3f, max shift %.2f, ΔW %.1e, ΔP %.1e",
-            "$key, $variant", r.quadrants_after, r.hole_weight, r.stats_after.empty,
-            r.stats_after.rstd, r.max_shift, r.report.weight, r.report.momentum)
-        if variant === :positive && haskey(CHECKERBOARD, key)
-            @printf(", fit %s after %d", stop(r.result.info.status),
-                r.result.info.iterations)
-            checked[Symbol(:checkerboard_, key)] = r
-        end
-        println()
-    end
-end
-
-println("\n== the long run (before: 14 empty cells, rstd 0.598)")
-for variant in (:represented, :positive), key in STANDARD_METHODS
-
-    r = standard_long_time(key; variant)
-    if r.after === nothing
-        println(rpad("$key, $variant", 28), "fails: ", short(r.error))
-    else
-        s = r.stats_after
-        @printf("%-28s empty %d, min %d, max %d, rstd %.3f, L2 %.3f, ΔW %.1e, ΔK %.3g, max |v| %.3g",
-            "$key, $variant", s.empty, s.min_count, s.max_count, s.rstd, r.l2_difference,
-            r.report.weight, r.report.kinetic_energy, r.max_v)
-        if variant === :positive && haskey(LONG_RUN, key)
-            @printf(", fit %s after %d", stop(r.result.info.status),
-                r.result.info.iterations)
-            checked[Symbol(:long_, key)] = r
-        end
-        println()
-    end
-end
-
-println("\n== the spline-projection redistribution at reduced sizes")
-for N in (16, 36, 64)
-    r = standard_checkerboard(:spline; N)
-    @printf("checkerboard N = %d: quadrants %s → %s, target error %.3g\n", N,
-        r.quadrants_before, r.quadrants_after, r.result.info.target_error)
-end
-for n in (4, 6, 8)
-    r = standard_long_time(:spline; Nx = n, Nv = n)
-    @printf("long run %d × %d: empty %d → %d, target error %.3g\n", n, n,
-        r.stats_before.empty, r.stats_after.empty, r.result.info.target_error)
-end
-
-println("\n== remaps after every 100 steps (mean rstd for t ≥ 5; empty cells at t = 0, 12.5, 25)")
+println("== remaps after every 100 steps (mean rstd for t ≥ 5; empty cells at t = 0, 12.5, 25)")
 for key in (:projection, :nonseparable)
     log, error = recorded_history(key)
     for l in log
@@ -197,26 +132,7 @@ for (key, variant) in ((:gauge, :represented), (:transport, :represented),
     end
 end
 
-@testset "the quoted numbers of the projection maps, positive density" begin
-    for (key, (quadrants, weight, empty, code, iterations)) in CHECKERBOARD
-        r = checked[Symbol(:checkerboard_, key)]
-        for (x, q) in zip(r.quadrants_after, quadrants)
-            @test agrees(x, q)
-        end
-        @test agrees(r.hole_weight, weight)
-        @test agrees(r.stats_after.empty, empty)
-        @test abs(r.report.weight) < 1e-12 && abs(r.report.momentum) < 1e-12
-        @test stop(r.result.info.status) == code && r.result.info.iterations == iterations
-    end
-    for (key, (row, code, iterations)) in LONG_RUN
-        r = checked[Symbol(:long_, key)]
-        values = (r.stats_after.empty, r.stats_after.rstd, r.l2_difference,
-            r.report.kinetic_energy, r.max_v)
-        for (x, q) in zip(values, row)
-            @test agrees(x, q)
-        end
-        @test stop(r.result.info.status) == code && r.result.info.iterations == iterations
-    end
+@testset "the quoted outcomes of the remaps of the projection maps, positive density" begin
     for (key, outcomes) in HISTORY
         h = checked[Symbol(:history_, key)]
         @test any(o -> history_matches(h, o), outcomes)

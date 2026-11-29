@@ -64,10 +64,10 @@
   (`src/standard.jl`): the checkerboard of suite 5a and the long run in a two-wave field of suite
   5b, each with the density the markers represent and a positive density
   (`checkerboard_density`, `electric_wave_density`, the latter exact by the inverse of the
-  drift–kick–drift steps); `standard_method`, `standard_checkerboard`, `standard_long_time`,
-  `standard_remap_history`, `standard_wave_markers`, `STANDARD_METHODS` and `ShiftedRemap`, which
-  applies a construction on `[0, L)` to markers on `[−L/2, L/2)`. A construction that fails on a
-  marker set reports the message instead of throwing.
+  drift–kick–drift steps); `standard_method`, `standard_remap_history`,
+  `standard_wave_markers`, `STANDARD_METHODS` and `ShiftedRemap`, which applies a construction on
+  `[0, L)` to markers on `[−L/2, L/2)`. A construction that fails on a marker set reports the
+  message instead of throwing.
 - `DensityTarget`: a target of the current-quantile matching for any density function, tabulated
   per cell and branch.
 - `checkerboard_markers` (the markers of suite 5a), and `electric_wave_simulation` takes a
@@ -171,6 +171,15 @@
   (`compat = "0.5.1"`) is added to `scripts/Project.toml`. Tests:
   `test/standard/failure_map.jl` in the group `core`, `test/standard/benchmark.jl` in the group
   `slow`.
+- The results of the standard benchmark on the pages: `standard.md` defines the family P and
+  gives the failure map, the rung `T_b` of the basic example (no rung qualifies on any box), the
+  runs of the family P and the cost of one remap against `N`; the pages *Numerical experiments*
+  of the four chapters show the checkerboard as `hole_case(; k = 2)` and the long run as
+  `wave_case(; N = 900, T = 25)`, the long run on the box of the case and on the window
+  `|v| ≤ 2.25`, with the class of each row; the comparison gives the class of each construction
+  at the default point of each family. The tables of the full run that the pages quote are in
+  `docs/src/assets/standard/`, and `test/standard/results.jl` (group `slow`) checks every quoted
+  number against them and runs the fast subset again against the committed summary.
 
 ### Fixed
 
