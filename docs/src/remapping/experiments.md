@@ -31,9 +31,9 @@ deviation of the counts is 1.06.
 
 | construction | class | markers outside the box | weight in ``Q_2 \cup Q_4`` | empty cells of 64 | relative std | change of the total weight |
 |:--|:--|--:|--:|--:|--:|--:|
-| gauge rezoning | `outside` | 1 | 0 | 32 | 1.02 (1.02–1.04) | below ``10^{-10}`` |
-| transport, positive density | `pass` | 0 | 0 | 32 | 1.02 (1.01–1.04) | 0.0158 |
-| transport, represented density | `pass` | 0 | 0 | 32 | 1.02 (1.01–1.04) | 0.0158 |
+| gauge rezoning | `outside` | 1 | 0 | 32 | 1.02 (1.022–1.042) | below ``10^{-10}`` |
+| transport, positive density | `pass` | 0 | 0 | 32 | 1.02 (1.011–1.037) | 0.0158 |
+| transport, represented density | `pass` | 0 | 0 | 32 | 1.02 (1.011–1.037) | 0.0158 |
 
 The empty quadrants stay empty for both densities. In a cell with ``x \ge 0`` every marker has
 ``v \ge 0``, so the transport matches only the branch ``v \ge 0`` of the target density there,
@@ -63,8 +63,8 @@ relative standard deviation 0.598.
 
 | construction | class | markers outside the box | box: empty cells | box: relative std | window: empty cells | window: relative std | change of the total weight |
 |:--|:--|--:|--:|--:|--:|--:|--:|
-| gauge rezoning | `pass` | 0 | 29 (29–32) | 0.826 (0.826–0.860) | 13 (13–17) | 0.5585 (0.5585–0.572) | below ``10^{-10}`` |
-| transport, positive density | `pass` | 0 | 8 (4–8) | 0.611 (0.608–0.630) | 0 (0–0) | 0.389 (0.389–0.4104) | 0.195 |
+| gauge rezoning | `pass` | 0 | 29 (29–32) | 0.826 (0.826–0.860) | 13 (13–17) | 0.5585 (0.559–0.572) | below ``10^{-10}`` |
+| transport, positive density | `pass` | 0 | 8 (4–8) | 0.611 (0.608–0.630) | 0 (0–0) | 0.389 (0.389–0.410) | 0.195 |
 | transport, represented density | `evenness` | 0 | 32 (29–32) | 0.864 (0.856–0.881) | 15 (11–15) | 0.573 (0.573–0.585) | 0.00744 |
 
 The gauge rezoning spreads the speeds in each cell and sign towards an even spacing, as far as

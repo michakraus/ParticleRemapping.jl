@@ -29,7 +29,7 @@ relative standard deviation of the counts is 1.06.
 
 | | class | markers outside the box | largest ``\lvert v \rvert`` | weight in ``Q_2 \cup Q_4`` | empty cells of 64 | relative std |
 |:--|:--|--:|--:|--:|--:|--:|
-| after | `outside` | 17 | 1.05 | 0.1866 (0.1866–0.251) | 2 (0–2) | 0.60646 (0.547–0.647) |
+| after | `outside` | 17 | 1.05 | 0.1866 (0.187–0.251) | 2 (0–2) | 0.60646 (0.547–0.647) |
 
 The lifts couple the markers through their slices and move markers into the empty quadrants
 ([hole filling](@ref sliced-holes)). The squeeze then sets the weights from a kernel estimate of

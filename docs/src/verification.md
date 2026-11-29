@@ -173,8 +173,13 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
 - **`test/standard/results.jl`** (group `slow`): the [results of the benchmark](@ref standard-results)
   on the pages: every number that `standard.md`, the four pages *Numerical experiments* and the
   [comparison](@ref comparison-standard) quote from the benchmark against its line of the tables
-  of the full run in `docs/src/assets/standard/`, with the digits it is quoted with and at least
-  a tenth of a unit of its last digit from a rounding boundary; the values before a remap against
+  of the full run in `docs/src/assets/standard/`, at its place on the page: a cell of a table
+  row, whose numbers and classes are exactly the checked ones, or a phrase of the prose. A
+  single value agrees with the digits it is quoted with and, a time apart, lies at least a tenth
+  of a unit of its last digit from a rounding boundary; a range over the seeds agrees at both
+  ends with its `_min` and `_max` columns, with the decimals of the second significant digit of
+  its width; a cell whose value moves under the perturbation of the quoting rule holds only that
+  range. The values before a remap are checked against
   `case_evenness` of `hole_case(; k = 2)` and `wave_case(; N = 900, T = 25)`; the tables of
   classes of the failure map, of `T_b` and of the default points against the committed tables;
   the date and the versions of the run on every page; each threshold of

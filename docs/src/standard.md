@@ -346,8 +346,8 @@ the first remap, and every other construction leaves markers outside the box ``V
 the reference `:grid_lumped` keeps every marker in the box and loses the growth. On the sample of 900 markers of equal
 weight the run without remaps does not grow (``\gamma_{\mathrm{ref}} = -0.0161`` at seed 1), so
 the failure map judges no rate there: the gauge rezoning passes at the seeds 1 to 5 with the
-rates -0.036–0.00491, the sliced redistribution leaves markers outside the box with the rates
--0.0611–0.0105, and the projection, the non-separable stages and the spline-projection
+rates -0.036–0.005, the sliced redistribution leaves markers outside the box with the rates
+-0.061–0.010, and the projection, the non-separable stages and the spline-projection
 redistribution throw at the first remap.
 
 P2 with ``10^4`` markers at seed 1234 and a remap every 50 steps; the run without remaps grows at
@@ -379,16 +379,17 @@ open.
 
 The seconds of one remap on W at ``T = 5``, seed 0 and ``V = 3`` with the positive density,
 from the cost subset of the same run: each remap runs once before the timed one, in one process
-with one BLAS thread, on an Apple M4 Max. A remap that throws has no time of a remap.
+with one BLAS thread, on an Apple M4 Max. Each time is the measurement of one run, given with two
+significant digits. A remap that throws has no time of a remap.
 
 | construction | ``N = 16`` | ``N = 144`` | ``N = 576`` | ``N = 900`` |
 |:--|--:|--:|--:|--:|
-| kick–drift projection | 7.035 | 9.91 | 18.56 | 25.9 |
-| non-separable stages | 0.02734 | 0.158 | 0.580 | 1.19 |
-| spline-projection redistribution | 0.0213 | 10.26 | 175 | `throws` |
-| gauge rezoning | `throws` | 0.00568 | 0.0121 | 0.0207 |
-| canonical transport | ``7.54 \cdot 10^{-6}`` | ``2.2 \cdot 10^{-5}`` | ``5.3 \cdot 10^{-5}`` | ``7.6 \cdot 10^{-5}`` |
-| sliced redistribution | ``2.9 \cdot 10^{-5}`` | 0.00186 | 0.0338 | 0.0921 |
+| kick–drift projection | 7.0 | 9.9 | 19 | 26 |
+| non-separable stages | 0.027 | 0.16 | 0.58 | 1.2 |
+| spline-projection redistribution | 0.021 | 10 | ``1.8 \cdot 10^{2}`` | `throws` |
+| gauge rezoning | `throws` | 0.0057 | 0.012 | 0.021 |
+| canonical transport | ``7.5 \cdot 10^{-6}`` | ``2.2 \cdot 10^{-5}`` | ``5.3 \cdot 10^{-5}`` | ``7.6 \cdot 10^{-5}`` |
+| sliced redistribution | ``2.9 \cdot 10^{-5}`` | 0.0019 | 0.034 | 0.092 |
 
 The gauge rezoning throws at 16 markers, where its Schur matrix is singular at every seed
 (`KNOWN_ISSUES.md`, K35).

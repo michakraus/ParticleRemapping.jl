@@ -12,7 +12,8 @@ checkerboard `hole_case(; k = 2)` at its seed 505 and the long run
 method of [`case_method`](@ref ParticleRemapping.case_method) for the case. The numbers are those
 of the run of 2026-11-29, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1
 ([results of the benchmark](@ref standard-results)): the value at the default seed, and in
-parentheses the range over the five seeds of the case. The class of each row is that of the
+parentheses the range over the five seeds of the case; a cell with a range alone holds a value
+that moves under the quoting rule below. The class of each row is that of the
 [failure map](@ref standard-failure-map). The [comparison](@ref comparison-standard) sets the
 results beside those of the other constructions. The structural checks of the chapter are on the
 page [structural statements](@ref projection-checks), and the hole-filling and push experiments
@@ -22,13 +23,16 @@ The fit is GeometricSolvers' Gauss–Newton method with the `DogLeg` globalisati
 iteration budget of [`standard_method`](@ref ParticleRemapping.standard_method): 20 iterations for
 the kick–drift map and 5 for the non-separable map. Every fit of this page ends on its budget
 (`MAXITERS`), so the numbers are those after the budget, not at a minimum; the column
-``F/F_0`` gives the objective after the fit over the objective before it. The numbers of the
-benchmark are those of its run, each at least a tenth of a unit of its last digit from a rounding
-boundary, and `test/standard/results.jl` checks them against the tables of the run. A number of
-the section on remaps during the run is quoted with its digits where, with the targets moved by
-``10^{-13}`` relative and on Julia 1.13 and 1.14, it does not move at these digits and stays at
-least a tenth of a unit of its last digit from a rounding boundary; otherwise it is quoted as the
-range over these runs.
+``F/F_0`` gives the objective after the fit over the objective before it. A number of this page
+is quoted with its digits where, with the positions or the target density moved by ``10^{-13}``
+relative and on Julia 1.13 and 1.14, it does not move at these digits and stays at least a tenth
+of a unit of its last digit from a rounding boundary; otherwise it is quoted as a range. A fit
+that ends on its budget moves under that perturbation at some of its numbers, and so does the
+spline-projection redistribution at 144 markers: such a number is given only as the range over
+the five seeds of the committed summary, whose ends take the decimals of the second significant
+digit of its width. A range holds the value of another run once it is widened on each side by
+its width. A time is the measurement of one run, with two significant digits.
+`test/standard/results.jl` checks every number of the benchmark against the tables of the run.
 
 ## The checkerboard
 
@@ -54,9 +58,9 @@ With the positive density ``1/4``, both maps move markers into the empty quadran
 
 | map | class | markers outside the box | weight in ``Q_2 \cup Q_4`` | empty cells of 64 | relative std | ``F/F_0`` |
 |:--|:--|--:|--:|--:|--:|--:|
-| kick–drift, positive | `outside` | 3 | 0.180 (0.180–0.3825) | 13 (2–13) | 0.818 (0.543–0.818) | 0.621 |
+| kick–drift, positive | `outside` | 3 | 0.180 (0.18–0.38) | 13 (2–13) | 0.54–0.82 | 0.621 |
 | kick–drift, represented | `throws` | | | | | |
-| non-separable, positive | `outside` | 1 | 0.360 (0.3375–0.390) | 19 (14–20) | 0.9274 (0.7945–0.938) | 0.394 |
+| non-separable, positive | `outside` | 1 | 0.360 (0.338–0.390) | 19 (14–20) | 0.9274 (0.79–0.94) | 0.394 |
 | non-separable, represented | `throws` | | | | | |
 
 The exact weight in ``Q_2 \cup Q_4`` is ``1/2``. The total weight and the total momentum are kept
@@ -92,16 +96,17 @@ checkerboard. With the positive density:
 
 | map | class | markers outside the box | box: empty cells | box: relative std | window: empty cells | window: relative std | ``F/F_0`` | largest ``\lvert v \rvert`` |
 |:--|:--|--:|--:|--:|--:|--:|--:|--:|
-| kick–drift, positive | `outside` | 225 (211–236) | 11 (5–11) | 1.00 (0.887–1.0155) | 5 (3–6) | 0.813 (0.7314–0.89345) | 0.263 | 33.0 |
+| kick–drift, positive | `outside` | 211–236 | 5–11 | 0.89–1.02 | 3–6 | 0.73–0.89 | 0.25–0.39 | 33–75 |
 | kick–drift, represented | `throws` | | | | | | | |
-| non-separable, positive | `outside` | 219 (209–221) | 11 (8–11) | 1.15 (1.08–1.17) | 12 (9–14) | 1.01 (0.945–1.04) | 0.563 | 65.16 |
+| non-separable, positive | `outside` | 219 (209–221) | 11 (8–11) | 1.15 (1.079–1.169) | 12 (9–14) | 1.01 (0.945–1.043) | 0.563 | 65.16 |
 | non-separable, represented | `throws` | | | | | | | |
 
 Both maps leave about a quarter of the markers outside the box and spread the counts more
 unevenly than before. The velocity of a marker after the map is ``p^S / (m w^*)``, its momentum
 after the map over its mass and its target weight, so a momentum that misses its target at a
-small target weight gives a large velocity: up to 33.0 after the kick–drift map, and up to 65.16
-after the non-separable map with its ``6 \times 7 \times 3`` splines and five fit iterations.
+small target weight gives a large velocity: a largest speed of 33–75 over the five seeds after
+the kick–drift map, and up to 65.16 at seed 0 after the non-separable map with its
+``6 \times 7 \times 3`` splines and five fit iterations.
 
 ```@example projection-standard
 long = wave_case(; N = 900, T = 25)
