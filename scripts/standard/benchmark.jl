@@ -6,7 +6,7 @@
 #
 # Every family runs by default (W alone for the subsets fast and cost), with --subset=full, into
 # DIR, by default results/standard/ in the package root. --N=<n> keeps the runs of n markers only,
-# and stops the script before any run when a family has none.
+# and stops the script before any run when no family of the run has one.
 # The output: one table <family>.csv per family, the failure map failure_map.csv and the rung T_b
 # of the basic example tb.csv when W runs, and summary.csv with one line per configuration and the
 # seeds folded. Each table starts with a line of the date, the versions and the subset.
@@ -473,6 +473,21 @@ function write_benchmark(dir, rows; subset)
     paths
 end
 
+"""
+    benchmark_plans(families; subset::Symbol = :full, N = nothing)
+
+The plans of `families` by [`benchmark_plan`](@ref), as `(; families, plans)` with only the
+families that have a run: with `N`, a family without a run of `N` markers is dropped. Throws an
+`ArgumentError` when no family has a run.
+"""
+function benchmark_plans(families; subset::Symbol = :full, N = nothing)
+    plans = [benchmark_plan(f; subset, N) for f in families]
+    keep = findall(!isempty, plans)
+    isempty(keep) &&
+        throw(ArgumentError("no run of the families $(join(families, ", ")) has N = $N"))
+    (; families = collect(families)[keep], plans = plans[keep])
+end
+
 function main(args = ARGS)
     option(name) = (i = findlast(startswith("--$name="), args);
         i === nothing ? nothing : split(args[i], "="; limit = 2)[2])
@@ -488,10 +503,7 @@ function main(args = ARGS)
         joinpath(@__DIR__, "..", "..", "results", "standard"))
     families = [Symbol(a) for a in args if !startswith(a, "--")]
     isempty(families) && (families = subset === :full ? collect(FAMILIES) : [:W])
-    plans = [benchmark_plan(f; subset, N) for f in families]  # every check before any run
-    for (f, plan) in zip(families, plans)
-        isempty(plan) && throw(ArgumentError("no run of the family $f has N = $N"))
-    end
+    (; plans) = benchmark_plans(families; subset, N)  # every check before any run
     rows = NamedTuple[]
     for plan in plans
         append!(rows, benchmark_rows(plan; io = stdout))

@@ -416,13 +416,25 @@ end
         "ArgumentError: benchmark_plan needs a family")
     @test startswith(shown(ArgumentError, () -> B.main(["C", "--subset=fast"])),
         "ArgumentError: benchmark_plan needs a family")
-    # an N that no run of a family has stops the script before any run and any table
+    # an N that some families have keeps those families and drops the others, without a run
+    for (n, kept) in ((144, [:W, :E, :S]), (900, [:W, :P]))
+        p = B.benchmark_plans(collect(B.FAMILIES); subset = :full, N = n)
+        @test p.families == kept
+        @test p.plans == [B.benchmark_plan(f; subset = :full, N = n) for f in kept]
+        @test all(!isempty, p.plans)
+        @test all(e -> e.case.N == n, reduce(vcat, p.plans))
+    end
+    # an N that no family of the run has stops the script before any run and any table
     dir = mktempdir()
+    @test shown(ArgumentError, () -> B.benchmark_plans([:W]; N = 145)) ==
+          "ArgumentError: no run of the families W has N = 145"
+    @test shown(ArgumentError, () -> B.benchmark_plans(collect(B.FAMILIES); N = 145)) ==
+          "ArgumentError: no run of the families W, C, E, S, P has N = 145"
     @test shown(ArgumentError, () -> B.main(["W", "--N=145", "--results-dir=$dir"])) ==
-          "ArgumentError: no run of the family W has N = 145"
+          "ArgumentError: no run of the families W has N = 145"
     @test shown(ArgumentError,
         () -> B.main(["W", "--subset=fast", "--N=16", "--results-dir=$dir"])) ==
-          "ArgumentError: no run of the family W has N = 16"
+          "ArgumentError: no run of the families W has N = 16"
     @test isempty(readdir(dir))
     # an N that the plan holds runs: the fast subset at its one size writes the four tables
     B.main(["W", "--subset=fast", "--N=144", "--results-dir=$dir"])
