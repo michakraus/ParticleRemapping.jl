@@ -1,5 +1,6 @@
 using ParticleRemapping
 using VlasovMethods
+using LinearAlgebra: rank
 using Test
 
 # The benchmark script, included into a module of its own: its `main` runs only as the program.
@@ -132,6 +133,12 @@ end
                 @test [x.class for x in r.reasons][1:2] == [:outside, :evenness]
             elseif r.key === :sliced
                 @test r.class === :outside
+            elseif r.key === :gauge && T == 0.0
+                # the Schur step is singular to round-off here (rank G = 24 of 32, tested
+                # below), so the class depends on the platform's LU kernel (K35)
+                @test r.class in (:pass, :throws)
+                r.class === :throws &&
+                    @test occursin("SingularException", r.reasons[1].detail)
             else
                 @test r.key in (:gauge, :transport, :grid_lumped, :grid_exact)
                 @test r.class === :pass
@@ -176,11 +183,14 @@ end
         @test length(fields) == length(header)
         @test fields[icls] == "pass" || Symbol(fields[icls]) in FAILURE_CLASSES
     end
-    # the represented projection failed: its measures after the remap are empty fields
+    # the represented projection failed, and the gauge rezoning at T = 0 where its LU kernel
+    # throws: their measures after the remap are empty fields
     iout = findfirst(==("outside"), header)
     failed = [csv_fields(l) for l in lines[3:end]
               if csv_fields(l)[icls] == "throws"]
-    @test length(failed) == 4
+    gauge_throws = count(
+        r -> r.key === :gauge && r.case.T == 0.0 && r.class === :throws, rows)
+    @test length(failed) == 4 + gauge_throws
     @test all(f -> f[iout] == "", failed)
     tb = B.tb_table(rows)
     @test length(tb) == 1
@@ -201,6 +211,23 @@ end
     @test all(l -> csv_fields(l)[iruns] == "1", summary[3:end])
     @test readlines(joinpath(dir, "tb.csv"))[1] == lines[1]
     @test readlines(joinpath(dir, "failure_map.csv"))[1] == lines[1]
+    # the gauge rezoning at T = 5 has a constraint matrix of full rank: it passes on each
+    # platform of CI
+    @test only(filter(r -> r.key === :gauge && r.case.T == 5.0, rows)).class === :pass
+end
+
+@testset "the gauge rezoning's constraints on W(144) at T = 0 and 5" begin
+    # At T = 0, seed 0, four of the twelve marker columns sit on nodes of the grid, so the
+    # constraint matrix at μ = 0 has rank 24 of 32 and the Schur step is singular to round-off;
+    # at T = 5 it has full rank (K35).
+    for (T, r) in ((0.0, 24), (5.0, 32))
+        case = wave_case(; N = 144, T)
+        method = ParticleRemapping.case_method(:gauge, case; variant = :positive)
+        prob = Remapping.GaugeRezoningProblem(method, case.markers)
+        _, G = Remapping.gauge_constraints(prob, zeros(length(case.markers)))
+        @test size(G) == (32, 144)
+        @test rank(Matrix(G)) == r
+    end
 end
 
 @testset "J's finding: every remap destroys the growth of P1" begin
@@ -418,7 +445,7 @@ end
         "ArgumentError: benchmark_plan needs a family")
     # an N that some families have keeps those families and drops the others, without a run
     for (n, kept) in ((144, [:W, :E, :S]), (900, [:W, :P]))
-        p = B.benchmark_plans(collect(B.FAMILIES); subset = :full, N = n)
+        p = B.plans_of_run(collect(B.FAMILIES); subset = :full, N = n)
         @test p.families == kept
         @test p.plans == [B.benchmark_plan(f; subset = :full, N = n) for f in kept]
         @test all(!isempty, p.plans)
@@ -426,9 +453,9 @@ end
     end
     # an N that no family of the run has stops the script before any run and any table
     dir = mktempdir()
-    @test shown(ArgumentError, () -> B.benchmark_plans([:W]; N = 145)) ==
+    @test shown(ArgumentError, () -> B.plans_of_run([:W]; N = 145)) ==
           "ArgumentError: no run of the families W has N = 145"
-    @test shown(ArgumentError, () -> B.benchmark_plans(collect(B.FAMILIES); N = 145)) ==
+    @test shown(ArgumentError, () -> B.plans_of_run(collect(B.FAMILIES); N = 145)) ==
           "ArgumentError: no run of the families W, C, E, S, P has N = 145"
     @test shown(ArgumentError, () -> B.main(["W", "--N=145", "--results-dir=$dir"])) ==
           "ArgumentError: no run of the families W has N = 145"

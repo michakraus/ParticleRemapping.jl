@@ -162,7 +162,9 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
 - **`test/standard/benchmark.jl`** (group `slow`): the benchmark script
   `scripts/standard/benchmark.jl`, included into a module of the test: the counts of the plan of
   each family and subset and its guard; one reference per case and variant; the fast subset end
-  to end, the classes of its 22 rows and its tables; three runs of P1 with a remap every 40
+  to end, the classes of its 22 rows and its tables, where the gauge rezoning at `T = 0` passes
+  or throws by platform; the rank of the gauge rezoning's constraint matrix on `W(144)` at
+  `T = 0` and `5`, the cause of that platform dependence; three runs of P1 with a remap every 40
   steps, each of which changes the growth rate; a run of P2 with a remap every 50 steps; the
   failure map and `T_b` on rows built in the test; the weight in the holes of C, with `x`
   periodic on the box; the summary with the seeds folded; and the guards of `main`, among them

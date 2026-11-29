@@ -474,13 +474,13 @@ function write_benchmark(dir, rows; subset)
 end
 
 """
-    benchmark_plans(families; subset::Symbol = :full, N = nothing)
+    plans_of_run(families; subset::Symbol = :full, N = nothing)
 
 The plans of `families` by [`benchmark_plan`](@ref), as `(; families, plans)` with only the
 families that have a run: with `N`, a family without a run of `N` markers is dropped. Throws an
 `ArgumentError` when no family has a run.
 """
-function benchmark_plans(families; subset::Symbol = :full, N = nothing)
+function plans_of_run(families; subset::Symbol = :full, N = nothing)
     plans = [benchmark_plan(f; subset, N) for f in families]
     keep = findall(!isempty, plans)
     isempty(keep) &&
@@ -503,7 +503,7 @@ function main(args = ARGS)
         joinpath(@__DIR__, "..", "..", "results", "standard"))
     families = [Symbol(a) for a in args if !startswith(a, "--")]
     isempty(families) && (families = subset === :full ? collect(FAMILIES) : [:W])
-    (; plans) = benchmark_plans(families; subset, N)  # every check before any run
+    (; plans) = plans_of_run(families; subset, N)  # every check before any run
     rows = NamedTuple[]
     for plan in plans
         append!(rows, benchmark_rows(plan; io = stdout))
