@@ -45,10 +45,10 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
 | gauge rezoning and canonical transport | 7 | 526 |
 | Hamiltonian particle projection, group `core` | 9 | 606 |
 | Hamiltonian particle projection, group `slow` | 2 | 371 |
-| standard experiments, group `slow` | 1 | 15 |
+| standard experiments, group `slow` | 1 | 17 |
 | spline-projection redistribution | 8 | 190 |
 | sliced redistribution | 11 | 315 |
-| **total** | **48** | **2211** |
+| **total** | **48** | **2213** |
 
 ## The common layer and the foundations
 
@@ -185,8 +185,9 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   end on their budgets, but the class and the measures of the gauge rezoning at ``T = 0``.
 - **`test/standard.jl`** (group `slow`): the [standard experiments](@ref standard-experiments):
   the densities (normalisation, constancy along the discrete characteristics, the cut of the
-  represented one), the repeated sliced remaps, and the refusal of an unknown construction by
-  [`standard_method`](@ref). `scripts/standard/standard_experiments.jl` prints and checks the
+  represented one), the repeated sliced remaps, the refusal of an unknown construction by
+  [`standard_method`](@ref), and that every name that `src/standard.jl` imports explicitly is
+  used by the code of the standard experiments and the test set. `scripts/standard/standard_experiments.jl` prints and checks the
   outcomes of the repeated remaps of the projection maps that the projection page quotes.
 - **`test/quality/aqua.jl`** and **`test/quality/explicit_imports.jl`**: `Aqua.test_all`, and
   that no module relies on an implicit import.

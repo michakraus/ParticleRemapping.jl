@@ -316,8 +316,9 @@
   (non-separable), and both maps leave cells empty in the long run (3–6 and 12, were 0 and 7).
   The kick–drift remap history fails at `t = 10` on Julia 1.13 and at `t = 15` on Julia 1.14
   (was `t = 15`), and the script accepts either outcome.
-  `scripts/standard/standard_experiments.jl` checks these numbers and the return codes,
-  `test/projection/experiments/dlra_weights.jl` and `scripts/projection/dlra_weights.jl` the
+  `scripts/standard/standard_experiments.jl` checks the remap histories and their return codes,
+  `test/standard/results.jl` the numbers of the checkerboard and the long run on the members of
+  the test set that replace these tables, `test/projection/experiments/dlra_weights.jl` and `scripts/projection/dlra_weights.jl` the
   return code of each fit of the remap table.
 - `algorithm_svg(:projection)` draws the steps of the kick–drift map on the 100 markers of
   `lattice_example(; nL = 10)` instead of the hole problem, with the map `nξ = 16, nv = 20,
