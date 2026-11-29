@@ -5,67 +5,73 @@ CurrentModule = ParticleRemapping.Redistribution
 ```
 
 The [standard experiments](@ref standard-experiments) with the spline-projection redistribution
-(`:spline` of [`standard_method`](@ref ParticleRemapping.standard_method)). The
-[comparison](@ref comparison-standard) sets the results beside those of the other constructions.
-The construction computes everything from the markers, so the two density variants give the same
-result. Its own example is on the page [the verification set-up](@ref rd-setup), and a lattice with
-an elliptic hole on the page [hole filling](@ref rd-holes).
+(`:spline` of [`standard_method`](@ref ParticleRemapping.standard_method)), on members of the
+[standard test set](@ref standard-test-set): the checkerboard `hole_case(; k = 2)`, the long run
+`wave_case(; N = 900, T = 25)`, and the long run at the sizes 16 and 144 of the wave ladder,
+each on the box of the case. The method is that of
+[`case_method`](@ref ParticleRemapping.case_method) for the case. The numbers are those of the run
+of 2026-11-29, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1
+([results of the benchmark](@ref standard-results)): the value at the default seed, and in
+parentheses the range over the five seeds of the case. The class of each row is that of the
+[failure map](@ref standard-failure-map). The [comparison](@ref comparison-standard) sets the
+results beside those of the other constructions. The construction computes everything from the
+markers, so the two density variants give the same result. Its own example is on the page
+[the verification set-up](@ref rd-setup), and a lattice with an elliptic hole on the page
+[hole filling](@ref rd-holes).
 
-## The full sizes
+## The members of the test set
 
-At 400 and at 900 markers the construction stops in the KKT solve, as for the 900 markers of
-[K2](@ref rd-experiments-failures): the relaxation sums the repulsion over all pairs, its default
-step fits 16 markers, and the relaxed targets leave the velocity box of the spline basis.
+At the full sizes, the 400 markers of `hole_case(; k = 2)` and the 900 markers of
+`wave_case(; N = 900, T = 25)`, the construction keeps its defaults and stops in the KKT solve
+at every seed, as for the 900 markers of [K2](@ref rd-experiments-failures): the relaxation sums
+the repulsion over all pairs, its default step fits 16 markers, and the relaxed targets leave the
+velocity box of the spline basis. A construction that throws shows no figure.
 
 ```@example rd-standard
 using ParticleRemapping, CairoMakie
 set_theme!(remap_theme())
-(checkerboard = standard_checkerboard(:spline).error,
-    long_run = standard_long_time(:spline).error)
+failure(case) =
+    try
+        remap(case_method(:spline, case), case.markers)
+    catch e
+        sprint(showerror, e)
+    end
+(checkerboard = failure(hole_case(; k = 2)), long_run = failure(wave_case(; N = 900, T = 25)))
 ```
 
-With the relaxation step scaled to ``0.006 \cdot 16 / N``, the 400 markers of the checkerboard
-reach the end of the remap after 316 s, with the scaled distance ``3.1 \cdot 10^9`` of the end
-point from the targets: the symplectic step misses its targets, as in [K3](@ref rd-holes).
-The 900 markers of the long run did not finish within 20 minutes.
+## The sizes 16 and 144
 
-## Reduced sizes
+At every other size the relaxation step is scaled to ``0.006 \cdot 16 / N``. The long run at
+``T = 25`` with 16 and with 144 markers, `wave_case(; N = 16, T = 25)` and
+`wave_case(; N = 144, T = 25)`, on the box ``V = 3``; the empty cells and the relative standard
+deviation are those of the ``10 \times 10`` cells of the box.
 
-The reduced runs scale the relaxation step to ``0.006 \cdot 16 / N``. The checkerboard holds
-``N`` markers from the same seed, half in ``Q_1`` and half in ``Q_3``; the long run starts from a
-coarser lattice.
+| marker set | class | markers outside the box | largest ``\lvert v \rvert`` | empty cells | relative std | change of the total momentum |
+|:--|:--|--:|--:|--:|--:|--:|
+| `hole_case(; k = 2)`, 400 markers | `throws` | | | | | |
+| `wave_case(; N = 900, T = 25)` | `throws` | | | | | |
+| `wave_case(; N = 16, T = 25)` | `pass` | 0 | 2.71 | 84 (84–88) | 2.29 (2.29–2.89) | |
+| `wave_case(; N = 144, T = 25)` | `outside` | 70 (4–88) | 386 | 50 (39–62) | 1.25 (1.25–1.514) | 0.274 |
 
-| marker set | ``N`` | quadrants or empty cells after | scaled distance from the targets |
-|:--|--:|:--|--:|
-| checkerboard | 16 | ``(5, 1, 5, 5)`` | 116 |
-| checkerboard | 36 | ``(9, 11, 10, 6)`` | ``4.4 \cdot 10^3`` |
-| checkerboard | 64 | ``(23, 12, 22, 7)`` | ``4.6 \cdot 10^6`` |
-| long run, ``4 \times 4`` lattice | 16 | 85 of 100 cells empty (before: 86) | 1.15 |
-| long run, ``6 \times 6`` lattice | 36 | 90 of 100 cells empty (before: 70) | 152 |
-| long run, ``8 \times 8`` lattice | 64 | 63 of 100 cells empty (before: 58) | ``3.3 \cdot 10^4`` |
-
-The pairwise Hamiltonian couples the markers, so the step can move markers into the empty
-quadrants. It reaches its targets only for the 16 markers of the long run, the size and the kind
-of distribution of the [verification set-up](@ref rd-setup); for every other set the distance from
-the targets grows with ``N``, and the end point is not the step that the parameters describe. The
-total weight is kept to round-off in every run, the total momentum where the Newton solve of the
-step converges.
+The pairwise Hamiltonian couples the markers, so the step can move markers into empty cells. With
+16 markers, the size and the kind of distribution of the
+[verification set-up](@ref rd-setup), the remap passes at every seed. With 144 markers it leaves
+markers outside the box at every seed; at seed 0 the largest speed is 386, and its Newton solve
+changes the total momentum by 0.274 relative: the end point is not the step that the parameters describe, as
+in [K3](@ref rd-holes).
 
 ```@example rd-standard
-small = standard_checkerboard(:spline; N = 16)
-(quadrants = small.quadrants_after, target_error = small.result.info.target_error,
-    report = small.report)
-```
-
-```@example rd-standard
-plot_remap(small.before, small.after;
-    targets = (small.result.info.targets_x .- 1, small.result.info.targets_v),
-    titles = ("(a) 16 checkerboard markers", "(b) after the redistribution"))
+small = wave_case(; N = 16, T = 25)
+small_after = remap(case_method(:spline, small), small.markers).markers
+plot_remap(small.markers, small_after; period = (-π, π),
+    titles = ("(a) 16 markers at T = 25", "(b) after the redistribution"))
 ```
 
 ```@example rd-standard
-coarse = standard_long_time(:spline; Nx = 4, Nv = 4)
-(target_error = coarse.result.info.target_error, report = coarse.report)
+medium = wave_case(; N = 144, T = 25)
+medium_after = remap(case_method(:spline, medium), medium.markers).markers
+plot_remap(medium.markers, medium_after; period = (-π, π),
+    titles = ("(a) 144 markers at T = 25", "(b) after the redistribution"))
 ```
 
 The run with repeated remaps needs the full long run, so the construction has no result there.
