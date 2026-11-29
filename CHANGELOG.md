@@ -180,10 +180,10 @@
   at the default point of each family. A value that moves with the positions or the target
   density moved by `1e-13` relative, or between Julia 1.13 and 1.14, is given as the range over
   the seeds (values of the kick–drift map on both members, and of the spline-projection
-  redistribution at 16 and 144 markers), and a time with two significant digits. The tables of the full run that the pages
-  quote are in `docs/src/assets/standard/`, and `test/standard/results.jl` (group `slow`) checks
-  every quoted number at its place on the page against them and runs the fast subset again
-  against the committed summary.
+  redistribution at 16 and 144 markers), and a time with two significant digits. The tables of
+  the full run that the pages quote are in `docs/src/assets/standard/`, and
+  `test/standard/results.jl` (group `slow`) checks every quoted number at its place on the page
+  against them and runs the fast subset again against the committed summary.
 
 ### Fixed
 

@@ -1,5 +1,6 @@
 # The numbers of the runs with remaps of the standard experiments: the sections "Remaps during the
-# run" of the pages "Numerical experiments" of every chapter.
+# run" of the pages "Numerical experiments" of the projection, the remapping and the sliced
+# chapters.
 #
 #     julia --startup-file=no --project=scripts scripts/standard/standard_experiments.jl
 #

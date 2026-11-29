@@ -194,8 +194,9 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   the densities (normalisation, constancy along the discrete characteristics, the cut of the
   represented one), the repeated sliced remaps, the refusal of an unknown construction by
   [`standard_method`](@ref), and that every name that `src/standard.jl` imports explicitly is
-  used by the code of the standard experiments and the test set. `scripts/standard/standard_experiments.jl` prints and checks the
-  outcomes of the repeated remaps of the projection maps that the projection page quotes.
+  used by the code of the standard experiments and the test set.
+  `scripts/standard/standard_experiments.jl` prints and checks the outcomes of the repeated
+  remaps of the projection maps that the projection page quotes.
 - **`test/quality/aqua.jl`** and **`test/quality/explicit_imports.jl`**: `Aqua.test_all`, and
   that no module relies on an implicit import.
 

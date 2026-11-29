@@ -68,9 +68,9 @@ exactly by the inverse of the discrete steps:
   everywhere; the markers do not sample its tails.
 
 [`run_case`](@ref) remaps the markers once at ``T = 25``. [`standard_remap_history`](@ref) runs
-the simulation again with a remap after every 100 steps (``t = 5, 10, 15, 20``) and records the number of empty cells and
-the relative standard deviation of the cell counts every 10 steps, beside the run without
-remaps.
+the simulation again with a remap after every 100 steps (``t = 5, 10, 15, 20``) and records the
+number of empty cells and the relative standard deviation of the cell counts every 10 steps,
+beside the run without remaps.
 
 ```@example standard
 using ParticleRemapping, CairoMakie
@@ -343,8 +343,8 @@ P1 on the lattice of 900 markers with a remap every 40 steps; the run without re
 No construction keeps the growth of P1: with a remap every 40 steps, the rate on the window is
 0.0981 or less against 0.2593 without remaps. The spline-projection redistribution throws at
 the first remap, and every other construction leaves markers outside the box ``V = 6`` there;
-the reference `:grid_lumped` keeps every marker in the box and loses the growth. On the sample of 900 markers of equal
-weight the run without remaps does not grow (``\gamma_{\mathrm{ref}} = -0.0161`` at seed 1), so
+the reference `:grid_lumped` keeps every marker in the box and loses the growth. On the sample
+of 900 markers of equal weight the run without remaps does not grow (``\gamma_{\mathrm{ref}} = -0.0161`` at seed 1), so
 the failure map judges no rate there: the gauge rezoning passes at the seeds 1 to 5 with the
 rates -0.036–0.005, the sliced redistribution leaves markers outside the box with the rates
 -0.061–0.010, and the projection, the non-separable stages and the spline-projection

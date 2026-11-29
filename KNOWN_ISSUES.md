@@ -289,6 +289,22 @@
 - **kind:** defect
 - **found:** 2026-11-23
 
+### K37 · The seed range of the kick–drift long run holds a perturbed run only once it is widened
+
+- **location:** `docs/src/projection/experiments.md:100`
+- **problem:** the projection page quotes the largest `|v|` after the kick–drift map on
+  `wave_case(; N = 900, T = 25)` as the range 33–75 over the five seeds of the committed
+  `W900/summary.csv`, and the run of seed 0 with the target density scaled by `1 − 1e-13` gives a
+  value below its low end, so the range holds that run only by the widening rule that the page
+  states, not as written.
+- **evidence:** with the target density of `case_method(:projection, wave_case(; N = 900, T =
+  25))` scaled by `1 − 1e-13`, seed 0 gives the largest `|v|` 32.87; the committed
+  `W900/summary.csv` gives 33.008 at seed 0 and as the lower end of the range over the seeds.
+  32.87 lies inside 33–75 once the range is widened on each side by its width.
+- **kind:** docs
+- **found:** 2026-11-30; the form of a range over the seeds, which the quoting rule of the pages
+  of the standard benchmark prescribes for a value that moves under a perturbation of `1e-13`
+
 ## SlicedRedistribution
 
 ### K5 · The long-time sliced remap is canonical only for frozen multipliers
