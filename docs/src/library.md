@@ -167,6 +167,19 @@ pic_method
 run_pic
 ```
 
+## The failure map
+
+The named thresholds by which a row of `run_case` or of `run_pic` fails, and the class of its
+failure, which the benchmark script `scripts/standard/benchmark.jl` writes beside every row.
+
+```@docs
+FAILURE_LIMITS
+FAILURE_KEEPS
+FAILURE_CLASSES
+failure_reasons
+failure_class
+```
+
 ## The examples of the projection chapter
 
 The two marker sets of the projection chapter, each with its exact density: a mildly deformed

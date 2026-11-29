@@ -150,6 +150,22 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   markers outside the box after a push and after a remap, the zero weights of the reference on
   P2, the failures (a remap that throws, a non-finite result, a non-finite field energy), an
   exception that is rethrown, the edges of a run and the guards of the runner.
+- **`test/standard/failure_map.jl`**: the failure map on rows built in the test with the fields
+  of [`run_case`](@ref) and [`run_pic`](@ref): [`FAILURE_LIMITS`](@ref),
+  [`FAILURE_KEEPS`](@ref) and [`FAILURE_CLASSES`](@ref) and their export; for
+  [`failure_reasons`](@ref) and [`failure_class`](@ref), a failed row, markers outside the box
+  and the order of the classes, the conservation of the totals that a construction keeps (and
+  those of the caller's `keeps`), the end of a fit and of the homotopy of the gauge rezoning, the
+  evenness on the box, do no harm on the family E, and for a run of the family P the growth on
+  the window of the family with its floor, markers outside the box after any remap, and the
+  failures of a run; a conservation, fit, homotopy, evenness or harm value at its limit passes.
+- **`test/standard/benchmark.jl`** (group `slow`): the benchmark script
+  `scripts/standard/benchmark.jl`, included into a module of the test: the counts of the plan of
+  each family and subset and its guard; one reference per case and variant; the fast subset end
+  to end, the classes of its 22 rows and its tables; three runs of P1 with a remap every 40
+  steps, each of which changes the growth rate; the failure map and `T_b` on rows built in the
+  test; the weight in the holes of C; the summary with the seeds folded; and the guards of
+  `main`.
 - **`test/standard.jl`** (group `slow`): the [standard experiments](@ref standard-experiments):
   the densities (normalisation, constancy along the discrete characteristics, the cut of the
   represented one), the quadrants kept by the gauge rezoning and the transport and filled by the
