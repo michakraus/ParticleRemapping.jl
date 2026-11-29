@@ -395,6 +395,14 @@ function table_value(e)
     e.column === :class ? l[:class] : parse(Float64, l[e.column])
 end
 
+@testset "the quoting rule" begin
+    # 0.18658 rounds to 0.187 but lies within a tenth of a unit of the boundary 0.1865
+    @test agrees(0.18658, "0.187") && !clear_of_boundary(0.18658, "0.187")
+    @test clear_of_boundary(0.18658, "0.1866") && clear_of_boundary(0.1867, "0.187")
+    @test !agrees(0.188, "0.187") && agrees(0.3, "0.180–0.3825")
+    @test quoted_unit("7.54e-6") ≈ 1e-8 && quoted_unit("175") == 1
+end
+
 @testset "every quoted number agrees with its committed table" begin
     @test Set(e.page for e in QUOTED) == Set(PAGES)
     for e in QUOTED

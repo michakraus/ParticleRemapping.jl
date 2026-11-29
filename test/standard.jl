@@ -1,6 +1,36 @@
 using ParticleRemapping
 using Test
 
+# The names that the expression `ex` uses, outside the `using` statements and the docstrings.
+function used_names!(names, ex)
+    if ex isa Symbol
+        push!(names, ex)
+    elseif ex isa Expr
+        ex.head in (:using, :import) && return names
+        documented = ex.head === :macrocall && ex.args[1] == GlobalRef(Core, Symbol("@doc"))
+        foreach(a -> used_names!(names, a), documented ? ex.args[4:end] : ex.args)
+    end
+    names
+end
+
+# `check_no_stale_explicit_imports` of test/quality/explicit_imports.jl passes an explicit import
+# of a name that the package re-exports, as it re-exports every name of SlicedRedistribution, so
+# this testset reads the imports of src/standard.jl itself.
+@testset "every explicit import of src/standard.jl is used" begin
+    src = joinpath(pkgdir(ParticleRemapping), "src")
+    files = [joinpath(src, "standard.jl");
+             joinpath.(src, "standard", readdir(joinpath(src, "standard")))]
+    used = Set{Symbol}()
+    foreach(f -> used_names!(used, Meta.parseall(read(f, String))), files)
+    imported = Symbol[]
+    for ex in Meta.parseall(read(joinpath(src, "standard.jl"), String)).args
+        ex isa Expr && ex.head === :using && ex.args[1].head === :(:) || continue
+        append!(imported, [a.args[end] for a in ex.args[1].args[2:end]])
+    end
+    @test :phase_cell_statistics in imported
+    @test filter(!in(used), imported) == Symbol[]
+end
+
 @testset "densities of the standard experiments" begin
     @test checkerboard_density(0.5, 0.5) == 0.5
     @test checkerboard_density(-0.5, 0.5) == 0.0
