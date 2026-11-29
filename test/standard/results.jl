@@ -733,6 +733,20 @@ end
     end
 end
 
+@testset "the spline row at 16 markers that depends on the Julia version is marked" begin
+    # the paragraph after the table of the sizes 16 and 144 on the redistribution page
+    lines = split(TEXT[RD], '\n')
+    start = findfirst(l -> occursin(SZ, l), lines)
+    table_end = findnext(l -> startswith(l, "|"), lines, start)
+    while startswith(lines[table_end + 1], "|")
+        table_end += 1
+    end
+    stop = findnext(isempty, lines, table_end + 2)
+    @test occursin("(`KNOWN_ISSUES.md`, K36)", squash(join(lines[(table_end + 2):(stop - 1)], " ")))
+    known = read(joinpath(@__DIR__, "..", "..", "KNOWN_ISSUES.md"), String)
+    @test occursin(r"^### K36 · "m, known)
+end
+
 const INTEGER_MEASURES = (:outside, :empty_after, :window_empty_after)
 
 # The relative bound on a real of a fast-subset row against the committed summary: `1e-3` where

@@ -129,6 +129,24 @@
 - **kind:** found late
 - **found:** 2026-11-20
 
+### K36 · The class of `SplineRedistribution` on `wave_case(; N = 16, T = 25)` at seed 0 depends on round-off
+
+- **location:** `src/redistribution/method.jl:108`
+- **problem:** the `remap` of `case_method(:spline, wave_case(; N = 16, T = 25))` on the box
+  `V = 3` at seed 0 passes on Julia 1.13.4 and leaves markers outside the box on Julia
+  1.14.0-beta1, so the class `pass` of this row in the tables of the standard benchmark depends
+  on the Julia version.
+- **evidence:** with one BLAS thread (`BLAS.set_num_threads(1)`),
+  `r = run_case(:spline, wave_case(; N = 16, T = 25))` gives `r.after.outside.count == 0` and
+  the largest `|v|` 2.71 on Julia 1.13.4 (as the committed `W16/summary.csv`), and 5 markers
+  outside with the largest `|v|` 5.07, 89 empty cells and the relative standard deviation 2.84
+  (class `outside`) on Julia 1.14.0-beta1. With the positions moved by `±1e-13` relative, the
+  remap leaves 0 markers outside on both versions, with the largest `|v|` 2.74 and 2.71 on 1.13.4
+  and 2.02 and 2.68 on 1.14.0-beta1.
+- **kind:** defect
+- **found:** 2026-11-29; the perturbation probe of the quoting rule on the pages of the
+  standard benchmark
+
 ## Projection
 
 ### K10 · The density-interpolation flow solves its Poisson problem with a dense pseudo-inverse

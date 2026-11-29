@@ -28,10 +28,11 @@ is quoted with its digits where, with the positions or the target density moved 
 relative and on Julia 1.13 and 1.14, it does not move at these digits and stays at least a tenth
 of a unit of its last digit from a rounding boundary; otherwise it is quoted as a range. A fit
 that ends on its budget moves under that perturbation at some of its numbers, and so does the
-spline-projection redistribution at 144 markers: such a number is given only as the range over
-the five seeds of the committed summary, whose ends take the decimals of the second significant
-digit of its width. A range holds the value of another run once it is widened on each side by
-its width. A time is the measurement of one run, with two significant digits.
+spline-projection redistribution at 16 and 144 markers: such a number is given only as the range
+over the five seeds of the committed summary, whose ends take the decimals of the second
+significant digit of its width. A range holds the value of another run once it is widened on
+each side by its width, except in a row that its page marks as depending on the Julia version.
+A time is the measurement of one run, with two significant digits.
 `test/standard/results.jl` checks every number of the benchmark against the tables of the run.
 
 ## The checkerboard

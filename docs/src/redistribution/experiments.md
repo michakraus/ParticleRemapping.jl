@@ -55,12 +55,14 @@ deviation are those of the ``10 \times 10`` cells of the box.
 
 The values at seed 0 of these two rows move at their digits with the positions moved by
 ``10^{-13}`` relative or on Julia 1.14, so the rows give only the ranges over the five seeds (the
-quoting rule of the [projection's experiments](@ref projection-experiments)). The pairwise Hamiltonian couples
-the markers, so the step can move markers into empty cells. With 16 markers, the size and the
-kind of distribution of the [verification set-up](@ref rd-setup), the remap passes at every
-seed. With 144 markers it leaves markers outside the box at every seed; over the five seeds the
-largest speed is 8–386, and the Newton solve changes the total momentum by 0.00–0.80 relative:
-the end point is not the step that the parameters describe, as in [K3](@ref rd-holes).
+quoting rule of the [projection's experiments](@ref projection-experiments)). The pairwise
+Hamiltonian couples the markers, so the step can move markers into empty cells. With 16 markers,
+the size and the kind of distribution of the [verification set-up](@ref rd-setup), the remap
+passes at every seed in the run of the tables. On Julia 1.14 it leaves markers outside the box
+at seed 0, so the class of this row depends on the Julia version (`KNOWN_ISSUES.md`, K36). With
+144 markers it leaves markers outside the box at every seed; over the five seeds the largest
+speed is 8–386, and the Newton solve changes the total momentum by 0.00–0.80 relative: the end
+point is not the step that the parameters describe, as in [K3](@ref rd-holes).
 
 ```@example rd-standard
 small = wave_case(; N = 16, T = 25)
