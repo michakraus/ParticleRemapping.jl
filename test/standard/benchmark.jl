@@ -384,7 +384,9 @@ end
 
 @testset "the guards of main" begin
     msg = "unknown option --bogus=1; the options are --subset=, --N= and --results-dir="
-    @test shown(ArgumentError, () -> B.main(["--bogus=1"])) == "ArgumentError: " * msg
+    # the options are checked first; the unknown family X keeps a run from starting if they
+    # are not
+    @test shown(ArgumentError, () -> B.main(["X", "--bogus=1"])) == "ArgumentError: " * msg
     @test startswith(shown(ArgumentError, () -> B.main(["W", "X"])),
         "ArgumentError: benchmark_plan needs a family")
     @test startswith(shown(ArgumentError, () -> B.main(["C", "--subset=fast"])),
