@@ -181,8 +181,10 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   [`FAILURE_LIMITS`](@ref) on `standard.md`; the mark of the platform-dependent rows of the gauge
   rezoning (K35); the absence of a ranking; and the fast subset of the benchmark run again
   against the committed summary, its classes equal, its counts within 1 and its reals within
-  ``10^{-6}`` relative, ``10^{-3}`` for the projection and the non-separable stages, whose fits
-  end on their budgets, but the class and the measures of the gauge rezoning at ``T = 0``.
+  ``10^{-6}`` relative, ``10^{-3}`` where a fit ends on its convergence test; of a row whose fit
+  ends on its budget (`MAXITERS`, by the row's own return code) only the class, because that
+  endpoint moves under rounding between Julia versions; and nothing of the gauge rezoning at
+  ``T = 0``.
 - **`test/standard.jl`** (group `slow`): the [standard experiments](@ref standard-experiments):
   the densities (normalisation, constancy along the discrete characteristics, the cut of the
   represented one), the repeated sliced remaps, the refusal of an unknown construction by

@@ -361,9 +361,19 @@ P2 with ``10^4`` markers at seed 1234 and a remap every 50 steps; the run withou
 | sliced redistribution | `outside` | 0.107 | 1655 |
 | `:grid_lumped` | `growth` | 0.042505 | 0 |
 
-The cause of these failures and a mitigation are not measured here; the pages state the classes
-and their conditions, and the [open questions](@ref open-questions) of the comparison collect
-what the constructions leave open.
+The benchmark does not measure why the remaps lose the growth of P1. The hypothesis, for every
+construction and for the reference `:grid_lumped`, is that a remap changes the represented
+density, and the grid charge, by more than the perturbation ``\alpha = 10^{-3}`` of P1. The
+benchmark does not test this hypothesis; a later investigation tests it with five measurements:
+
+- the [charge-conserving reweighting](@ref projection-charge);
+- a remap that keeps the grid charge and current as constraints;
+- a finer projection;
+- a larger ``R``;
+- the perturbation ``10^{-2}`` beside ``10^{-3}``, to measure the threshold.
+
+The [open questions](@ref open-questions) of the comparison collect what the constructions leave
+open.
 
 ### The cost of one remap
 

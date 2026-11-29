@@ -593,13 +593,34 @@ end
 end
 
 const INTEGER_MEASURES = (:outside, :empty_after, :window_empty_after)
-const FIT_KEYS = (:projection, :nonseparable)
+
+# The relative bound on a real of a fast-subset row against the committed summary: `1e-3` where
+# the remap fits its parameters (the code of the fit is a string), `1e-6` where it has no fit.
+fit_tolerance(code) = code isa AbstractString ? 1e-3 : 1e-6
+
+@testset "the bound on a real of the fast subset follows the fit of its row" begin
+    @test fit_tolerance("SUCCESS") == 1e-3
+    @test fit_tolerance(missing) == 1e-6
+    @test fit_tolerance(nothing) == 1e-6
+end
 
 @testset "the fast subset again against the committed summary" begin
     rows = B.benchmark_rows(B.benchmark_plan(:W; subset = :fast))
     @test length(rows) == 22
     lines = B.summary_lines(rows)
     @test length(lines) == 22
+    # the code of the fit of each row (a string such as `SUCCESS` or `MAXITERS` for the
+    # projection and the non-separable stages, `missing` for a construction with no fit,
+    # `nothing` where the remap throws); the fast subset has one seed, so one row per line
+    code = Dict((r.key, r.variant, r.row.parameters.T, r.V) => B.fields(r).code
+    for r in rows)
+    @test length(code) == 22
+    # a code is a string exactly where a fitting construction completed its remap
+    @test all(rows) do r
+        fits = r.key in (:projection, :nonseparable) && r.row.status === :success
+        fits == (code[(r.key, r.variant, r.row.parameters.T, r.V)] isa AbstractString)
+    end
+    classes, compared = [], 0
     for f in lines
         c = select_line("W144/summary.csv",
             (; key = f[:key], variant = f[:variant], N = 144, T = f[:T], V = f[:V]))
@@ -608,8 +629,13 @@ const FIT_KEYS = (:projection, :nonseparable)
         # the Schur step of the gauge rezoning is singular to round-off at T = 0 and seed 0
         # (`KNOWN_ISSUES.md`, K35): its class there depends on the platform
         f[:key] === :gauge && f[:T] == 0.0 && continue
-        @test string(f[:class]) == c[:class]
-        tol = f[:key] in FIT_KEYS ? 1e-3 : 1e-6
+        push!(classes, (f[:key], f[:variant], f[:T], string(f[:class]), c[:class]))
+        # a fit that ends on its iteration budget stops at a point that moves under rounding,
+        # between Julia versions and platforms: only its class is compared
+        fit = code[(f[:key], f[:variant], f[:T], f[:V])]
+        isequal(fit, "MAXITERS") && continue
+        compared += 1
+        tol = fit_tolerance(fit)
         for m in B.SUMMARY_MEASURES
             v = f[m]
             if v === nothing || v === missing
@@ -622,4 +648,11 @@ const FIT_KEYS = (:projection, :nonseparable)
             end
         end
     end
+    # every line, the gauge rezoning at T = 0 apart, has its class compared, and each class of
+    # the run agrees with that of the summary
+    @test length(classes) == length(lines) - 1
+    @test isempty(filter(x -> x[4] != x[5], classes))
+    # every line whose fit does not end on its budget, the gauge rezoning at T = 0 apart, has
+    # its measures compared
+    @test compared == count(v -> !isequal(v, "MAXITERS"), values(code)) - 1
 end
