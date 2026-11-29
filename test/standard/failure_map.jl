@@ -2,7 +2,8 @@ using ParticleRemapping
 using Test
 
 # Rows of `run_case` and of `run_pic`, built in the test with their fields. The defaults
-# are those of a passing row of the gauge rezoning on `wave_case(; N = 144, T = 5)`.
+# make a passing row of the gauge rezoning, with the cell-count `rstd` and the largest `|v|`
+# that it gives on `wave_case(; N = 144, T = 5)`.
 
 function evenness(rstd, support_rstd)
     (; empty = 43, rstd, support_cells = 60, support_empty = 0,
@@ -100,7 +101,7 @@ end
     @test classes(failure_reasons(
         case_row(; label = "gauge", weight = 1e-9, momentum = 1e-9),
         W144)) == [:weight, :momentum]
-    # the transport keeps no total weight (0.29 on W(144, 5), PL1a and PL3a)
+    # the transport keeps no total weight (0.29 on W(144, 5))
     @test isempty(failure_reasons(case_row(; label = "transport", weight = 0.29), W144))
     @test classes(failure_reasons(case_row(; label = "transport", momentum = 1e-9), W144)) ==
           [:momentum]
@@ -125,7 +126,7 @@ end
     @test fit(("STALLED", 3, 0.7, missing)) == [:fit]
     @test fit(("LINESEARCH_FAILED", 1, 0.998, missing)) == [:fit]
     @test fit((missing, missing, missing, 1.0)) == []
-    # PL6: the gauge rezoning stops at τ = 0.760938 on W(144, 1.25), seed 4
+    # the gauge rezoning stops at τ = 0.760938 on W(144, 1.25), seed 4
     @test fit((missing, missing, missing, 0.760938)) == [:fit]
     @test fit((missing, missing, missing, missing)) == []
 end
@@ -189,8 +190,8 @@ const P1S = two_stream_case(; loader = :sample, N = 900, seed = 1)
     @test classes(r) == [:growth]
     @test occursin("0.2", r[1].detail)
     @test isempty(failure_reasons(pic_row(; W = grows(0.23)), P1))
-    # equal to the reference for t ≥ 12, decaying at the rate 1 before (PL6: 0.25 on (12, 25),
-    # 0.187173 on (10, 25))
+    # equal to the reference for t ≥ 12, decaying at the rate 1 before (the rate 0.25 on
+    # (12, 25), 0.187173 on (10, 25))
     late = [t >= 12 ? 1e-8 * exp(0.5t) : 1e-8 * exp(0.5 * 12) * exp(-2 * (t - 12))
             for t in TS]
     @test isempty(failure_reasons(pic_row(; W = late), P1))
@@ -232,7 +233,7 @@ end
     @test occursin("300", r[1].detail)
     @test isempty(failure_reasons(
         pic_row(; remaps = [pic_remap(k; push = 10) for k in (40, 80, 120)]), P1))
-    # PL2: P2 with the reference, which keeps no total momentum
+    # the changes of a run of P2 with the reference, which keeps no total momentum
     ref = pic_row(; label = "grid_lumped",
         remaps = [pic_remap(40; momentum = 2.8e-4, weight = 1.7e-16)])
     @test isempty(failure_reasons(ref, P1))

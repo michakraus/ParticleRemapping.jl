@@ -354,7 +354,7 @@ end
     @test fm["0:4"].rung == 2.5 && fm["0:4"].strength ≈ 0.22
 end
 
-@testset "the failure map of C, E, S and P" begin
+@testset "the failure map of C and E" begin
     c(key, k, seed, class) = (; family = :C, key, variant = :positive,
         case = (; k, seed, N = 400), R = nothing, warmup = false, V = 1.0, row = nothing,
         class, reasons = NamedTuple[], hole_weight = missing)

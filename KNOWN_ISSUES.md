@@ -472,7 +472,7 @@
 - **location:** `src/standard/failure_map.jl:84`
 - **problem:** `_window_rate` is a copy of `_growth_rate` in
   `ext/ParticleRemappingVlasovMethodsExt/run.jl:20`, seven lines, because the failure map fits
-  its own window and the part that adds it keeps the extension's sources unchanged.
+  its own window and leaves the extension's sources unchanged.
 - **evidence:** `src/standard/failure_map.jl:84-90` against
   `ext/ParticleRemappingVlasovMethodsExt/run.jl:20-26`: the same guard on `t[end]`, the same
   selection of the window and the same slope.
