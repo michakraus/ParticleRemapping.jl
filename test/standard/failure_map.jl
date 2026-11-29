@@ -1,7 +1,7 @@
 using ParticleRemapping
 using Test
 
-# Rows of I's `run_case` and of J's `run_pic`, built in the test with their fields. The defaults
+# Rows of `run_case` and of `run_pic`, built in the test with their fields. The defaults
 # are those of a passing row of the gauge rezoning on `wave_case(; N = 144, T = 5)`.
 
 function evenness(rstd, support_rstd)

@@ -498,15 +498,17 @@
 - **problem:** on `wave_case(; N = 144, T = 0)` at seed 0, four of the twelve marker columns
   sit on nodes of the 16-node grid, so the constraint matrix `G` at `μ = 0` has rank 24 of 32,
   the Schur matrix that the dense `\` solves is singular to round-off, and the class of the row
-  is `:pass` or `:throws` (`SingularException`) by the CPU's LU kernel: x86 runners of CI throw,
-  Apple silicon passes.
+  is `:pass` or `:throws` (`SingularException`) by the platform's LU kernel: CI's Julia 1 and pre
+  on ubuntu throw, Julia min and nightly on ubuntu and Apple silicon pass.
 - **evidence:** `rank(Matrix(G))` from `Remapping.gauge_constraints` at `μ = 0` is 24 of 32 on
   `W(144, T = 0)` at seed 0 on each box `V ∈ (2.5, 3.0, 3.5, 4.0)`, 32 at seeds 1–4 and at
-  `T = 5`, 32 on `W(576, 0)` and `W(900, 0)` at seeds 0–4, and 8 on `W(16, 0)` at seed 0,
-  where `G` has 16 columns and the gauge rezoning throws at every rung; the test *the gauge
-  rezoning's constraints on W(144) at T = 0 and 5* of `test/standard/benchmark.jl` checks the
-  ranks at 144, and CI's Julia 1 and pre on ubuntu throw on the gauge row at `T = 0` of the fast
-  subset of the benchmark.
+  `T = 5`, 32 on `W(576, 0)` and `W(900, 0)` at seeds 0–4, and 8 on `W(16, 0)` at seed 0 and
+  16 at seeds 1–4, where `G` has 16 columns, so the Schur matrix is singular at every seed, and
+  the gauge rezoning throws on `W(16, ·)` at `V = 3.0` at every rung and seed but `T = 0` at
+  seed 4, which passes on Apple silicon; the test *the gauge rezoning's constraints on W(144)
+  at T = 0 and 5* of `test/standard/benchmark.jl` checks the ranks at 144, and CI's Julia 1 and
+  pre on ubuntu throw on the gauge row at `T = 0` of the fast subset of the benchmark (on
+  `d6980d3`; Julia min and nightly on ubuntu pass there).
 - **kind:** defect
 - **found:** 2026-11-29; the scenario *the fast subset end to end* of the benchmark of the
   standard test set

@@ -183,8 +183,8 @@ end
         @test length(fields) == length(header)
         @test fields[icls] == "pass" || Symbol(fields[icls]) in FAILURE_CLASSES
     end
-    # the represented projection failed, and the gauge rezoning at T = 0 where its LU kernel
-    # throws: their measures after the remap are empty fields
+    # the represented projection and non-separable stages failed, and the gauge rezoning at
+    # T = 0 where its LU kernel throws: their measures after the remap are empty fields
     iout = findfirst(==("outside"), header)
     failed = [csv_fields(l) for l in lines[3:end]
               if csv_fields(l)[icls] == "throws"]
@@ -230,7 +230,7 @@ end
     end
 end
 
-@testset "J's finding: every remap destroys the growth of P1" begin
+@testset "every remap destroys the growth of P1" begin
     case = (; name = :P1, loader = :lattice, N = 900)
     plan = [(; family = :P, key, variant = :positive, case, R = 40, warmup = false)
             for key in (:grid_lumped, :gauge, :sliced)]
