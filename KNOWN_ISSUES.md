@@ -305,6 +305,32 @@
 - **found:** 2026-11-30; the form of a range over the seeds, which the quoting rule of the pages
   of the standard benchmark prescribes for a value that moves under a perturbation of `1e-13`
 
+### K39 · `projection_targets` returns targets far outside the box at a large target exponent
+
+- **location:** `src/projection/targets.jl` (`projection_targets`)
+- **problem:** `projection_targets` accepts every finite non-negative `target_exponent`, and at a
+  large exponent the flow to `f_h^a` sends targets far outside `[−V, V]` with target weights 0,
+  with no error; `remap` then refuses the weights with its `DomainError`.
+- **evidence:** on the markers of `wave_case(; N = 144, T = 5)` shifted into `[0, L)`, with
+  `HatProjection(16, 17)` and `V = 3`, `target_exponent = 10` gives the largest `|v*|` 677.5 and
+  the smallest `w*` 0.0 (Julia 1.13.4, Apple M4).
+- **kind:** found late
+- **found:** 2026-11-30; the domain of `target_exponent` that the target density `g ∝ f_h^a`
+  decides: finite and non-negative, with no upper bound
+
+### K40 · A negative marker weight at a target exponent `a > 0` throws an error that does not name the weights
+
+- **location:** `src/projection/targets.jl` (`projection_targets`)
+- **problem:** with a negative marker weight, `f_h` can have a negative node, and `f_h^a` at a
+  non-integer `a > 0` throws the `DomainError` of `^`, while at `a = 1` the `ArgumentError` of
+  `moser_targets` names the nodes of the target; at `a = 0` the same markers give targets.
+- **evidence:** the markers of K39 with the first weight negated: `target_exponent = 0` returns
+  targets; `0.25` throws `DomainError with -0.1920211706618326`; `1` throws
+  `ArgumentError: the target must have finite non-negative nodes` (Julia 1.13.4, Apple M4).
+- **kind:** found late
+- **found:** 2026-11-30; the target density `g ∝ f_h^a`, which is not real for a negative node of
+  `f_h` at a non-integer `a`
+
 ## SlicedRedistribution
 
 ### K5 · The long-time sliced remap is canonical only for frozen multipliers

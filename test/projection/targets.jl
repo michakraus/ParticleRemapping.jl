@@ -120,6 +120,19 @@ end
         # the equidistribution on the box sends targets beyond that bound at T = 0
         T == 0 && @test maximum(abs, plain.v) > bound
     end
+    # two markers at the clamped ends of r, so that f_h is nonzero on the end rows, whose hats
+    # have half the volume
+    m = wave_markers(5.0)
+    v = copy(m.v)
+    v[1], v[2] = m.V, -m.V
+    fh = lumped_projection(hp, m.x ./ m.L, v ./ m.V, m.w)
+    @test any(!iszero, fh[:, 1]) && any(!iszero, fh[:, end])
+    target = fh .^ 0.25
+    target .*= length(m.x) / sum(target .* vol)
+    tg = projection_targets(hp, m.x, v, m.w; m.L, m.V, target_exponent = 0.25)
+    s_t, r_t = moser_targets(hp, m.x ./ m.L, v ./ m.V; target)
+    @test close8(tg.x, m.L .* s_t)
+    @test close8(tg.v, m.V .* r_t)
 end
 
 @testset "the denominator of the flow" begin
@@ -175,7 +188,11 @@ end
         @test_throws r"^ArgumentError: the target must have finite non-negative nodes" moser_targets(
             small, s, r; target)
     end
-    @test_throws DimensionMismatch moser_targets(small, s, r; target = ones(4, 4))
+    # a target of another size than the nX × nV hats, also one that broadcasts against them
+    for bad in (ones(4, 4), ones(4, 1), ones(1, 5), ones(4), ones(4, 5, 1), 1.0)
+        @test_throws r"^DimensionMismatch: the target must have the size \(4, 5\) of the hats" moser_targets(
+            small, s, r; target = bad)
+    end
 end
 
 @testset "the target exponent in Float32" begin

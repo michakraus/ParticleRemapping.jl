@@ -361,9 +361,10 @@
   projection and the non-separable stages with `target_exponent = 0.25`, and `case_method` gives
   the sliced map the largest `|v|` of the case's markers as its target box `Vmax` in place of the
   box of the case: on the fast subset of `W(144)` the three constructions with the positive
-  density leave no marker outside the box. The committed tables of the benchmark keep the run of 2026-11-29 with the old
-  parameters, which `standard-results` states and `test/standard/results.jl` leaves out of its
-  comparison; the sliced map of family P keeps the box of the markers at `t = 0` (K38).
+  density leave no marker outside the box. The committed tables of the benchmark keep the run of
+  2026-11-29 with the old parameters, which `standard-results` states and
+  `test/standard/results.jl` leaves out of its comparison; the sliced map of family P keeps the
+  box of the markers at `t = 0` (K38).
 
 ### Removed
 

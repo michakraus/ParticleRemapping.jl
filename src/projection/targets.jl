@@ -108,6 +108,9 @@ at a point where the flow evaluates its velocity throws a `DomainError` with tha
 """
 function moser_targets(hp::HatProjection, s, r; steps = 40, history = nothing,
         target = nothing)
+    target === nothing || size(target) == (hp.nX, hp.nV) ||
+        throw(DimensionMismatch(
+            "the target must have the size $((hp.nX, hp.nV)) of the hats, got $(size(target))"))
     target === nothing || all(a -> isfinite(a) && a >= 0, target) ||
         throw(ArgumentError("the target must have finite non-negative nodes"))
     nX, nV, hs, hr = hp.nX, hp.nV, hp.hs, hp.hr
@@ -143,6 +146,13 @@ function moser_targets(hp::HatProjection, s, r; steps = 40, history = nothing,
     S, R
 end
 
+# The exponent `a` of the target marker density `g ∝ f_h^a`: finite and non-negative.
+function _check_target_exponent(a)
+    isfinite(a) && a >= 0 || throw(ArgumentError(
+        "the target exponent must be finite and non-negative, got $a"))
+    a
+end
+
 """
     projection_targets(hp::HatProjection, x, v, w; L, V, steps = 40, density = nothing,
         target_exponent = 0) -> (; x, v, w)
@@ -168,8 +178,7 @@ throws a `DomainError`, and so does a denominator of the flow that is not positi
 function projection_targets(
         hp::HatProjection, x, v, w; L, V, steps = 40, density = nothing,
         target_exponent = 0)
-    isfinite(target_exponent) && target_exponent >= 0 || throw(ArgumentError(
-        "the target exponent must be finite and non-negative, got $target_exponent"))
+    _check_target_exponent(target_exponent)
     all(isfinite, x) && all(isfinite, v) || throw(ArgumentError(
         "the markers must have finite positions and velocities"))
     s, r = x ./ L, v ./ V

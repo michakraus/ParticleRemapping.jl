@@ -138,10 +138,15 @@ hp = HatProjection(12, 13)
             @test M(; target_exponent = 1 // 4).target_exponent === 0.25
             @test M(; target_exponent = 0).target_exponent === 0.0
             @test M().target_exponent === 0.0
-            for a in (-0.25, NaN, Inf)
+            for a in (-0.25, NaN, Inf, big"-1e-400")
                 @test_throws r"^ArgumentError: the target exponent must be finite and non-negative" M(;
                     target_exponent = a)
             end
+            # the exponent is checked after its conversion to the float type of L
+            @test_throws r"^ArgumentError: the target exponent must be finite and non-negative" M(;
+                target_exponent = big"1e400")
+            @test_throws r"^ArgumentError: the target exponent .* is positive but rounds to 0 in Float64" M(;
+                target_exponent = big"1e-400")
         end
     end
 
