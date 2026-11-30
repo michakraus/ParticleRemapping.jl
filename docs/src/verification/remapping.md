@@ -31,10 +31,13 @@ julia --startup-file=no --project=scripts scripts/remapping/<file>.jl
   Jacobian, the stationarity and the diagonal Hessian against automatic differentiation, the
   Schur-complement step against the full KKT step and its block-tridiagonal structure, and the
   rezoning for every combination of solver and constraint set. The minimum-norm Schur step: on a
-  repeated constraint row it splits the multiplier evenly; the singular values of the Schur
-  matrix at ``0.8`` and ``1.25`` times ``10^{-10}`` of the largest are dropped and kept; at rank
-  0 it gives the unconstrained step, at ``1 \times 1`` the closed form, and with a non-finite
-  right side a non-finite step; a non-finite Schur matrix is refused. A constraint of scale zero
+  repeated constraint row it splits the multiplier evenly; the singular values of the
+  equilibrated Schur matrix at ``0.8`` and ``1.25`` times ``10^{-10}`` of the largest are dropped
+  and kept; a constraint in other units, a row of `G` and `c` times ``3.7 \cdot 10^{k}`` for
+  ``k = -8, -4, \dots, 8``, gives the same step; at rank 0 it gives the unconstrained step, at
+  ``1 \times 1`` the closed form, and with a non-finite right side a non-finite step; a Schur
+  matrix that is not finite, from a non-finite `G`, an overflow or a zero curvature, is refused.
+  A constraint of scale zero
   is refused, by `remap` and by `gauge_newton`, for an empty node of the charge constraint and of
   the energy constraint alone, and the smallest subnormal scale passes. A remap with every marker
   on a node, a constraint matrix of rank 4 of 8, returns the identity.

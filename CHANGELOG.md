@@ -204,8 +204,10 @@
   grid charge converges in one step (`test/projection/charge.jl`); before the fix one of them
   stopped after 50 iterations and one took 29.
 - The Schur step of the gauge rezoning (`solver = :schur`) takes the minimum-norm solution of the
-  Schur system, `pinv(S; rtol = 1e-10)`, in place of a dense LU solve, whose outcome on a Schur
-  matrix that is singular to round-off depended on the platform: on `wave_case(; N = 144, T = 0)`
+  Jacobi-equilibrated Schur system, `pinv(D⁻¹ S D⁻¹; rtol = 1e-10)` with `D = diag(S)^½`, so that
+  its truncation does not depend on the units of a constraint, in place of a dense LU solve, whose
+  outcome on a Schur matrix that is singular to round-off depended on the platform: on
+  `wave_case(; N = 144, T = 0)`
   at seed 0 the constraint matrix has rank 24 of 32, and the remap threw `SingularException` on
   CI's ubuntu runners with Julia 1 and pre and passed elsewhere (K35). A remap whose constraint
   matrix is rank-deficient and whose nodes are all reached now passes; the fast subset of the

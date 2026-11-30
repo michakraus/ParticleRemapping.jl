@@ -218,13 +218,15 @@ gauge_schur_matrix(H::AbstractVector, G::AbstractMatrix) = G * Diagonal(1 ./ H) 
     gauge_newton_step(H, G, ∇J, c; solver = :schur) -> (Δμ, α⁺)
 
 The Newton step of the gauge rezoning, the solution of the KKT system
-`[diag(H) Gᵀ; G 0] [Δμ; α⁺] = −[∇J; c]`. With `solver = :schur` the multipliers are the
-minimum-norm solution of the Schur-complement system `G diag(H)⁻¹ Gᵀ α⁺ = c − G diag(H)⁻¹ ∇J`,
-from the dense pseudo-inverse `pinv(S; rtol = 1e-10)`, in which every singular value of the
-Schur matrix `S` at or below `10⁻¹⁰` of the largest counts as zero, so a rank-deficient `G` gives
-a step too; the stretches follow marker by marker, `Δμ = −diag(H)⁻¹ (∇J + Gᵀ α⁺)`. A Schur
-matrix with a non-finite entry throws an `ArgumentError`. With `solver = :kkt` the full sparse
-KKT system is solved.
+`[diag(H) Gᵀ; G 0] [Δμ; α⁺] = −[∇J; c]`. With `solver = :schur` the multipliers solve the
+Schur-complement system `S α⁺ = c − G diag(H)⁻¹ ∇J`, `S = G diag(H)⁻¹ Gᵀ`, on its Jacobi
+equilibration: with `D = diag(S)^½` (a zero diagonal entry of `D` set to 1),
+`α⁺ = D⁻¹ pinv(D⁻¹ S D⁻¹; rtol = 1e-10) D⁻¹ (c − G diag(H)⁻¹ ∇J)`, the minimum-norm solution of
+the equilibrated system, in which every singular value of `D⁻¹ S D⁻¹` at or below `10⁻¹⁰` of the
+largest counts as zero. So a rank-deficient `G` gives a step too, and a change of the units of a
+constraint, a row of `G` and `c` times a factor, changes `Δμ` by round-off only. The stretches
+follow marker by marker, `Δμ = −diag(H)⁻¹ (∇J + Gᵀ α⁺)`. A Schur matrix with a non-finite entry
+throws an `ArgumentError`. With `solver = :kkt` the full sparse KKT system is solved.
 """
 function gauge_newton_step(H::AbstractVector, G::AbstractMatrix, gJ::AbstractVector,
         c::AbstractVector; solver::Symbol = :schur)
@@ -232,7 +234,11 @@ function gauge_newton_step(H::AbstractVector, G::AbstractMatrix, gJ::AbstractVec
         S = Matrix(gauge_schur_matrix(H, G))
         all(isfinite, S) || throw(ArgumentError(
             "the Schur matrix of the gauge rezoning has a non-finite entry"))
-        αn = pinv(S; rtol = 1e-10) * (c .- G * (gJ ./ H))
+        # the truncation is relative on the equilibrated matrix, so it does not depend on the
+        # units of a constraint; a zero row of S keeps its scale 1
+        d = sqrt.(diag(S))
+        d[iszero.(d)] .= one(eltype(d))
+        αn = (pinv(S ./ (d * d'); rtol = 1e-10) * ((c .- G * (gJ ./ H)) ./ d)) ./ d
         Δμ = -(gJ .+ G' * αn) ./ H
         return Δμ, αn
     elseif solver === :kkt
@@ -430,8 +436,9 @@ to round-off. The `info` holds the log-stretches `μ`, the targets `μstar`, the
 the homotopy parameter `τ` reached, the smallest curvature `min_curvature = min_a H_a/w_a` there,
 the `problem` and the `history` of the homotopy.
 
-With `solver = :schur` each Newton step takes the minimum-norm solution of the Schur system,
-`pinv(S; rtol = 1e-10)` ([`gauge_newton_step`](@ref)), so a constraint matrix of deficient rank
+With `solver = :schur` each Newton step takes the minimum-norm solution of the Jacobi-equilibrated
+Schur system `D⁻¹ S D⁻¹`, `D = diag(S)^½`, from `pinv(D⁻¹ S D⁻¹; rtol = 1e-10)`
+([`gauge_newton_step`](@ref)), so a constraint matrix of deficient rank
 whose nodes are all reached gives a remap. An `ArgumentError` is thrown where a constraint has
 the scale zero, as at a node of the grid that no marker reaches ([`gauge_newton`](@ref)), and,
 with `solver = :schur`, where the Schur matrix has a non-finite entry.

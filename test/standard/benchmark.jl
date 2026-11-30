@@ -183,15 +183,12 @@ end
         @test length(fields) == length(header)
         @test fields[icls] == "pass" || Symbol(fields[icls]) in FAILURE_CLASSES
     end
-    # the represented projection and non-separable stages failed, and a gauge rezoning at
-    # T = 0 that throws, which the class above excludes: their measures after the remap are
-    # empty fields
+    # the represented projection and non-separable stages failed: their measures after the
+    # remap are empty fields
     iout = findfirst(==("outside"), header)
     failed = [csv_fields(l) for l in lines[3:end]
               if csv_fields(l)[icls] == "throws"]
-    gauge_throws = count(
-        r -> r.key === :gauge && r.case.T == 0.0 && r.class === :throws, rows)
-    @test length(failed) == 4 + gauge_throws
+    @test length(failed) == 4
     @test all(f -> f[iout] == "", failed)
     tb = B.tb_table(rows)
     @test length(tb) == 1

@@ -172,19 +172,35 @@ end
 end
 
 @testset "the Schur step truncates singular values below 1e-10 of the largest" begin
-    # G = Q [diag(√σ) 0] and H = 1 give the Schur matrix S = Q diag(σ) Qᵀ
-    Q = Matrix(qr([2.0 -1.0 0.5; 0.3 1.5 -2.0; 1.0 0.7 1.2]).Q)
-    q1, q3 = Q[:, 1], Q[:, 3]
+    # G = Q [diag(√σ) 0] and H = 1 give the Schur matrix S = Q diag(σ) Qᵀ. Q is a Hadamard
+    # matrix, so every diagonal entry of S is Σσ/4 and the equilibrated matrix is 4S/Σσ: its
+    # singular values keep the ratios of σ, and the largest, 4/1.75 + O(1e-10), is not 1
+    Q = 0.5 .* [1.0 1 1 1; 1 -1 1 -1; 1 1 -1 -1; 1 -1 -1 1]
+    q1, q4 = Q[:, 1], Q[:, 4]
     multipliers(σ) = gauge_newton_step(
-        ones(5), [Q * Diagonal(sqrt.(σ)) zeros(3, 2)], zeros(5),
-        q1 .+ q3)[2]
+        ones(6), [Q * Diagonal(sqrt.(σ)) zeros(4, 2)], zeros(6),
+        q1 .+ q4)[2]
     # 0.8e-10 of the largest singular value counts as zero: only the q₁ component is solved
-    αn = multipliers([1.0, 0.5, 0.8e-10])
-    @test abs(dot(q3, αn)) ≤ 1e-6
+    αn = multipliers([1.0, 0.5, 0.25, 0.8e-10])
+    @test abs(dot(q4, αn)) ≤ 1e-6
     @test dot(q1, αn) ≈ 1 rtol=1e-10
     # 1.25e-10 of the largest is kept; the round-off of S, about 2e-16, moves it by 2e-6 of itself
-    αn = multipliers([1.0, 0.5, 1.25e-10])
-    @test dot(q3, αn) ≈ 1 / 1.25e-10 rtol=1e-4
+    αn = multipliers([1.0, 0.5, 0.25, 1.25e-10])
+    @test dot(q4, αn) ≈ 1 / 1.25e-10 rtol=1e-4
+end
+
+@testset "the Schur step does not depend on the units of a constraint" begin
+    # row 2 of G and c scaled by s: the KKT system's solution Δμ does not depend on s, and the
+    # truncation on the equilibrated Schur matrix keeps both rows at every s
+    H = [0.8, 1.3, 2.1]
+    gJ = [0.3, -0.7, 1.1]
+    G = [0.7 -1.2 0.4; -0.5 0.9 1.6]
+    c = [0.25, -0.4]
+    Δμ0 = gauge_newton_step(H, G, gJ, c; solver = :kkt)[1]
+    for k in -8:4:8
+        D = Diagonal([1.0, 3.7 * 10.0^k])
+        @test gauge_newton_step(H, D * G, gJ, D * c)[1] ≈ Δμ0 rtol=1e-8
+    end
 end
 
 @testset "the Schur step at rank 0, at 1 × 1 and with a non-finite right side" begin
@@ -213,6 +229,13 @@ end
         G = [0.7 bad 0.4; -0.5 0.9 1.6]
         @test_throws r"^ArgumentError: the Schur matrix of the gauge rezoning has a non-finite entry" gauge_newton_step(
             H, G, gJ, c)
+    end
+    # a finite G and H whose Schur matrix is not finite: an overflow, and a curvature of zero
+    overflow = (H, [1e200 1.0 1.0; 1.0 1.0 1.0])
+    zero_curvature = ([0.0, 1.3, 2.1], [0.7 -1.2 0.4; -0.5 0.9 1.6])
+    for (Hb, G) in (overflow, zero_curvature)
+        @test_throws r"^ArgumentError: the Schur matrix of the gauge rezoning has a non-finite entry" gauge_newton_step(
+            Hb, G, gJ, c)
     end
 end
 
