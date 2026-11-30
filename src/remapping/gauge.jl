@@ -261,7 +261,7 @@ end
 
 Newton's method on the optimality conditions of the gauge rezoning at the homotopy parameter
 `τ` (step 2 of the algorithm *gauge rezoning*), from the stretches `μ` and multipliers `α`. Each
-iteration evaluates `c`, `G`, `∇J` and `H`; rejects if some `H_a ≤ 0`; solves for the Newton
+iteration evaluates `c`, `G`, `∇J` and `H`; rejects if some `H_a/w_a ≤ 0`; solves for the Newton
 step ([`gauge_newton_step`](@ref)); stops when the scaled constraint residual is below `tol` and
 `max |Δμ_a| < steptol`; and otherwise takes the first step length `t ∈ {1, 1/2, …}` that does
 not increase the `ℓ¹` merit function ([`gauge_merit`](@ref)). The Schur-complement step is the
@@ -445,10 +445,10 @@ the `problem` and the `history` of the homotopy.
 With `solver = :schur` each Newton step takes the minimum-norm solution of the Jacobi-equilibrated
 Schur system `D⁻¹ S D⁻¹`, `D = diag(G |H|⁻¹ Gᵀ)^½`, which is `diag(S)^½` when every
 `H_a > 0`, from `pinv(D⁻¹ S D⁻¹; rtol = 1e-10)` ([`gauge_newton_step`](@ref)), so a constraint
-matrix of deficient rank
-whose nodes are all reached gives a remap. An `ArgumentError` is thrown where a constraint has
-the scale zero, as at a node of the grid that no marker reaches ([`gauge_newton`](@ref)), and,
-with `solver = :schur`, where the Schur matrix has a non-finite entry.
+matrix of deficient rank whose nodes are all reached gives a remap. An `ArgumentError` is
+thrown where a constraint has the scale zero, as at a node of the grid that no marker reaches
+([`gauge_newton`](@ref)), and, with `solver = :schur`, where the Schur matrix has a non-finite
+entry.
 """
 function remap(method::GaugeRezoning, mk::Markers;
         targets::AbstractVector = gauge_targets(method.grid, mk.x, mk.v),
