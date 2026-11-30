@@ -38,12 +38,11 @@ julia --startup-file=no --project=scripts scripts/remapping/<file>.jl
   negative curvature, and where a diagonal entry of the Schur matrix cancels, it gives the full KKT
   step, and a remap with negative weights reaches ``\tau = 1``; at rank 0 it gives the
   unconstrained step, at ``1 \times 1`` the closed form, also where its terms ``G_a^2 / H_a``
-  reach ``10^{308}``, and with a non-finite right side a non-finite step; a Schur
-  matrix that is not finite, from a non-finite `G`, an overflow or a zero curvature, is refused.
-  A constraint of scale zero
-  is refused, by `remap` and by `gauge_newton`, for an empty node of the charge constraint and of
-  the energy constraint alone, and the smallest subnormal scale passes. A remap with every marker
-  on a node, a constraint matrix of rank 4 of 8, returns the identity.
+  reach ``10^{308}``, and with a non-finite right side a non-finite step; a Schur matrix that is
+  not finite, from a non-finite `G`, an overflow or a zero curvature, is refused. A constraint of
+  scale zero is refused, by `remap` and by `gauge_newton`, for an empty node of the charge
+  constraint and of the energy constraint alone, and the smallest subnormal scale passes. A remap
+  with every marker on a node, a constraint matrix of rank 4 of 8, returns the identity.
 - **`test/remapping/gauge_examples.jl`**, script `worked_examples.jl`: every number of the
   [charge-constraint example](@ref remap-charge-example) and of the
   [eight-marker example](@ref remap-eight-example): the solution by the Lambert function and the

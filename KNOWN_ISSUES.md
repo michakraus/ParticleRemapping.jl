@@ -98,9 +98,9 @@
   that bound, so the pseudo-inverse keeps it and the multipliers carry the inverse round-off. In
   `BigFloat` the step throws a `MethodError`, because `LinearAlgebra` has no `svd!` for it.
 - **evidence:** `pinv(Float32[1 1; 1 1]; rtol = 1e-10)` returns entries of about `3.7e7`
-  (`3.7062084f7`, Julia 1.13.4); with its default tolerance `pinv` returns `0.25` in each entry.
+  (`3.7062084f7`, Julia 1.13.4), with its default tolerance about `0.25` in each entry.
   `gauge_newton_step(ones(Float32, 3), Float32[1 1 0; 1 1 0], zeros(Float32, 3), Float32[1, 1])`
-  returns the multipliers `[-0.61742085, 0.410314]`, where the minimum-norm solution is
+  returns the multipliers `[-2.334316, -0.25147036]`, where the minimum-norm solution is
   `[0.25, 0.25]`; with `BigFloat` arguments it throws
   `MethodError: no method matching svd!(::Matrix{BigFloat}; …)`.
 - **kind:** found late
@@ -592,10 +592,9 @@
 - **kind:** not verified
 - **found:** 2026-11-29; the scenario *the fast subset end to end* of the benchmark of the
   standard test set. The minimum-norm Schur step (`pinv` with `rtol = 1e-10` on the
-  equilibrated Schur matrix) and the guard that
-  refuses a constraint of scale zero, an empty node of the grid, are merged; the pages and
-  `test/standard/results.jl` still describe the run of 2026-11-29 until a new full run replaces
-  its tables.
+  equilibrated Schur matrix) and the guard that refuses a constraint of scale zero, an empty node
+  of the grid, are merged; the pages and `test/standard/results.jl` still describe the run of
+  2026-11-29 until a new full run replaces its tables.
 
 ### K38 · The sliced map of family P takes its target box from the markers at `t = 0`, not at the remap
 
