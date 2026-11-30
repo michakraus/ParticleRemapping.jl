@@ -57,7 +57,7 @@ at ``\theta_0 = 10^{-3} \, \mathrm{randn}`` and give the range over the seeds 10
 | ``\theta = 0``, reweighting only | 1.84 | 0.51 | 1 | | 1.88 | 0.47 | 1 | |
 | weight-dependent | 1.43 | 0.90 | 0.258 | `MAXITERS` | 1.81 | 0.47 | 0.927 | `SUCCESS`, stationary (saddle) |
 | weight-dependent, seeded | | | | | 1.35–1.45 | 0.97–1.06 | 0.285–0.333 | `MAXITERS` |
-| control A | 1.67 | 0.66 | 0.834–0.835 | `MAXITERS` | 1.88 | 0.47 | 0.999 | `SUCCESS`, stationary |
+| control A | 1.67 | 0.66 | 0.834–0.835 | `MAXITERS` | 1.58 | 0.90 | 0.694 | `MAXITERS` |
 | control A, seeded | | | | | 1.49–1.61 | 0.81–0.90 | 0.654–0.711 | `MAXITERS` |
 | control B | 1.84 | 0.62 | 0.699 | `MAXITERS` | 1.88 | 0.55 | 0.972 | `SUCCESS`, stationary |
 | control B, seeded | | | | | 1.51–1.98 | 0.62–0.78 | 0.749–0.937 | `MAXITERS` or `SUCCESS`, stationary |
@@ -76,7 +76,7 @@ and the residual after the correction is at most ``8.5 \cdot 10^{-14}``.
 | ``\theta = 0`` | ``9.1 \cdot 10^{-3}`` | 1.84 | 0.51 | 0.014 | ``4.2 \cdot 10^{-3}`` | 1.91 | 0.47 | 0.008 |
 | weight-dependent | ``8.9 \cdot 10^{-2}`` | 1.48 | 0.78 | 0.175–0.176 | ``4.2 \cdot 10^{-3}`` | 1.84 | 0.47 | 0.008 |
 | weight-dependent, seeded | | | | | ``5.6 \cdot 10^{-2}``–``6.2 \cdot 10^{-2}`` | 1.32–1.41 | 0.74–0.78 | 0.153–0.168 |
-| control A | ``2.7 \cdot 10^{-2}`` | 1.66 | 0.70 | 0.057 | ``4.2 \cdot 10^{-3}`` | 1.91 | 0.47 | 0.008 |
+| control A | ``2.7 \cdot 10^{-2}`` | 1.66 | 0.70 | 0.057 | ``4.9 \cdot 10^{-2}`` | 1.59 | 0.55 | 0.107 |
 | control A, seeded | | | | | ``4.5 \cdot 10^{-2}``–``5.2 \cdot 10^{-2}`` | 1.50–1.74 | 0.50–0.55 | 0.102–0.116 |
 | control B | ``2.8 \cdot 10^{-2}`` | 1.83 | 0.47 | 0.061–0.062 | ``4.2 \cdot 10^{-3}`` | 1.86 | 0.47 | 0.008 |
 | control B, seeded | | | | | ``1.6 \cdot 10^{-2}``–``2.1 \cdot 10^{-2}`` | 1.45–1.96 | 0.46–0.78 | 0.047–0.071 |
@@ -100,11 +100,13 @@ The results are:
    the five seeds), the fit ends on `MAXITERS`, and after the 40 iterations, not at a minimum, the
    empty disk is ``1.35`` to ``1.45`` and the fill ``0.97`` to ``1.06``. No hole opens at
    ``-v``: the empty disk of the mirror ellipse around ``(\pi, -1.2)`` is ``0.76`` to ``0.87``.
-   From ``\theta = 0`` the fits of control A and control B end on the stationarity test as well,
-   with the empty disk of the reweighting alone (``1.88``); from the seeded starts their empty
-   disks are ``1.49`` to ``1.61`` and ``1.51`` to ``1.98``, and their fills ``0.81`` to ``0.90``
-   and ``0.62`` to ``0.78``. Control A ends on `MAXITERS` for every seed, control B on the
-   stationarity test for three of the five seeds and on `MAXITERS` for the other two.
+   From ``\theta = 0`` the fit of control B ends on the stationarity test as well, with the empty
+   disk of the reweighting alone (``1.88``), while control A leaves the saddle and ends on
+   `MAXITERS` with empty disk ``1.58``, fill ``0.90`` and objective ``0.694``; from the seeded
+   starts their empty disks are ``1.49`` to ``1.61`` and ``1.51`` to ``1.98``, and their fills
+   ``0.81`` to ``0.90`` and ``0.62`` to ``0.78``. Control A ends on `MAXITERS` for every seed,
+   control B on the stationarity test for three of the five seeds and on `MAXITERS` for the other
+   two.
 3. The reweighting alone moves markers towards the targets, because ``v' = v \, w / w^*``.
 4. Control A shrinks the empty disk at ``x_h = \pi/2``. It keeps the area of the hole in ``(x,p)``
    by the corollary [holes persist](@ref holes-persist), but it deforms the hole, and

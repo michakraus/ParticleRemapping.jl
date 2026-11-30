@@ -23,9 +23,6 @@ VlasovMethods = "4a954452-39e6-424b-ae51-38fc4bbc42ef"
 ParticleRemappingMakieExt = "Makie"
 ParticleRemappingVlasovMethodsExt = "VlasovMethods"
 
-[sources]
-GeometricSolvers = {url = "https://github.com/JuliaGNI/GeometricSolvers.jl", rev = "d41d37945ff76f5b3e8f35b97be71ff6446e9ab4"}
-
 [compat]
 ForwardDiff = "1.4"
 GeometricSolvers = "0.1"
