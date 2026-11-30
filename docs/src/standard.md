@@ -83,20 +83,24 @@ plot_remap(hole_case(; k = 2).markers, wave_case(; N = 900, T = 25).markers;
 
 [`standard_method`](@ref) gives the method of each construction, keyed by
 [`STANDARD_METHODS`](@ref), and [`case_method`](@ref) the method for a case: the same parameters
-with the box of the case. The constructions on ``[0, L)`` see the markers through a
-[`ShiftedRemap`](@ref), which shifts the positions into ``[0, L)`` and back. The table gives the
-methods of [`case_method`](@ref) on the two members, the checkerboard `hole_case(; k = 2)` on the
-box ``L = 2``, ``V = 1`` and the long run `wave_case(; N = 900, T = 25)` on the box
-``L = 2\pi``, ``V = 3``.
+with the box of the case, except two. The projection and the non-separable stages move the
+markers to the target marker density ``g \propto f_h^{a}`` with `target_exponent = 0.25` (see
+[`projection_targets`](@ref ParticleRemapping.Projection.projection_targets)), in place of the
+equidistribution on the box, and the sliced map takes the largest ``\lvert v \rvert`` of the
+case's markers as its target box ``V_{\max}``. The constructions on ``[0, L)`` see the markers
+through a [`ShiftedRemap`](@ref), which shifts the positions into ``[0, L)`` and back. The table
+gives the methods of [`case_method`](@ref) on the two members, the checkerboard
+`hole_case(; k = 2)` on the box ``L = 2``, ``V = 1`` and the long run
+`wave_case(; N = 900, T = 25)` on the box ``L = 2\pi``, ``V = 3``.
 
 | key | method | checkerboard | long run |
 |:--|:--|:--|:--|
-| `:projection` | [`KickDriftRemap`](@ref ParticleRemapping.Projection.KickDriftRemap), 20 fit iterations | ``L = 2``, ``V = 1``, ``12 \times 13`` hats | ``L = 2\pi``, ``V = 3``, ``16 \times 17`` hats |
-| `:nonseparable` | [`NonSeparableRemap`](@ref ParticleRemapping.Projection.NonSeparableRemap), ``6 \times 7 \times 3`` splines, 5 fit iterations | as above | as above |
+| `:projection` | [`KickDriftRemap`](@ref ParticleRemapping.Projection.KickDriftRemap), 20 fit iterations, `target_exponent = 0.25` | ``L = 2``, ``V = 1``, ``12 \times 13`` hats | ``L = 2\pi``, ``V = 3``, ``16 \times 17`` hats |
+| `:nonseparable` | [`NonSeparableRemap`](@ref ParticleRemapping.Projection.NonSeparableRemap), ``6 \times 7 \times 3`` splines, 5 fit iterations, `target_exponent = 0.25` | as above | as above |
 | `:spline` | [`SplineRedistribution`](@ref ParticleRemapping.Redistribution.SplineRedistribution) | ``L = 2``, ``V_{\max} = 1``, ``\sigma_x = 0.5``, ``\sigma_v = 0.5`` | ``L = 2\pi``, ``V_{\max} = 3``, ``\sigma_x = \pi/2``, ``\sigma_v = 1.2`` |
 | `:gauge` | [`GaugeRezoning`](@ref ParticleRemapping.Remapping.GaugeRezoning), ``\mathcal{K} = \{0, 2\}`` | 8 nodes | 16 nodes |
 | `:transport` | [`CurrentQuantileMatching`](@ref ParticleRemapping.Remapping.CurrentQuantileMatching), ``\psi = \mathrm{id}``, a [`DensityTarget`](@ref ParticleRemapping.Remapping.DensityTarget) | 8 cells, ``|v| \le 1`` | 16 cells, ``|v| \le 3`` |
-| `:sliced` | [`SlicedQuantileRemap`](@ref ParticleRemapping.SlicedRedistribution.SlicedQuantileRemap) | ``L_x = V_{\max} = 1``, ``B_v = 10``, ``B_x = 20``, ``h_x = h_v = 0.15`` | ``L_x = \pi``, ``V_{\max} = 3``, ``B_v = 15``, ``B_x = 90`` |
+| `:sliced` | [`SlicedQuantileRemap`](@ref ParticleRemapping.SlicedRedistribution.SlicedQuantileRemap), ``V_{\max}`` the largest ``\lvert v \rvert`` of the markers | ``L_x = 1``, ``B_v = 10``, ``B_x = 20``, ``h_x = h_v = 0.15`` | ``L_x = \pi``, ``B_v = 15``, ``B_x = 90`` |
 
 The canonical transport takes the identity as its canonical map: the experiments ask what a
 remap does to these markers, and no admissible map is known for them. The spline-projection
@@ -168,8 +172,10 @@ exact one;
 the integrals of the density once for both measures of a case.
 
 **The driver.** [`case_method`](@ref) gives the method of a construction for a case: the
-parameters of [`standard_method`](@ref) with the box of the case, and for the sliced map the slice
-counts nearest to those of the experiment scaled with ``\sqrt{N}`` among the divisors of ``N``.
+parameters of [`standard_method`](@ref) with the box of the case, the target exponent 0.25 for
+the projection and the non-separable stages, and for the sliced map the largest
+``\lvert v \rvert`` of the case's markers as its target box and the slice counts nearest to
+those of the experiment scaled with ``\sqrt{N}`` among the divisors of ``N``.
 [`run_case`](@ref) runs a method on a case and returns one row of every measure before and after,
 the conservation, the displacement and the state of the solver. A `DomainError`, an
 `ArgumentError` or a failure of a factorisation in the remap is recorded with its class and
@@ -208,7 +214,9 @@ the box after each remap; and the conservation of each remap.
 [`REFERENCE_METHODS`](@ref) on the families W, C, E, S and P, with the seeds, the sizes and the
 boxes of the test set, and judges each row by the failure map. The results below are those of
 the run of 2026-11-29, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1, one
-single-threaded process per family and per size of W. The directory
+single-threaded process per family and per size of W. That run built the projection and the
+non-separable stages with `target_exponent = 0` and the sliced map with ``V_{\max} = V``, not
+the parameters of [the table above](@ref standard-parameters). The directory
 `docs/src/assets/standard/` of the repository holds its tables: for each run directory the
 summary with one line per configuration, the value at the first seed and the smallest and the
 largest value over the seeds; the failure maps and `tb.csv` of W; the runs of P; and the runs of

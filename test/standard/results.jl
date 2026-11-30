@@ -759,6 +759,25 @@ fit_tolerance(code) = code isa AbstractString ? 1e-3 : 1e-6
     @test fit_tolerance(nothing) == 1e-6
 end
 
+# The keys whose lines of the committed summary hold the run of 2026-11-29, which built the
+# projection and the non-separable stages with `target_exponent = 0` and the sliced map with the
+# box of the case as its target box; the fast subset runs them with the parameters of
+# `case_method`, so their lines are not compared.
+const OLD_PARAMETER_KEYS = (:projection, :nonseparable, :sliced)
+
+@testset "the committed tables predate the target exponent and the sliced target box" begin
+    @test run_of(TABLES["W144/summary.csv"].head).date == "2026-11-29"
+    @test OLD_PARAMETER_KEYS == (:projection, :nonseparable, :sliced)
+    text = TEXT[ST]
+    start = findfirst("## [Results of the benchmark](@id standard-results)", text)
+    @test start !== nothing
+    # the first paragraph of the section: from the line after the heading to the next blank line
+    body = text[(last(start) + 1):end]
+    first_paragraph = split(strip(body), r"\n\s*\n")[1]
+    @test occursin("`target_exponent = 0`", first_paragraph)
+    @test occursin("``V_{\\max} = V``", first_paragraph)
+end
+
 @testset "the fast subset again against the committed summary" begin
     rows = B.benchmark_rows(B.benchmark_plan(:W; subset = :fast))
     @test length(rows) == 22
@@ -784,6 +803,9 @@ end
         # the Schur step of the gauge rezoning is singular to round-off at T = 0 and seed 0
         # (`KNOWN_ISSUES.md`, K35): its class there depends on the platform
         f[:key] === :gauge && f[:T] == 0.0 && continue
+        # the committed summary holds these keys with the parameters of its run (the testset
+        # above)
+        f[:key] in OLD_PARAMETER_KEYS && continue
         push!(classes, (f[:key], f[:variant], f[:T], string(f[:class]), c[:class]))
         # a fit that ends on its iteration budget stops at a point that moves under rounding,
         # between Julia versions and platforms: only its class is compared
@@ -803,11 +825,14 @@ end
             end
         end
     end
-    # every line, the gauge rezoning at T = 0 apart, has its class compared, and each class of
-    # the run agrees with that of the summary
-    @test length(classes) == length(lines) - 1
+    # every line of the other keys, the gauge rezoning at T = 0 apart, has its class compared,
+    # and each class of the run agrees with that of the summary
+    current = count(f -> !(f[:key] in OLD_PARAMETER_KEYS), lines)
+    @test length(classes) == current - 1 == 11
     @test isempty(filter(x -> x[4] != x[5], classes))
-    # every line whose fit does not end on its budget, the gauge rezoning at T = 0 apart, has
-    # its measures compared
-    @test compared == count(v -> !isequal(v, "MAXITERS"), values(code)) - 1
+    # every line of the other keys whose fit does not end on its budget, the gauge rezoning at
+    # T = 0 apart, has its measures compared
+    @test compared ==
+          count(((k, v),) -> !(k[1] in OLD_PARAMETER_KEYS) && !isequal(v, "MAXITERS"),
+        code) - 1
 end

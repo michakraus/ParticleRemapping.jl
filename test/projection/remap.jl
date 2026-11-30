@@ -116,6 +116,40 @@ hp = HatProjection(12, 13)
             KickDriftRemap(), Markers(rand(2, 3), rand(2, 3), rand(3)))
     end
 
+    @testset "the target exponent of the remap" begin
+        # the markers of W(144, 0) at seed 0 on V = 3, shifted from [−L/2, L/2) into [0, L)
+        case = wave_case(; N = 144, T = 0)
+        x = case.markers.x .+ case.L / 2
+        wmk = Markers(x, copy(case.markers.v), copy(case.markers.w); m = case.markers.m)
+        hw = HatProjection(16, 17)
+        expected = projection_targets(hw, x, wmk.v, wmk.w; case.L, case.V,
+            target_exponent = 0.25)
+        close8(a, b) = all(abs.(a .- b) .<= 8eps() .* max.(abs.(a), abs.(b)))
+        for M in (KickDriftRemap, NonSeparableRemap)
+            method = M(;
+                L = 2π, V = 3.0, projection = hw, maxit = 0, target_exponent = 0.25)
+            @test method.target_exponent === 0.25
+            tg = remap(method, wmk).info.targets
+            @test close8(tg.x, expected.x)
+            @test close8(tg.v, expected.v)
+            @test close8(tg.w, expected.w)
+            # the exponent is stored in the float type of L
+            @test M(; target_exponent = 0.25f0).target_exponent === 0.25
+            @test M(; target_exponent = 1 // 4).target_exponent === 0.25
+            @test M(; target_exponent = 0).target_exponent === 0.0
+            @test M().target_exponent === 0.0
+            for a in (-0.25, NaN, Inf, big"-1e-400")
+                @test_throws r"^ArgumentError: the target exponent must be finite and non-negative" M(;
+                    target_exponent = a)
+            end
+            # the exponent is checked after its conversion to the float type of L
+            @test_throws r"^ArgumentError: the target exponent must be finite and non-negative" M(;
+                target_exponent = big"1e400")
+            @test_throws r"^ArgumentError: the target exponent .* is positive but rounds to 0 in Float64" M(;
+                target_exponent = big"1e-400")
+        end
+    end
+
     # The remap examples of the manual, as the pages run them: each fit ends after its budget,
     # with the return code `MAXITERS` that the page states.
     @testset "the examples of the manual" begin

@@ -5,11 +5,16 @@
 """
     KickDriftRemap(; variant = :weight_dependent, L = 2π, V = 4, nξ = 32, nv = 40, nw = 16,
         stages = 2, projection = HatProjection(32, 33), moser_steps = 40, β = 1e-3, maxit = 40,
-        density = nothing, charge = nothing, solver = :gauss_newton, seed = nothing)
+        density = nothing, charge = nothing, solver = :gauss_newton, seed = nothing,
+        target_exponent = 0)
 
 The Hamiltonian particle projection with the kick–drift map of [`KickDriftParametrisation`](@ref)
 (`variant`, `nξ`, `nv`, `nw`, `stages`). The target points come from the density-interpolation
-flow on the hats `projection` with `moser_steps` Runge–Kutta steps, the target weights from the
+flow on the hats `projection` with `moser_steps` Runge–Kutta steps, to the target marker density
+`g ∝ f_h^a` with `a = target_exponent` of [`projection_targets`](@ref): `a = 0`, the default, is
+the equidistribution on the box. `target_exponent` is stored in the float type of `L`; a value
+that is negative or not finite, before or after that conversion, or positive and rounded to 0 by
+it, throws an `ArgumentError`. The target weights come from the
 lumped projection `f_h` (`density = nothing`) or from `density(xs, vs)`; the fit is
 [`fit_remap_parameters`](@ref) with the regularisation `β`, at most `maxit` iterations and the
 `solver` (`:gauss_newton`, the one solver). It starts at `θ = 0` for `seed = nothing`,
@@ -50,6 +55,7 @@ struct KickDriftRemap{T <: Real, D, C, S <: Union{Nothing, Int}} <: AbstractRema
     charge::C
     solver::Symbol
     seed::S
+    target_exponent::T
 end
 
 # The seed of the start of the fit: `nothing`, or a non-negative integer stored as an `Int`.
@@ -61,24 +67,40 @@ function _remap_seed(seed::Integer)
     Int(seed)
 end
 
+# The exponent of the target marker density, stored in the float type `T` of `L`: finite and
+# non-negative before and after the conversion, and zero only where `a` is zero.
+function _target_exponent(::Type{T}, a::Real) where {T}
+    _check_target_exponent(a)
+    b = _check_target_exponent(T(a))
+    iszero(b) == iszero(a) || throw(ArgumentError(
+        "the target exponent $a is positive but rounds to 0 in $T"))
+    b
+end
+
 function KickDriftRemap(; variant::Symbol = :weight_dependent, L = 2π, V = 4.0, nξ = 32,
         nv = 40, nw = 16, stages = 2, projection = HatProjection(32, 33), moser_steps = 40,
         β = 1e-3, maxit = 40, density = nothing, charge = nothing,
-        solver::Symbol = :gauss_newton, seed::Union{Nothing, Integer} = nothing)
+        solver::Symbol = :gauss_newton, seed::Union{Nothing, Integer} = nothing,
+        target_exponent::Real = 0)
     KickDriftRemap(
         variant, float(L), float(V), nξ, nv, nw, stages, projection, moser_steps,
-        float(β), maxit, density, charge, _check_solver(solver), _remap_seed(seed))
+        float(β), maxit, density, charge, _check_solver(solver), _remap_seed(seed),
+        _target_exponent(typeof(float(L)), target_exponent))
 end
 
 """
     NonSeparableRemap(; L = 2π, V = 4, nξ = 16, nv = 17, nℓ = 6, stages = 2, weighted = true,
         iteration_limit = 50, projection = HatProjection(32, 33), moser_steps = 40, β = 1e-3,
         maxit = 40, density = nothing, charge = nothing, solver = :gauss_newton,
-        seed = nothing)
+        seed = nothing, target_exponent = 0)
 
 The Hamiltonian particle projection with the non-separable implicit-midpoint stages of
 [`NonSeparableParametrisation`](@ref) (`nξ`, `nv`, `nℓ`, `stages`, `weighted`,
-`iteration_limit`); otherwise as [`KickDriftRemap`](@ref), with the same `remap` method.
+`iteration_limit`); otherwise as [`KickDriftRemap`](@ref), with the same `remap` method. The
+target marker density is `g ∝ f_h^a` with `a = target_exponent` of
+[`projection_targets`](@ref), `0` by default, the equidistribution on the box; it is stored in the
+float type of `L`, and a value that is negative or not finite, before or after that conversion,
+or positive and rounded to 0 by it, throws an `ArgumentError`.
 """
 struct NonSeparableRemap{T <: Real, D, C, S <: Union{Nothing, Int}} <: AbstractRemap
     L::T
@@ -97,15 +119,17 @@ struct NonSeparableRemap{T <: Real, D, C, S <: Union{Nothing, Int}} <: AbstractR
     charge::C
     solver::Symbol
     seed::S
+    target_exponent::T
 end
 
 function NonSeparableRemap(; L = 2π, V = 4.0, nξ = 16, nv = 17, nℓ = 6, stages = 2,
         weighted::Bool = true, iteration_limit = 50, projection = HatProjection(32, 33),
         moser_steps = 40, β = 1e-3, maxit = 40, density = nothing, charge = nothing,
-        solver::Symbol = :gauss_newton, seed::Union{Nothing, Integer} = nothing)
+        solver::Symbol = :gauss_newton, seed::Union{Nothing, Integer} = nothing,
+        target_exponent::Real = 0)
     NonSeparableRemap(float(L), float(V), nξ, nv, nℓ, stages, weighted, iteration_limit,
         projection, moser_steps, float(β), maxit, density, charge, _check_solver(solver),
-        _remap_seed(seed))
+        _remap_seed(seed), _target_exponent(typeof(float(L)), target_exponent))
 end
 
 """
@@ -144,7 +168,7 @@ function remap(
     p = momentum(mk)
     tg = targets === nothing ?
          projection_targets(hp, x, v, w; L, V, steps = method.moser_steps,
-        density = method.density) : targets
+        density = method.density, method.target_exponent) : targets
     all(>(0), tg.w) || throw(DomainError(minimum(tg.w),
         "the target weights must be positive; a lumped projection on hats finer than the marker spacing vanishes at some targets"))
     par = remap_parametrisation(method, w)

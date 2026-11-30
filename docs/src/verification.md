@@ -129,17 +129,22 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   the refusals.
 - **`test/standard/driver.jl`** (group `slow`): [`case_method`](@ref): the box of the case in
   every method, the parameters of [`standard_method`](@ref), the grids of the gauge rezoning and
-  the transport, the slice counts of the sliced map and an unknown key.
-  [`run_case`](@ref): the rows of the gauge rezoning, the transport, the sliced map and both
-  references, the row of a non-separable fit, a recorded failure, an exception that is rethrown,
-  a non-finite result, the reference of a row, and the warm-up.
+  the transport, the slice counts of the sliced map, the target exponent 0.25 of the projection
+  and the non-separable stages, the sliced map's target box at the largest `|v|` of the markers
+  (a negative velocity among them, and its refusal where every velocity is 0), and an unknown
+  key. [`run_case`](@ref): the rows of the gauge rezoning, the transport, the sliced map and both
+  references, with no marker outside the box after the sliced map, the row of the projection on
+  `wave_case(; N = 144, T = 0)` with no marker outside the box, the row of a non-separable fit, a
+  recorded failure, an exception that is rethrown, a non-finite result, the reference of a row,
+  and the warm-up.
 - **`test/standard/pic.jl`**: the case P1 of the family P, [`two_stream_case`](@ref): the
   lattice against its cell centres and weights `c f₀ dx dv` with `Σ w = 4π`, the two densities
   and their cut at `|v| = 5`, the equal-weight sample against its draws, its truncation at
   200 000 markers and its seeds, the parameters of the run, and the guards with their messages.
   [`pic_method`](@ref): the projection and the non-separable stages on the box of the case with
-  no density, the other keys of [`PIC_METHODS`](@ref) as [`case_method`](@ref), and the keys a
-  run refuses.
+  no density and the target exponent 0.25, the other keys of [`PIC_METHODS`](@ref) as
+  [`case_method`](@ref), the sliced map's target box at the largest `|v|` of the markers at
+  `t = 0`, which the box `V = 7` does not change, and the keys a run refuses.
 - **`test/standard/pic_run.jl`**: the extension on VlasovMethods: it loads and keeps the global
   logger. [`bump_on_tail_case`](@ref) against VlasovMethods' own draw on the box of the case,
   the caller's generator, the density against VlasovMethods' and the guards.
@@ -162,12 +167,15 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
 - **`test/standard/benchmark.jl`** (group `slow`): the benchmark script
   `scripts/standard/benchmark.jl`, included into a module of the test: the counts of the plan of
   each family and subset and its guard; one reference per case and variant; the fast subset end
-  to end, the classes of its 22 rows and its tables, where the gauge rezoning at `T = 0` passes
-  or throws by platform; the rank of the gauge rezoning's constraint matrix on `W(144)` at
-  `T = 0` and `5`, the cause of that platform dependence; three runs of P1 with a remap every 40
-  steps, each of which changes the growth rate; a run of P2 with a remap every 50 steps; the
-  failure map and `T_b` on rows built in the test; the weight in the holes of C, with `x`
-  periodic on the box; the summary with the seeds folded; and the guards of `main`, among them
+  to end, the classes of its 22 rows and its tables, where the projection, the non-separable
+  stages and the sliced map with the positive density leave no marker outside the box and are not
+  of the class `:outside`, and the gauge rezoning at `T = 0` passes or throws by platform; the
+  rungs and `T_b` of its `tb.csv` against the classes of its rows; the rank of the gauge
+  rezoning's constraint matrix on `W(144)` at `T = 0` and `5`, the cause of that platform
+  dependence; three runs of P1 with a remap every 40 steps, each of which changes the growth
+  rate; a run of P2 with a remap every 50 steps; the failure map and `T_b` on rows built in the
+  test; the weight in the holes of C, with `x` periodic on the box; the summary with the seeds
+  folded; and the guards of `main`, among them
   a size that no family of the run has, and a size that only some families have, which keeps
   those families and drops the others.
 - **`test/standard/results.jl`** (group `slow`): the [results of the benchmark](@ref standard-results)
@@ -188,8 +196,11 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   against the committed summary, its classes equal, its counts within 1 and its reals within
   ``10^{-6}`` relative, ``10^{-3}`` where a fit ends on its convergence test; of a row whose fit
   ends on its budget (`MAXITERS`, by the row's own return code) only the class, because that
-  endpoint moves under rounding between Julia versions; and nothing of the gauge rezoning at
-  ``T = 0``.
+  endpoint moves under rounding between Julia versions; nothing of the gauge rezoning at
+  ``T = 0``; and nothing of the projection, the non-separable stages and the sliced map, whose
+  lines the committed summary holds with the parameters of its run, `target_exponent = 0` and
+  the box of the case as the sliced map's target box, as a further testset checks against the
+  date of the summary and the note of the [results](@ref standard-results).
 - **`test/standard.jl`** (group `slow`): the [standard experiments](@ref standard-experiments):
   the densities (normalisation, constancy along the discrete characteristics, the cut of the
   represented one), the repeated sliced remaps, the refusal of an unknown construction by

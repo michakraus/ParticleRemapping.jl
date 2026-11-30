@@ -128,11 +128,13 @@ end
     for r in rows
         T = r.case.T
         if r.variant === :positive
-            if r.key in (:projection, :nonseparable)
-                @test r.class === :outside
-                @test [x.class for x in r.reasons][1:2] == [:outside, :evenness]
-            elseif r.key === :sliced
-                @test r.class === :outside
+            if r.key in (:projection, :nonseparable, :sliced)
+                # the target density f_h^a of the fits and the sliced map's target box at the
+                # markers' largest |v| keep every marker inside the box; the class is not
+                # pinned, because the non-separable fit at T = 0 ends near the fit limit
+                @test r.row.status === :success
+                @test r.row.status === :success && r.row.after.outside.count == 0
+                @test r.class !== :outside
             elseif r.key === :gauge && T == 0.0
                 # the Schur step is singular to round-off here (rank G = 24 of 32, tested
                 # below), so the class depends on the platform's LU kernel (K35)
@@ -195,8 +197,18 @@ end
     tb = B.tb_table(rows)
     @test length(tb) == 1
     @test tb[1].V == 3.0 && tb[1].seeds == "0"
-    @test tb[1].T_b === nothing
     @test [x.T for x in tb[1].rungs] == [0.0, 5.0]
+    # each rung lists the keys of TB_KEYS whose row does not pass, and T_b is the largest rung
+    # that lists none; the classes of these rows are not pinned, so neither is T_b
+    for x in tb[1].rungs
+        @test Set(first.(x.failing)) ==
+              Set(r.key
+        for r in rows
+        if r.variant === :positive && r.case.T == x.T && r.key in B.TB_KEYS &&
+               r.class !== :pass)
+    end
+    passing = findlast(x -> isempty(x.failing), tb[1].rungs)
+    @test tb[1].T_b === (passing === nothing ? nothing : tb[1].rungs[passing].T)
     # one failure-map entry per key and variant, for the seed set [0]
     fm = B.failure_map_table(rows)
     @test length(fm) == 11

@@ -71,7 +71,17 @@ The files of `test/projection/` are in the group `core` of `test/runtests.jl`; t
   [target points](@ref projection-targets) of the hole-filling problem (the total weight is exact,
   the density deviation drops, the targets fill the hole, the target weights are ``c f`` with
   ``c`` close to ``|\Omega| / N``) and the flow history; the target weights from the lumped
-  projection, whose relative error exceeds ``0.1``.
+  projection, whose relative error exceeds ``0.1``. The target density ``f_h^a`` of
+  `target_exponent` on `wave_case(; N = 144)` at ``T = 0`` and ``5``: `target_exponent = 0` is
+  the call without the keyword; at ``a = 0.25`` the targets are those of the flow to ``f_h^a``
+  scaled to the total ``N``, also with two markers at ``v = \pm V``, where the end nodes of half
+  volume carry ``f_h``; every target weight is positive, and the targets stay within one hat
+  spacing in ``v`` of the markers' largest ``|v|``, which the equidistribution exceeds at
+  ``T = 0``. The denominator of the flow: a zero target, and ``a = 0.75`` on
+  `wave_case(; N = 144, T = 1.25, seed = 2)`, throw its `DomainError`. The guards: a negative or
+  non-finite exponent, a non-finite velocity, a negative or `NaN` node of the target, a target of
+  another size, and a total of ``f_h^a`` that overflows or is zero. In `Float32`, the target
+  positions and velocities keep the element type of the markers.
 - **`test/projection/parametrisation.jl`**: the parametrised maps on a small lattice: the
   parameter counts and the guard of an unknown variant; ``\theta = 0`` is the identity; for random
   ``\theta``, every parametrisation (weight-dependent, controls A, B and C, non-separable) moves
@@ -93,8 +103,11 @@ The files of `test/projection/` are in the group `core` of `test/runtests.jl`; t
   positions modulo ``L``, the target weights and the momenta of the map; the option `charge`; the
   default target weights from the lumped projection; the guards of nonpositive target weights, of
   an unknown variant and of markers that are not 1D-1V; the return code `MAXITERS` after the
-  budget of each remap example of the manual. Case that must fail: the target weights alone miss
-  the grid charge.
+  budget of each remap example of the manual; the keyword `target_exponent` of both types, whose
+  targets are those of [`projection_targets`](@ref ParticleRemapping.Projection.projection_targets)
+  with the same exponent, stored in the float type of ``L``, with the refusal of a negative or
+  non-finite value, before or after that conversion, and of a positive value that rounds to 0.
+  Case that must fail: the target weights alone miss the grid charge.
 - **`test/projection/frames.jl`**: the states and the frames of the remaps on small runs
   ([`remap_states`](@ref ParticleRemapping.remap_states),
   [`remap_frames`](@ref ParticleRemapping.remap_frames)) for the kick–drift map, the
