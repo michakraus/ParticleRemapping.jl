@@ -150,3 +150,105 @@ end
         @test last(filter(h -> h.accepted, info.history)).τ == info.τ
     end
 end
+
+@testset "the minimum-norm Schur step on a repeated constraint row" begin
+    # the third row repeats the first exactly, so the Schur matrix is singular and only the sum
+    # of the first and third multipliers is determined; the minimum-norm solution splits it evenly
+    Gr = [0.7 -1.2 0.4 0.0 2.1 -0.3
+          -0.5 0.9 1.6 -0.8 0.0 1.1]
+    G = vcat(Gr, Gr[1:1, :])
+    H = [0.8, 1.3, 2.1, 0.6, 1.7, 0.9]
+    gJ = [0.3, -0.7, 1.1, -0.2, 0.5, -0.9]
+    cr = [0.25, -0.4]
+    c = [cr; cr[1]]
+    Δμ, αn = gauge_newton_step(H, G, gJ, c; solver = :schur)
+    # the reference: the dense solve of the full-rank system of the first two rows
+    αr = (Gr * Diagonal(1 ./ H) * Gr') \ (cr .- Gr * (gJ ./ H))
+    @test αn ≈ [αr[1] / 2, αr[2], αr[1] / 2] rtol=1e-12
+    @test Δμ ≈ -(gJ .+ Gr' * αr) ./ H rtol=1e-12
+    # both block rows of the KKT system hold
+    @test H .* Δμ .+ G' * αn ≈ -gJ atol=1e-14
+    @test G * Δμ ≈ -c atol=1e-14
+end
+
+@testset "the Schur step truncates singular values below 1e-10 of the largest" begin
+    # G = Q [diag(√σ) 0] and H = 1 give the Schur matrix S = Q diag(σ) Qᵀ
+    Q = Matrix(qr([2.0 -1.0 0.5; 0.3 1.5 -2.0; 1.0 0.7 1.2]).Q)
+    q1, q3 = Q[:, 1], Q[:, 3]
+    multipliers(σ) = gauge_newton_step(
+        ones(5), [Q * Diagonal(sqrt.(σ)) zeros(3, 2)], zeros(5),
+        q1 .+ q3)[2]
+    # 0.8e-10 of the largest singular value counts as zero: only the q₁ component is solved
+    αn = multipliers([1.0, 0.5, 0.8e-10])
+    @test abs(dot(q3, αn)) ≤ 1e-6
+    @test dot(q1, αn) ≈ 1 rtol=1e-10
+    # 1.25e-10 of the largest is kept; the round-off of S, about 2e-16, moves it by 2e-6 of itself
+    αn = multipliers([1.0, 0.5, 1.25e-10])
+    @test dot(q3, αn) ≈ 1 / 1.25e-10 rtol=1e-4
+end
+
+@testset "the Schur step at rank 0, at 1 × 1 and with a non-finite right side" begin
+    H = [0.8, 1.3, 2.1]
+    gJ = [0.3, -0.7, 1.1]
+    # rank 0: no constraint acts, and the step is the unconstrained one
+    Δμ, αn = gauge_newton_step(H, zeros(2, 3), gJ, [0.2, -0.1])
+    @test αn == zeros(2)
+    @test Δμ ≈ -gJ ./ H rtol=8eps()
+    # a 1 × 1 Schur system: one multiplier, solved in closed form
+    g = [0.7, -1.2, 0.4]
+    c = [0.25]
+    _, αn = gauge_newton_step(H, reshape(g, 1, 3), gJ, c)
+    @test αn[1] ≈ (c[1] - sum(g .* gJ ./ H)) / sum(g .^ 2 ./ H) rtol=8eps()
+    # a non-finite right side with a finite Schur matrix gives a non-finite step, no exception
+    Δμ, αn = gauge_newton_step(H, [0.7 -1.2 0.4; -0.5 0.9 1.6], gJ, [NaN, 0.1])
+    @test any(isnan, αn)
+    @test any(isnan, Δμ)
+end
+
+@testset "the Schur step refuses a non-finite Schur matrix" begin
+    H = [0.8, 1.3, 2.1]
+    gJ = [0.3, -0.7, 1.1]
+    c = [0.25, -0.4]
+    for bad in (Inf, NaN)
+        G = [0.7 bad 0.4; -0.5 0.9 1.6]
+        @test_throws r"^ArgumentError: the Schur matrix of the gauge rezoning has a non-finite entry" gauge_newton_step(
+            H, G, gJ, c)
+    end
+end
+
+@testset "a constraint with zero scale is refused" begin
+    grid = PeriodicGrid(4.0, 4)
+    # four markers in the cell [0, 1) reach the nodes 1 and 2 only: the nodes 3 and 4 are empty
+    mk = Markers([0.1, 0.3, 0.6, 0.9], [0.5, -0.7, 1.1, -1.3], [1.0, 0.8, 1.2, 0.9]; m = 1.0)
+    method = GaugeRezoning(grid)
+    @test_throws r"^ArgumentError: the scale of the constraint \(k = 0, node 3\) of the gauge rezoning is zero" remap(
+        method, mk)
+    prob = GaugeRezoningProblem(method, mk)
+    @test_throws r"^ArgumentError: the scale of the constraint \(k = 0, node 3\) of the gauge rezoning is zero" gauge_newton(
+        prob, 0.05, zeros(4), zeros(8))
+    # the smallest subnormal scale passes the guard: only an exact zero is refused
+    prob.scale[iszero.(prob.scale)] .= nextfloat(0.0)
+    @test gauge_newton(prob, 0.05, zeros(4), zeros(8)) isa NamedTuple
+    # every marker that reaches node 4 (the cells 3 and 4) is at rest: only the energy
+    # constraint of node 4 has the scale zero
+    mk = Markers([0.3, 0.7, 1.4, 1.6, 2.5, 3.5], [1.0, -0.8, 0.6, -1.2, 0.0, 0.0],
+        [1.0, 0.8, 1.2, 0.9, 1.1, 0.7]; m = 1.0)
+    @test count(iszero, GaugeRezoningProblem(method, mk; targets = zeros(6)).scale) == 1
+    @test_throws r"^ArgumentError: the scale of the constraint \(k = 2, node 4\) of the gauge rezoning is zero" remap(
+        method, mk; targets = zeros(6))
+end
+
+@testset "a remap with every marker on a node" begin
+    # two markers on each node, v = ±1: the rows (0, i) and (2, i) of G at μ = 0 are −(1, 1)
+    # and (1, 1) on the markers of node i, so G has rank 4 of 8; each group of cell and sign
+    # holds one marker, so the targets are μ* = 0 and the remap is the identity
+    x = repeat([0.0, 1.0, 2.0, 3.0]; inner = 2)
+    v = repeat([1.0, -1.0], 4)
+    mk = Markers(x, v, ones(8); m = 1.0)
+    r = remap(GaugeRezoning(PeriodicGrid(4.0, 4)), mk)
+    _, G = gauge_constraints(r.info.problem, zeros(8))
+    @test rank(Matrix(G)) == 4
+    @test r.info.τ == 1
+    @test maximum(abs, r.info.μ) ≤ 8eps()
+    @test r.markers.v ≈ mk.v rtol=8eps()
+end
