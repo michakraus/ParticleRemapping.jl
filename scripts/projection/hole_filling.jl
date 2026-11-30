@@ -68,8 +68,8 @@ const NOTE = Dict(
         :weight_dependent =>
             ("1.81", "0.47", "0.927", "4.2e-3", "1.84", "0.47", "0.008",
                 "SUCCESS, stationary"),
-        :control_A => ("1.88", "0.47", "0.999", "4.2e-3", "1.91", "0.47", "0.008",
-            "SUCCESS, stationary"),
+        :control_A => ("1.58", "0.90", "0.694", "4.9e-2", "1.59", "0.55", "0.107",
+            "MAXITERS"),
         :control_B => ("1.88", "0.55", "0.972", "4.2e-3", "1.86", "0.47", "0.008",
             "SUCCESS, stationary"),
         :non_separable =>
