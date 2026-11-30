@@ -89,10 +89,9 @@ markers to the target marker density ``g \propto f_h^{a}`` with `target_exponent
 equidistribution on the box, and the sliced map takes the largest ``\lvert v \rvert`` of the
 case's markers as its target box ``V_{\max}``. The constructions on ``[0, L)`` see the markers
 through a [`ShiftedRemap`](@ref), which shifts the positions into ``[0, L)`` and back. The table
-gives the
-methods of [`case_method`](@ref) on the two members, the checkerboard `hole_case(; k = 2)` on the
-box ``L = 2``, ``V = 1`` and the long run `wave_case(; N = 900, T = 25)` on the box
-``L = 2\pi``, ``V = 3``.
+gives the methods of [`case_method`](@ref) on the two members, the checkerboard
+`hole_case(; k = 2)` on the box ``L = 2``, ``V = 1`` and the long run
+`wave_case(; N = 900, T = 25)` on the box ``L = 2\pi``, ``V = 3``.
 
 | key | method | checkerboard | long run |
 |:--|:--|:--|:--|
