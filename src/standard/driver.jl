@@ -11,10 +11,15 @@ The method of the construction `key`, a key of [`STANDARD_METHODS`](@ref) or of
 [`REFERENCE_METHODS`](@ref), for `case`: the parameters of
 [`standard_method`](@ref)`(key, case.experiment; N, density)` with the box of the case in place
 of the box of the experiment (`L = case.L` everywhere, `V = case.V` for the projection and the
-non-separable stages, `Vmax = case.V` for the spline-projection redistribution and the sliced
-map, `Lx = case.L/2` for the sliced map, `vmax = case.V` for the target of the transport) and
-the density [`case_density`](@ref)`(case, variant)`, shifted by `L/2` as `standard_method`
-shifts it. The projection, the non-separable stages and the spline-projection redistribution
+non-separable stages, `Vmax = case.V` for the spline-projection redistribution,
+`Lx = case.L/2` for the sliced map, `vmax = case.V` for the target of the transport) and the
+density [`case_density`](@ref)`(case, variant)`, shifted by `L/2` as `standard_method` shifts
+it. Two parameters depart from `standard_method`: the projection and the non-separable stages
+take the target marker density `g ∝ f_h^a` with `target_exponent = 0.25` (see
+[`projection_targets`](@ref ParticleRemapping.Projection.projection_targets)), and the sliced
+map takes as its target box `Vmax = maximum(abs, case.markers.v)`, the largest `|v|` of the
+case's markers, on both experiments; an `ArgumentError` refuses the sliced map when that largest
+`|v|` is 0. The projection, the non-separable stages and the spline-projection redistribution
 act inside a [`ShiftedRemap`](@ref); the spline-projection redistribution scales its
 relaxation step to `0.006 · 16 / N` at every `N` other than the full size (400 markers for the
 experiment `:checkerboard`, 900 for `:wave`). The sliced map takes for `B_v` and `B_x` the
@@ -33,12 +38,13 @@ function case_method(key::Symbol, case::StandardCase; variant::Symbol = :positiv
     shifted = (xs, vs) -> f.(periodic_wrap.(xs .- shift, L / 2), vs)
     if key === :projection
         ShiftedRemap(
-            KickDriftRemap(; L, V, projection = hats, maxit = 20, density = shifted),
+            KickDriftRemap(; L, V, projection = hats, maxit = 20, density = shifted,
+                target_exponent = 0.25),
             shift, L)
     elseif key === :nonseparable
         ShiftedRemap(
             NonSeparableRemap(; L, V, nξ = 6, nv = 7, nℓ = 3, projection = hats, maxit = 5,
-                density = shifted),
+                density = shifted, target_exponent = 0.25),
             shift, L)
     elseif key === :spline
         Nr = _reduced(N, cb ? 400 : 900)
@@ -57,8 +63,11 @@ function case_method(key::Symbol, case::StandardCase; variant::Symbol = :positiv
         B_v0, B_x0, N0 = cb ? (10, 20, 400) : (15, 90, 900)
         B_v = _nearest_divisor(N, B_v0 * sqrt(N / N0))
         B_x = _nearest_divisor(N, B_x0 * sqrt(N / N0))
-        cb ? SlicedQuantileRemap(; Lx = L / 2, Vmax = V, B_v, B_x, hx = 0.15, hv = 0.15) :
-        SlicedQuantileRemap(; Lx = L / 2, Vmax = V, B_v, B_x)
+        Vmax = maximum(abs, case.markers.v)
+        Vmax > 0 || throw(ArgumentError(
+            "the sliced map needs a largest |v| of the markers above 0, got $Vmax"))
+        cb ? SlicedQuantileRemap(; Lx = L / 2, Vmax, B_v, B_x, hx = 0.15, hv = 0.15) :
+        SlicedQuantileRemap(; Lx = L / 2, Vmax, B_v, B_x)
     elseif key === :grid_lumped
         GridResample(; L, V, projection = hats)
     elseif key === :grid_exact

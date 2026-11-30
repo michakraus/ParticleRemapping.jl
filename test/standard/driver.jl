@@ -71,7 +71,7 @@ end
     @test m[:transport].target.V[end] == 2.5
     @test m[:transport].grid.Ng == 16
     @test m[:sliced].Lx ≈ π
-    @test m[:sliced].Vmax == 2.5
+    @test m[:sliced].Vmax ≈ maximum(abs, case.markers.v) rtol = 8eps()
     @test m[:sliced].hx == 0.45 && m[:sliced].hv == 0.35
     @test case_method(:projection, wave_case(; N = 144)).method.V == 3.0
     @test case_method(:transport, wave_case(; N = 144, T = 0)).target.V[end] == 3.0
@@ -79,7 +79,8 @@ end
     @test case_method(:projection, lattice_case()).method.V == 4.0
     hole = hole_case()
     s = case_method(:sliced, hole)
-    @test (s.Lx, s.Vmax, s.hx, s.hv, s.B_v, s.B_x) == (1, 1, 0.15, 0.15, 10, 20)
+    @test (s.Lx, s.hx, s.hv, s.B_v, s.B_x) == (1, 0.15, 0.15, 10, 20)
+    @test s.Vmax ≈ maximum(abs, hole.markers.v) rtol = 8eps()
     @test case_method(:spline, wave_case(; N = 900)).method.relax_step == 0.006
     sp = case_method(:spline, hole).method
     @test sp.relax_step == 0.006 && sp.Vmax == 1.0 && sp.σv == 0.5 && sp.Lx == 2.0
@@ -118,6 +119,32 @@ end
     end
     s = case_method(:sliced, hole_case(; k = 4, N = 401))
     @test (s.B_v, s.B_x) == (1, 1)
+end
+
+@testset "the target exponent and the sliced target box" begin
+    # 144 markers on V = 3 with the velocity 0.5, but one with −2.0: the largest |v| is 2.0
+    x = collect(range(-π, π; length = 145))[1:144]
+    v = fill(0.5, 144)
+    v[17] = -2.0
+    one_fast = StandardCase(:W, (;), Markers(x, v, fill(2π / 144, 144)), 2π, 3.0,
+        (x, v) -> 1.0, (x, v) -> 1.0, :wave)
+    cases = (
+        wave_case(; N = 144, T = 5), wave_case(; N = 144, V = 2.5), hole_case(; k = 2),
+        one_fast)
+    for case in cases
+        for key in (:projection, :nonseparable)
+            @test case_method(key, case).method.target_exponent == 0.25
+        end
+        s = case_method(:sliced, case)
+        @test s.Vmax ≈ maximum(abs, case.markers.v) rtol = 8eps()
+        @test s.Vmax <= case.V
+    end
+    @test case_method(:sliced, one_fast).Vmax == 2.0
+    # markers that all rest leave the sliced map no target box
+    resting = StandardCase(:W, (;), Markers(x, zeros(144), fill(2π / 144, 144)), 2π, 3.0,
+        (x, v) -> 1.0, (x, v) -> 1.0, :wave)
+    @test_throws r"^ArgumentError: the sliced map needs a largest \|v\| of the markers above 0" case_method(
+        :sliced, resting)
 end
 
 @testset "an unknown key" begin
@@ -197,8 +224,14 @@ end
     @test s.conservation.weight < 1e-12
     @test s.conservation.momentum < 1e-12
     @test s.status === :success
-    @test s.after.outside.count > 0
-    @test s.after.outside.max_v > 3.0
+    # the target box of the sliced map is the markers' largest |v|, inside the box of the case
+    @test s.after.outside.count == 0
+    @test s.after.outside.max_v <= 3.0
+    # the projection with the target density f_h^a keeps the markers inside the box at T = 0
+    p = run_case(:projection, wave_case(; N = 144, T = 0))
+    @test p.status === :success
+    @test p.after.outside.count == 0
+    @test p.after.outside.max_v <= 3.0
     @test rows[:grid_lumped].conservation.weight < 1e-12
     @test rows[:grid_exact].conservation.weight < 1e-12
     @test fieldnames(typeof(g)) ==

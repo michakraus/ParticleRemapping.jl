@@ -173,6 +173,7 @@ end
         @test m.method.L ≈ 4π
         @test m.method.V == 6.0
         @test m.method.density === nothing
+        @test m.method.target_exponent == 0.25
         @test m.method.projection.nX == 16 && m.method.projection.nV == 17
     end
     @test built[:projection].method isa KickDriftRemap
@@ -185,7 +186,9 @@ end
     end
     sl = built[:sliced]
     @test sl.Lx ≈ 2π
-    @test sl.Vmax == 6.0
+    # the target box of the sliced map is the largest |v| of the case's markers at t = 0
+    @test sl.Vmax ≈ maximum(abs, case.markers.v) rtol = 8eps()
+    @test sl.Vmax < 6.0
     @test (sl.B_v, sl.B_x) == (15, 90)
     gr = built[:grid_lumped]
     @test gr isa GridResample
@@ -196,7 +199,9 @@ end
     @test wide.method.density === nothing
     @test pic_method(:nonseparable, two_stream_case(; V = 7.0)).method.V == 7.0
     # the comparison helper tells two boxes apart
-    @test !samefields(pic_method(:sliced, two_stream_case(; V = 7.0)), sl)
+    @test !samefields(pic_method(:grid_lumped, two_stream_case(; V = 7.0)), gr)
+    # the sliced map takes its target box from the markers, which the box V = 7 does not move
+    @test samefields(pic_method(:sliced, two_stream_case(; V = 7.0)), sl)
 end
 
 @testset "pic_method: the keys a run refuses" begin

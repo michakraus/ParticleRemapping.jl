@@ -161,22 +161,26 @@ const PIC_METHODS = (:projection, :nonseparable, :spline, :gauge, :sliced, :grid
 
 The method of the construction `key` (one of [`PIC_METHODS`](@ref)) for a remap in the middle of
 a run of `case`, where the exact density is no longer known. For `:spline`, `:gauge`, `:sliced`
-and `:grid_lumped`, [`case_method`](@ref)`(key, case)`, which reads no density for them. For
-`:projection` and `:nonseparable`, the parameters of [`standard_method`](@ref)`(key, :wave)`
-with the box of the case, `L = case.L` and `V = case.V`, and `density = nothing`, the projection
-of the markers' own density, inside a [`ShiftedRemap`](@ref) by `L/2`. An `ArgumentError` refuses
+and `:grid_lumped`, [`case_method`](@ref)`(key, case)`, which reads no density for them; the
+sliced map's target box is therefore the largest `|v|` of the case's markers at `t = 0`, not at
+the remap (`KNOWN_ISSUES.md`, K38). For `:projection` and `:nonseparable`, the parameters of
+[`standard_method`](@ref)`(key, :wave)` with the box of the case, `L = case.L` and `V = case.V`,
+the target marker density with `target_exponent = 0.25` as in [`case_method`](@ref), and
+`density = nothing`, the projection of the markers' own density, inside a
+[`ShiftedRemap`](@ref) by `L/2`. An `ArgumentError` refuses
 `:transport` and `:grid_exact` and every other key.
 """
 function pic_method(key::Symbol, case::StandardCase)
     L = case.L
     if key === :projection
         ShiftedRemap(
-            KickDriftRemap(; L, V = case.V, projection = HatProjection(16, 17), maxit = 20),
+            KickDriftRemap(; L, V = case.V, projection = HatProjection(16, 17), maxit = 20,
+                target_exponent = 0.25),
             L / 2, L)
     elseif key === :nonseparable
         ShiftedRemap(
             NonSeparableRemap(; L, V = case.V, nξ = 6, nv = 7, nℓ = 3,
-                projection = HatProjection(16, 17), maxit = 5),
+                projection = HatProjection(16, 17), maxit = 5, target_exponent = 0.25),
             L / 2, L)
     elseif key in PIC_METHODS
         case_method(key, case)
