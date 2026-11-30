@@ -136,11 +136,9 @@ end
                 @test r.row.status === :success && r.row.after.outside.count == 0
                 @test r.class !== :outside
             elseif r.key === :gauge && T == 0.0
-                # the Schur step is singular to round-off here (rank G = 24 of 32, tested
-                # below), so the class depends on the platform's LU kernel (K35)
-                @test r.class in (:pass, :throws)
-                r.class === :throws &&
-                    @test occursin("SingularException", r.reasons[1].detail)
+                # the Schur system is rank-deficient here (rank G = 24 of 32, tested below),
+                # and the minimum-norm Schur step solves it on every platform
+                @test r.class === :pass
             else
                 @test r.key in (:gauge, :transport, :grid_lumped, :grid_exact)
                 @test r.class === :pass
@@ -185,8 +183,9 @@ end
         @test length(fields) == length(header)
         @test fields[icls] == "pass" || Symbol(fields[icls]) in FAILURE_CLASSES
     end
-    # the represented projection and non-separable stages failed, and the gauge rezoning at
-    # T = 0 where its LU kernel throws: their measures after the remap are empty fields
+    # the represented projection and non-separable stages failed, and a gauge rezoning at
+    # T = 0 that throws, which the class above excludes: their measures after the remap are
+    # empty fields
     iout = findfirst(==("outside"), header)
     failed = [csv_fields(l) for l in lines[3:end]
               if csv_fields(l)[icls] == "throws"]

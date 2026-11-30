@@ -169,11 +169,11 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   each family and subset and its guard; one reference per case and variant; the fast subset end
   to end, the classes of its 22 rows and its tables, where the projection, the non-separable
   stages and the sliced map with the positive density leave no marker outside the box and are not
-  of the class `:outside`, and the gauge rezoning at `T = 0` passes or throws by platform; the
-  rungs and `T_b` of its `tb.csv` against the classes of its rows; the rank of the gauge
-  rezoning's constraint matrix on `W(144)` at `T = 0` and `5`, the cause of that platform
-  dependence; three runs of P1 with a remap every 40 steps, each of which changes the growth
-  rate; a run of P2 with a remap every 50 steps; the failure map and `T_b` on rows built in the
+  of the class `:outside`, and the gauge rezoning at `T = 0` passes by its minimum-norm Schur
+  step; the rungs and `T_b` of its `tb.csv` against the classes of its rows; the rank of the
+  gauge rezoning's constraint matrix on `W(144)` at `T = 0` and `5`, deficient at `T = 0`;
+  three runs of P1 with a remap every 40 steps, each of which changes the growth rate; a run of
+  P2 with a remap every 50 steps; the failure map and `T_b` on rows built in the
   test; the weight in the holes of C, with `x` periodic on the box; the summary with the seeds
   folded; and the guards of `main`, among them
   a size that no family of the run has, and a size that only some families have, which keeps
@@ -230,10 +230,13 @@ have scripts of their own; the fit section of the projection note (the third ite
 one finding that is not corrected there.
 
 **Hamiltonian remapping of weighted particles in 1D-1V** (the note
-`Hamiltonian-Particle-Remapping.tex`). Every number reproduces. Two are rounded in the note: the
-residual ``2.0 \times 10^{-8}`` of the eight-marker example is ``1.95 \times 10^{-8}``, and the
-agreement ``7 \times 10^{-16}`` of the Schur-complement step with the full KKT step is
-``5.6 \times 10^{-16}`` ([eight markers on two nodes](@ref remap-eight-example)).
+`Hamiltonian-Particle-Remapping.tex`). Every number reproduces. The residual
+``2.0 \times 10^{-8}`` of the eight-marker example is rounded in the note; it is
+``1.95 \times 10^{-8}``. The agreement ``7 \times 10^{-16}`` of the Schur-complement step with
+the full KKT step is a round-off value, whose digits move with the solver and the platform; the
+package checks the agreement within ``8 \varepsilon \kappa(S)``, with ``\kappa(S)`` the largest
+condition number of the Schur matrix along the path
+([eight markers on two nodes](@ref remap-eight-example)).
 
 **Hamiltonian particle projection** (the note `Hamiltonian-Particle-Projection.tex`).
 

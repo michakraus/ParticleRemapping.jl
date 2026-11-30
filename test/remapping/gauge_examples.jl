@@ -1,4 +1,5 @@
 using ParticleRemapping
+using LinearAlgebra: cond
 using Test
 
 # A number quoted with d decimals in the note agrees to half a unit of its last digit.
@@ -81,10 +82,16 @@ end
     @test isnan(direct.iterations[end].step)
     @test agrees(direct.iterations[end].min_curvature, -0.065, 3)
 
-    # (2a) the Schur-complement step equals the full KKT step, at every step
+    # (2a) the Schur-complement step equals the full KKT step, at every step, to the round-off
+    # of two backward-stable solves of the Schur system, about eps κ(S) max |α| over the path
     δ = [l.solver_difference for h in info.history for l in h.iterations]
     push!(δ, direct.iterations[1].solver_difference)
-    @test maximum(δ) < 8eps()
+    κmax = maximum(zip(data.path.μ, data.path.α)) do (μ, α)
+        cond(Matrix(gauge_schur_matrix(gauge_hessian(prob, μ, α),
+            gauge_constraints(prob, μ)[2])))
+    end
+    αmax = maximum(α -> maximum(abs, α), data.path.α)
+    @test maximum(δ) < max(1, αmax) * κmax * 8eps()
 
     # (2b) the homotopy reaches τ = 1 in four accepted steps, without a rejection
     steps = info.history[2:end]
