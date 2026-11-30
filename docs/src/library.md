@@ -121,8 +121,6 @@ ShiftedRemap
 checkerboard_density
 electric_wave_density
 standard_wave_markers
-standard_checkerboard
-standard_long_time
 standard_remap_history
 ```
 

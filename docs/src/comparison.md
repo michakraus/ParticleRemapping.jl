@@ -15,35 +15,50 @@ close the chapter.
 
 ## [Results of the standard experiments](@id comparison-standard)
 
-Every construction remaps the same markers ([standard experiments](@ref standard-experiments));
-the page *Numerical experiments* of each chapter gives the figures and the details. "fails" names
-the reason the construction stops; "rep." and "pos." are the represented and the positive density,
-which matter only for the projection and the transport. The fits of the two projection maps end
-on their iteration budgets (`MAXITERS`), so their rows give the values after the budget, not at a
-minimum; a range is the range over the runs with the targets moved by ``10^{-13}`` relative and
-on Julia 1.13 and 1.14.
+Every construction remaps the same cases of the [standard test set](@ref standard-test-set)
+([standard experiments](@ref standard-experiments)); the page *Numerical experiments* of each
+chapter gives the figures and the measures on the checkerboard `hole_case(; k = 2)` and the long
+run `wave_case(; N = 900, T = 25)`. The table gives, per construction, the class of the
+[failure map](@ref standard-failure-map) on each family at its default point, from the run of
+2026-11-29, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1. A class names the
+first condition that a row does not meet, in the order of the failure map, and `pass` a row that
+meets every condition; it is the class at one seed of the case. The columns are W, the long run
+`wave_case(; N = 900, T = 25)` at seed 0 on ``V = 3``; C, the checkerboard `hole_case(; k = 2)`
+at seed 505; E, `lattice_case()`, the plain lattice of 144 markers; S1 with 144 markers at seed
+0 on ``V = 4``; S2 with 144 markers; S3 with 144 markers at seed 0; S4 with 144 markers on
+``V = 3.5``; P1, `two_stream_case()`, the lattice of 900 markers with a remap every 40 steps;
+and P2, `bump_on_tail_case()`, ``10^4`` markers at seed 1234 with a remap every 50 steps. "—"
+marks a construction that does not run there: the represented density exists only on W and C,
+the transport and `:grid_exact` are not constructions of P, and the spline-projection
+redistribution runs on P at 900 markers only. `:grid_lumped` and `:grid_exact` are the
+references of the test set, resamples that keep the total weight and are not symplectic.
 
-| | checkerboard: quadrants after (before ``200, 0, 200, 0``) | weight in ``Q_2 \cup Q_4`` (exact: 0 rep., 1/2 pos.) | long run: empty cells (before 14) | long run: relative std (before 0.598) | remaps every 100 steps: mean relative std, ``t \ge 5`` (no remap 0.587) |
-|:--|:--|--:|--:|--:|--:|
-| [kick–drift projection](@ref projection-experiments), rep. | fails: zero target weights | | fails | fails | |
-| kick–drift projection, pos. | ``160, 40, 165, 35`` | 0.1875 | 3–6 | 0.808–0.837 | fails at ``t = 10`` (Julia 1.13) or ``t = 15`` (1.14): markers outside the box, a zero or underflowing target weight |
-| non-separable projection, pos. | ``127, 72, 128, 73`` | 0.3625 | 12 | 1.01 | fails |
-| [spline redistribution](@ref rd-experiments) | fails: relaxation leaves the box (K2) | | fails (K2) | fails (K2) | |
-| [gauge rezoning](@ref remap-experiments) | ``200, 0, 200, 0`` | 0 | 13 | 0.559 | 0.550 |
-| canonical transport, ``\psi = \mathrm{id}``, rep. | ``200, 0, 200, 0`` | 0 | 15 | 0.572 | 0.597 |
-| canonical transport, ``\psi = \mathrm{id}``, pos. | ``200, 0, 200, 0`` | 0 | 0 | 0.392 | 0.384 |
-| [sliced redistribution](@ref sliced-experiments) | ``134, 67, 128, 71`` | 0.205 | 0 | 0.367 | 0.365 |
+| construction | W | C | E | S1 | S2 | S3 | S4 | P1 | P2 |
+|:--|:--|:--|:--|:--|:--|:--|:--|:--|:--|
+| kick–drift projection, positive | `outside` | `outside` | `outside` | `outside` | `pass` | `outside` | `outside` | `outside` | `throws` |
+| kick–drift projection, represented | `throws` | `throws` | — | — | — | — | — | — | — |
+| non-separable stages, positive | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `throws` | `throws` |
+| non-separable stages, represented | `throws` | `throws` | — | — | — | — | — | — | — |
+| spline-projection redistribution | `throws` | `throws` | `outside` | `outside` | `outside` | `outside` | `outside` | `throws` | — |
+| gauge rezoning | `pass` | `outside` | `pass` | `fit` | `pass` | `throws` | `outside` | `outside` | `outside` |
+| canonical transport, positive | `pass` | `pass` | `evenness` | `pass` | `evenness` | `pass` | `evenness` | — | — |
+| canonical transport, represented | `evenness` | `pass` | — | — | — | — | — | — | — |
+| sliced redistribution | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` |
+| `:grid_lumped` | `pass` | `pass` | `harm` | `pass` | `pass` | `pass` | `pass` | `growth` | `growth` |
+| `:grid_exact`, positive | `pass` | `pass` | `pass` | `pass` | `pass` | `pass` | `pass` | — | — |
+| `:grid_exact`, represented | `pass` | `pass` | — | — | — | — | — | — | — |
 
 The rows follow the [obstructions](@ref obstructions). The gauge rezoning and the transport with
-the identity keep every position and every sign of ``v``, so the empty quadrants stay empty. The
-projection with equal weights moves every marker by one area-preserving map: it fills the
-quadrants by folding the occupied region, not by shrinking the empty one, and it needs a density
-that is positive on its whole box. The sliced redistribution couples the markers and fills the
-quadrants with any density, but its weights follow a kernel estimate of the input, not a given
-density. The spline-projection redistribution couples the markers too, but its relaxation and its
-step fit 16 markers; its reduced runs are on its [experiments page](@ref rd-experiments). With
-the positive density, the transport changes the total weight by ``-0.20`` on the long run, the
-weight of the tails that the markers never sampled.
+the identity keep every position and every sign of ``v``, so the empty quadrants of the
+checkerboard stay empty. The projection with equal weights moves every marker by one
+area-preserving map: it fills the quadrants by folding the occupied region, not by shrinking the
+empty one, and it needs a density that is positive on its whole box. The sliced redistribution
+couples the markers and fills the quadrants with any density, but its weights follow a kernel
+estimate of the input, not a given density. The spline-projection redistribution couples the
+markers too, but its relaxation and its step fit 16 markers; its runs at 16 and 144 markers are
+on its [experiments page](@ref rd-experiments). The class `outside` marks a marker outside the
+velocity box of the case after the remap; the [failure map](@ref standard-failure-map) gives the
+classes over the sizes, the seeds and the boxes of each family.
 
 ## Moved and kept quantities
 

@@ -64,4 +64,5 @@ if "slow" in GROUPS
     @safetestset "Standard test set: measures" include("standard/measures.jl")
     @safetestset "Standard test set: driver" include("standard/driver.jl")
     @safetestset "Standard test set: benchmark" include("standard/benchmark.jl")
+    @safetestset "Standard test set: results on the pages" include("standard/results.jl")
 end

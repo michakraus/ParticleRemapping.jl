@@ -6,8 +6,7 @@ using .Projection: HatProjection, KickDriftRemap, NonSeparableRemap
 using .Redistribution: SplineRedistribution
 using .SlicedRedistribution: SlicedQuantileRemap, cell_count_history, checkerboard_markers,
                              electric_wave_markers, electric_wave_simulation, periodic_wrap,
-                             phase_cell_statistics, phase_quadrant_counts,
-                             smoothed_density_difference
+                             phase_cell_statistics
 
 """
     ShiftedRemap(method, shift, L)
@@ -176,45 +175,6 @@ function standard_method(key::Symbol, experiment::Symbol; N = nothing, density =
 end
 
 """
-    standard_checkerboard(key; variant = :represented, N = 400, seed = 505)
-
-The standard checkerboard experiment for the construction `key`: the
-[`checkerboard_markers`](@ref) remapped by `remap(standard_method(key, :checkerboard), ·)`; the
-projection and the transport receive the [`checkerboard_density`](@ref) of `variant`
-(`:represented`, which vanishes in `Q2` and `Q4`, or `:positive`). The box is periodic in `x` on
-`[−1, 1)`, and `after` holds the positions wrapped into it.
-
-Returns `before`, `after` (`nothing` if the construction fails), the `error` message
-(`nothing` if it does not), the `result` of `remap`, the quadrant counts before and after, the
-weight `hole_weight` in `Q2 ∪ Q4` after, the largest periodic displacement `max_shift` of a
-position and the largest `|v|` after, the [`conservation_report`](@ref) and the cell
-statistics on `8 × 8` cells of `[−1, 1]²` before and after.
-"""
-function standard_checkerboard(
-        key::Symbol; variant::Symbol = :represented, N::Integer = 400,
-        seed::Integer = 505)
-    _check_variant(variant)
-    before = checkerboard_markers(; seed, N)
-    method = standard_method(key, :checkerboard; N = _reduced(N, 400),
-        density = (x, v) -> checkerboard_density(x, v; variant))
-    result, error = _try_remap(() -> remap(method, before))
-    stats(mk) = phase_cell_statistics(mk.x, mk.v; gx = 8, gv = 8, Lx = 1, Vmax = 1)
-    common = (; key, variant, N, before, error, result,
-        quadrants_before = phase_quadrant_counts(before.x, before.v),
-        stats_before = stats(before))
-    result === nothing && return (; common..., after = nothing)
-    after = Markers(
-        periodic_wrap.(result.markers.x, 1), result.markers.v, result.markers.w;
-        m = result.markers.m)
-    hole = (after.x .< 0) .!= (after.v .< 0)
-    (; common..., after, quadrants_after = phase_quadrant_counts(after.x, after.v),
-        hole_weight = sum(after.w[hole]; init = 0.0),
-        max_shift = maximum(abs, periodic_wrap.(after.x .- before.x, 1)),
-        max_v = maximum(abs, after.v), report = conservation_report(before, after),
-        stats_after = stats(after))
-end
-
-"""
     standard_wave_markers(; Nx = 30, Nv = 30, steps = 500)
 
 The markers of the standard long-time experiment: the `Nx × Nv` [`electric_wave_markers`](@ref)
@@ -222,38 +182,6 @@ after `steps` steps of [`electric_wave_simulation`](@ref) (`T = 25` for the defa
 """
 function standard_wave_markers(; Nx::Integer = 30, Nv::Integer = 30, steps::Integer = 500)
     electric_wave_simulation(electric_wave_markers(; Nx, Nv); steps).markers
-end
-
-"""
-    standard_long_time(key; variant = :represented, Nx = 30, Nv = 30, steps = 500)
-
-The standard long-time experiment for the construction `key`: the
-[`standard_wave_markers`](@ref) remapped once by `remap(standard_method(key, :wave), ·)`; the
-projection and the transport receive the [`electric_wave_density`](@ref) of `variant`.
-
-Returns `before`, `after` (`nothing` if the construction fails; the positions wrapped into
-`[−π, π)`), the `error` message, the `result` of `remap`, the cell statistics of
-[`phase_cell_statistics`](@ref) before and after, the [`smoothed_density_difference`](@ref) of
-the two marker sets, the largest `|v|` after and the [`conservation_report`](@ref).
-"""
-function standard_long_time(key::Symbol; variant::Symbol = :represented, Nx::Integer = 30,
-        Nv::Integer = 30, steps::Integer = 500)
-    _check_variant(variant)
-    before = standard_wave_markers(; Nx, Nv, steps)
-    method = standard_method(key, :wave; N = _reduced(Nx * Nv, 900),
-        density = (x, v) -> electric_wave_density(x, v; variant, steps, Nx, Nv))
-    result, error = _try_remap(() -> remap(method, before))
-    stats(mk) = phase_cell_statistics(mk.x, mk.v)
-    common = (; key, variant, N = Nx * Nv, before, error, result,
-        stats_before = stats(before))
-    result === nothing && return (; common..., after = nothing)
-    after = Markers(
-        periodic_wrap.(result.markers.x, π), result.markers.v, result.markers.w;
-        m = result.markers.m)
-    (; common..., after, stats_after = stats(after),
-        l2_difference = smoothed_density_difference(before.x, before.v, before.w, after.x,
-            after.v, after.w),
-        max_v = maximum(abs, after.v), report = conservation_report(before, after))
 end
 
 """
@@ -292,8 +220,7 @@ function standard_remap_history(key::Symbol; variant::Symbol = :represented,
 end
 
 export ShiftedRemap, STANDARD_METHODS, checkerboard_density, electric_wave_density,
-       standard_method, standard_checkerboard, standard_wave_markers, standard_long_time,
-       standard_remap_history
+       standard_method, standard_wave_markers, standard_remap_history
 
 # the standard test set: the cases, the measures, the reference and the driver
 include("standard/cases.jl")

@@ -129,6 +129,24 @@
 - **kind:** found late
 - **found:** 2026-11-20
 
+### K36 · The class of `SplineRedistribution` on `wave_case(; N = 16, T = 25)` at seed 0 depends on round-off
+
+- **location:** `src/redistribution/method.jl:108`
+- **problem:** the `remap` of `case_method(:spline, wave_case(; N = 16, T = 25))` on the box
+  `V = 3` at seed 0 passes on Julia 1.13.4 and leaves markers outside the box on Julia
+  1.14.0-beta1, so the class `pass` of this row in the tables of the standard benchmark depends
+  on the Julia version.
+- **evidence:** with one BLAS thread (`BLAS.set_num_threads(1)`),
+  `r = run_case(:spline, wave_case(; N = 16, T = 25))` gives `r.after.outside.count == 0` and
+  the largest `|v|` 2.71 on Julia 1.13.4 (as the committed `W16/summary.csv`), and 5 markers
+  outside with the largest `|v|` 5.07, 89 empty cells and the relative standard deviation 2.84
+  (class `outside`) on Julia 1.14.0-beta1. With the positions moved by `±1e-13` relative, the
+  remap leaves 0 markers outside on both versions, with the largest `|v|` 2.74 and 2.71 on 1.13.4
+  and 2.02 and 2.68 on 1.14.0-beta1.
+- **kind:** defect
+- **found:** 2026-11-29; the perturbation probe of the quoting rule on the pages of the
+  standard benchmark
+
 ## Projection
 
 ### K10 · The density-interpolation flow solves its Poisson problem with a dense pseudo-inverse
@@ -270,6 +288,22 @@
   the 576 markers lie outside `|v| ≤ 4`, the largest `|v|` `4.50`, with `0.003 %` of the weight.
 - **kind:** defect
 - **found:** 2026-11-23
+
+### K37 · The seed range of the kick–drift long run holds a perturbed run only once it is widened
+
+- **location:** `docs/src/projection/experiments.md:100`
+- **problem:** the projection page quotes the largest `|v|` after the kick–drift map on
+  `wave_case(; N = 900, T = 25)` as the range 33–75 over the five seeds of the committed
+  `W900/summary.csv`, and the run of seed 0 with the target density scaled by `1 − 1e-13` gives a
+  value below its low end, so the range holds that run only by the widening rule that the page
+  states, not as written.
+- **evidence:** with the target density of `case_method(:projection, wave_case(; N = 900, T =
+  25))` scaled by `1 − 1e-13`, seed 0 gives the largest `|v|` 32.87; the committed
+  `W900/summary.csv` gives 33.008 at seed 0 and as the lower end of the range over the seeds.
+  32.87 lies inside 33–75 once the range is widened on each side by its width.
+- **kind:** docs
+- **found:** 2026-11-30; the form of a range over the seeds, which the quoting rule of the pages
+  of the standard benchmark prescribes for a value that moves under a perturbation of `1e-13`
 
 ## SlicedRedistribution
 

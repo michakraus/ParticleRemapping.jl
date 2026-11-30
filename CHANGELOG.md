@@ -64,10 +64,10 @@
   (`src/standard.jl`): the checkerboard of suite 5a and the long run in a two-wave field of suite
   5b, each with the density the markers represent and a positive density
   (`checkerboard_density`, `electric_wave_density`, the latter exact by the inverse of the
-  drift–kick–drift steps); `standard_method`, `standard_checkerboard`, `standard_long_time`,
-  `standard_remap_history`, `standard_wave_markers`, `STANDARD_METHODS` and `ShiftedRemap`, which
-  applies a construction on `[0, L)` to markers on `[−L/2, L/2)`. A construction that fails on a
-  marker set reports the message instead of throwing.
+  drift–kick–drift steps); `standard_method`, `standard_remap_history`,
+  `standard_wave_markers`, `STANDARD_METHODS` and `ShiftedRemap`, which applies a construction on
+  `[0, L)` to markers on `[−L/2, L/2)`. A construction that fails on a marker set reports the
+  message instead of throwing.
 - `DensityTarget`: a target of the current-quantile matching for any density function, tabulated
   per cell and branch.
 - `checkerboard_markers` (the markers of suite 5a), and `electric_wave_simulation` takes a
@@ -171,6 +171,19 @@
   (`compat = "0.5.1"`) is added to `scripts/Project.toml`. Tests:
   `test/standard/failure_map.jl` in the group `core`, `test/standard/benchmark.jl` in the group
   `slow`.
+- The results of the standard benchmark on the pages: `standard.md` defines the family P and
+  gives the failure map, the rung `T_b` of the basic example (no rung qualifies on any box), the
+  runs of the family P and the cost of one remap against `N`; the pages *Numerical experiments*
+  of the four chapters show the checkerboard as `hole_case(; k = 2)` and the long run as
+  `wave_case(; N = 900, T = 25)`, the long run on the box of the case and on the window
+  `|v| ≤ 2.25`, with the class of each row; the comparison gives the class of each construction
+  at the default point of each family. A value that moves with the positions or the target
+  density moved by `1e-13` relative, or between Julia 1.13 and 1.14, is given as the range over
+  the seeds (values of the kick–drift map on both members, and of the spline-projection
+  redistribution at 16 and 144 markers), and a time with two significant digits. The tables of
+  the full run that the pages quote are in `docs/src/assets/standard/`, and
+  `test/standard/results.jl` (group `slow`) checks every quoted number at its place on the page
+  against them and runs the fast subset again against the committed summary.
 
 ### Fixed
 
@@ -307,9 +320,10 @@
   (non-separable), and both maps leave cells empty in the long run (3–6 and 12, were 0 and 7).
   The kick–drift remap history fails at `t = 10` on Julia 1.13 and at `t = 15` on Julia 1.14
   (was `t = 15`), and the script accepts either outcome.
-  `scripts/standard/standard_experiments.jl` checks these numbers and the return codes,
-  `test/projection/experiments/dlra_weights.jl` and `scripts/projection/dlra_weights.jl` the
-  return code of each fit of the remap table.
+  `scripts/standard/standard_experiments.jl` checks the remap histories and their return codes,
+  `test/standard/results.jl` the numbers of the checkerboard and the long run on the members of
+  the test set that replace these tables, `test/projection/experiments/dlra_weights.jl` and
+  `scripts/projection/dlra_weights.jl` the return code of each fit of the remap table.
 - `algorithm_svg(:projection)` draws the steps of the kick–drift map on the 100 markers of
   `lattice_example(; nL = 10)` instead of the hole problem, with the map `nξ = 16, nv = 20,
   nw = 8`, no hole outline, and a velocity window that holds every stage, because the kicks and

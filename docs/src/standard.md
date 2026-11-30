@@ -8,7 +8,13 @@ Every construction of the manual remaps the same two marker sets and reports the
 The page *Numerical experiments* of each chapter shows the results of its construction; the
 [comparison](@ref comparison-standard) sets them side by side. The two marker sets come from the
 sliced chapter, where they are suites 5a and 5b: a checkerboard with two empty quadrants, and
-the markers of a long run in a two-wave electric field. They show the behaviour that the
+the markers of a long run in a two-wave electric field. Both are members of the
+[standard test set](@ref standard-test-set): the checkerboard is `hole_case(; k = 2)`
+([`hole_case`](@ref)) and the long run is `wave_case(; N = 900, T = 25)`
+([`wave_case`](@ref)), each at its default seed and on its default box. The
+[results of the benchmark](@ref standard-results) give every construction on the whole test set,
+from the run of 2026-11-29, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1. They
+show the behaviour that the
 [obstructions](@ref obstructions) predict: a map that is the same for every marker keeps the area
 of a hole, a construction that keeps the positions cannot fill a hole in ``x``, and a construction
 that couples the markers can.
@@ -32,11 +38,11 @@ The density matters only for the constructions that take one: the Hamiltonian pa
 projection (its target weights) and the canonical transport (its target density). The other
 constructions compute everything from the markers, so both variants give the same result.
 
-[`standard_checkerboard`](@ref) runs the experiment for one construction and returns the quadrant
-counts before and after, the weight in ``Q_2 \cup Q_4`` after, the largest displacement of a
-position, the largest speed, the [`conservation_report`](@ref), and the counts of the markers in
-``8 \times 8`` cells of ``[-1, 1]^2`` (the number of empty cells and the relative standard
-deviation of the counts, [`phase_cell_statistics`](@ref)).
+`hole_case(; k = 2)` holds these markers at its default seed 505, on the box ``L = 2``,
+``V = 1``. [`run_case`](@ref) remaps them with a construction and measures them before and
+after the remap with the measures of the test set: [`case_evenness`](@ref) counts the markers in
+the ``8 \times 8`` cells of the box. Before the remap, the case has 32 of the 64 cells empty, and
+the relative standard deviation of the counts is 1.06.
 
 ## [The long run in an electric field](@id standard-long-time)
 
@@ -46,53 +52,62 @@ deviation of the counts, [`phase_cell_statistics`](@ref)).
 drift–kick–drift steps of ``\Delta t = 0.05`` through the field
 ``E(t, x) = -0.85 \sin x - 0.75 \sin(2x - 1.3 t)`` to ``T = 25``
 ([`electric_wave_markers`](@ref), [`electric_wave_simulation`](@ref)). The markers cluster along
-the filaments of the two waves and leave 14 of the ``10 \times 10`` cells of
-``[-\pi, \pi) \times [-2.25, 2.25]`` empty. Two densities go with them, as the keyword `variant`
-of [`electric_wave_density`](@ref), both computed exactly by the inverse of the discrete steps:
+the filaments of the two waves. `wave_case(; N = 900, T = 25)` holds them at its default seed 0,
+on the box ``L = 2\pi``, ``V = 3``. Before the remap, [`case_evenness`](@ref) finds 31 of the
+``10 \times 10`` cells of the box empty, with the relative standard deviation 0.850 of the
+counts. On the window ``|v| \le 2.25`` of suite 5b, the ``10 \times 10`` cells of
+``[-\pi, \pi) \times [-2.25, 2.25]``, 14 cells are empty, with the relative standard deviation
+0.598. The pages give both measures of the long run: on the box of the case, which holds every
+marker, and on the window, which leaves out the markers with ``|v| > 2.25``. Two densities go
+with the markers, as the keyword `variant` of [`electric_wave_density`](@ref), both computed
+exactly by the inverse of the discrete steps:
 
 - `:represented`: ``f_0`` at the foot of the characteristic, cut to ``|v| \le 1.4`` at ``t = 0``,
   where the lattice holds markers. This is the density that the markers represent.
 - `:positive`: ``f_0`` at the foot of the characteristic without the cut. It is positive
   everywhere; the markers do not sample its tails.
 
-[`standard_long_time`](@ref) remaps the markers once at ``T = 25`` and returns the cell
-statistics before and after, the relative ``L^2`` difference of the kernel-smoothed densities
-([`smoothed_density_difference`](@ref)), the largest speed and the
-[`conservation_report`](@ref). [`standard_remap_history`](@ref) runs the simulation again with a
-remap after every 100 steps (``t = 5, 10, 15, 20``) and records the number of empty cells and
-the relative standard deviation of the cell counts every 10 steps, beside the run without
-remaps.
+[`run_case`](@ref) remaps the markers once at ``T = 25``. [`standard_remap_history`](@ref) runs
+the simulation again with a remap after every 100 steps (``t = 5, 10, 15, 20``) and records the
+number of empty cells and the relative standard deviation of the cell counts every 10 steps,
+beside the run without remaps.
 
 ```@example standard
 using ParticleRemapping, CairoMakie
 set_theme!(remap_theme())
-plot_remap(checkerboard_markers(), standard_wave_markers();
+plot_remap(hole_case(; k = 2).markers, wave_case(; N = 900, T = 25).markers;
     titles = ("(a) the checkerboard", "(b) the long run at T = 25"))
 ```
 
 ## [The constructions and their parameters](@id standard-parameters)
 
 [`standard_method`](@ref) gives the method of each construction, keyed by
-[`STANDARD_METHODS`](@ref). The constructions on ``[0, L)`` see the markers through a
-[`ShiftedRemap`](@ref), which shifts the positions into ``[0, L)`` and back.
+[`STANDARD_METHODS`](@ref), and [`case_method`](@ref) the method for a case: the same parameters
+with the box of the case. The constructions on ``[0, L)`` see the markers through a
+[`ShiftedRemap`](@ref), which shifts the positions into ``[0, L)`` and back. The table gives the
+methods of [`case_method`](@ref) on the two members, the checkerboard `hole_case(; k = 2)` on the
+box ``L = 2``, ``V = 1`` and the long run `wave_case(; N = 900, T = 25)` on the box
+``L = 2\pi``, ``V = 3``.
 
 | key | method | checkerboard | long run |
 |:--|:--|:--|:--|
 | `:projection` | [`KickDriftRemap`](@ref ParticleRemapping.Projection.KickDriftRemap), 20 fit iterations | ``L = 2``, ``V = 1``, ``12 \times 13`` hats | ``L = 2\pi``, ``V = 3``, ``16 \times 17`` hats |
 | `:nonseparable` | [`NonSeparableRemap`](@ref ParticleRemapping.Projection.NonSeparableRemap), ``6 \times 7 \times 3`` splines, 5 fit iterations | as above | as above |
-| `:spline` | [`SplineRedistribution`](@ref ParticleRemapping.Redistribution.SplineRedistribution) | ``L = 2``, ``V_{\max} = 1.5``, ``\sigma_x = 0.5``, ``\sigma_v = 0.5`` | ``L = 2\pi``, ``V_{\max} = 3.5``, defaults |
+| `:spline` | [`SplineRedistribution`](@ref ParticleRemapping.Redistribution.SplineRedistribution) | ``L = 2``, ``V_{\max} = 1``, ``\sigma_x = 0.5``, ``\sigma_v = 0.5`` | ``L = 2\pi``, ``V_{\max} = 3``, ``\sigma_x = \pi/2``, ``\sigma_v = 1.2`` |
 | `:gauge` | [`GaugeRezoning`](@ref ParticleRemapping.Remapping.GaugeRezoning), ``\mathcal{K} = \{0, 2\}`` | 8 nodes | 16 nodes |
-| `:transport` | [`CurrentQuantileMatching`](@ref ParticleRemapping.Remapping.CurrentQuantileMatching), ``\psi = \mathrm{id}``, a [`DensityTarget`](@ref ParticleRemapping.Remapping.DensityTarget) | 8 cells, ``|v| \le 1`` | 16 cells, ``|v| \le 3.5`` |
-| `:sliced` | [`SlicedQuantileRemap`](@ref ParticleRemapping.SlicedRedistribution.SlicedQuantileRemap) | ``L_x = V_{\max} = 1``, ``B_v = 10``, ``B_x = 20``, ``h_x = h_v = 0.15`` | defaults |
+| `:transport` | [`CurrentQuantileMatching`](@ref ParticleRemapping.Remapping.CurrentQuantileMatching), ``\psi = \mathrm{id}``, a [`DensityTarget`](@ref ParticleRemapping.Remapping.DensityTarget) | 8 cells, ``|v| \le 1`` | 16 cells, ``|v| \le 3`` |
+| `:sliced` | [`SlicedQuantileRemap`](@ref ParticleRemapping.SlicedRedistribution.SlicedQuantileRemap) | ``L_x = V_{\max} = 1``, ``B_v = 10``, ``B_x = 20``, ``h_x = h_v = 0.15`` | ``L_x = \pi``, ``V_{\max} = 3``, ``B_v = 15``, ``B_x = 90`` |
 
 The canonical transport takes the identity as its canonical map: the experiments ask what a
 remap does to these markers, and no admissible map is known for them. The spline-projection
 redistribution keeps its defaults at the full sizes, where its relaxation fails
-([K2](@ref rd-experiments-failures)). Its chapter adds reduced runs with 16 markers, the size of
-its verification set-up, with the relaxation step scaled to ``0.006 \cdot 16 / N``.
+([K2](@ref rd-experiments-failures)). At every other size, such as the 16 and 144 markers of
+`wave_case` on its [experiments page](@ref rd-experiments), the relaxation step is scaled to
+``0.006 \cdot 16 / N``.
 
-A construction that fails on a marker set reports the failure: `after` is `nothing` and `error`
-holds the message. Such a failure is a result of the experiment.
+A construction that fails on a case reports the failure: [`run_case`](@ref) records the class
+and the message of the exception, and the failure map gives the row the class `:throws`. Such a
+failure is a result of the experiment.
 
 ## [The standard test set](@id standard-test-set)
 
@@ -160,3 +175,221 @@ the conservation, the displacement and the state of the solver. A `DomainError`,
 `ArgumentError` or a failure of a factorisation in the remap is recorded with its class and
 message, any other exception is thrown again, and a non-finite result is a failure; the row
 records the markers outside the box after a remap and classifies nothing more.
+
+## [Family P](@id standard-family-p)
+
+The family P remaps the markers in the middle of a self-consistent Vlasov–Poisson run of
+VlasovMethods' particle model: [`run_pic`](@ref) marches the markers by its leapfrog through the
+field of a periodic spline Poisson solver with 16 cells, and remaps them after every ``R``
+steps. Its cases and its runner need `using VlasovMethods`.
+
+- P1, the two-stream instability, [`two_stream_case`](@ref): the density
+  ``f_0(x, v) = (1 + \alpha \cos kx)\, v^2 e^{-v^2/2} / \sqrt{2\pi}``, ``\alpha = 10^{-3}``,
+  ``k = 0.5``, on ``L = 4\pi``, with the markers cut to ``|v| \le 5`` and the box ``V = 6``.
+  Two loaders: `:lattice`, the ``n \times n`` cell centres weighted by ``f_0``, with 900 and 3600
+  markers; and `:sample`, 900 markers of equal weight drawn with the seeds 1 to 5. A run takes
+  400 steps of ``\Delta t = 0.1`` with a remap every ``R = 40`` steps.
+- P2, the bump-on-tail instability, [`bump_on_tail_case`](@ref): the markers of VlasovMethods'
+  own draw of `BumpOnTail(κ = 0.3)` on ``L = 2\pi/0.3`` and the box ``V = 8``, with 2500 and
+  ``10^4`` markers and the seeds 1234, 1 and 2. A run takes 250 steps of ``\Delta t = 0.1``
+  with a remap every ``R = 50`` steps.
+
+The constructions are those of [`PIC_METHODS`](@ref), each built by [`pic_method`](@ref): the
+transport and `:grid_exact` need the exact density, which a run knows only at ``t = 0``, and the
+projection and the non-separable stages project the density of the markers. The measures of a
+run: the growth rate ``\gamma``, half the least-squares slope of ``\log W`` of the field energy
+``W`` over the window of [`FAILURE_LIMITS`](@ref), P1 on ``(12, 25)`` and P2 on ``(5, 17.5)``,
+against the rate ``\gamma_{\mathrm{ref}}`` of the same run without remaps; the markers outside
+the box after each remap; and the conservation of each remap.
+
+## [Results of the benchmark](@id standard-results)
+
+`scripts/standard/benchmark.jl` runs every construction and the two references of
+[`REFERENCE_METHODS`](@ref) on the families W, C, E, S and P, with the seeds, the sizes and the
+boxes of the test set, and judges each row by the failure map. The results below are those of
+the run of 2026-11-29, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1, one
+single-threaded process per family and per size of W. The directory
+`docs/src/assets/standard/` of the repository holds its tables: for each run directory the
+summary with one line per configuration, the value at the first seed and the smallest and the
+largest value over the seeds; the failure maps and `tb.csv` of W; the runs of P; and the runs of
+the cost subset.
+
+### [The failure map](@id standard-failure-map)
+
+[`failure_class`](@ref) gives a row the first class of its failure in this order, or `:pass`
+when it has none; the thresholds are those of [`FAILURE_LIMITS`](@ref), and every comparison is
+strict.
+
+- `:throws`: the remap throws a `DomainError`, an `ArgumentError`, a `SingularException` or a
+  `LAPACKException`.
+- `:nonfinite`: the remap returns a non-finite position, velocity or weight, or a run of P a
+  non-finite field energy.
+- `:outside`: a marker lies outside the velocity box of the case after the remap.
+- `:weight` and `:momentum`: a construction that keeps the total weight or the total momentum
+  changes it by more than ``10^{-10}`` relative.
+- `:fit`: the fit of the projection or of the non-separable stages ends with a return code other
+  than `SUCCESS` and ``F/F_0 > 0.5``, or the homotopy of the gauge rezoning ends before
+  ``\tau = 1``.
+- `:evenness`: the relative standard deviation of the cell counts on the box is larger after the
+  remap than before.
+- `:harm`: on the family E, a remap moves a marker by more than one lattice spacing in ``x`` or
+  in ``v``, or changes the kinetic energy by more than ``1 \%``.
+- `:growth`: on the family P, the rate with remaps deviates from ``\gamma_{\mathrm{ref}}`` by
+  more than ``10 \%`` relative, where the run without remaps grows,
+  ``\gamma_{\mathrm{ref}} > 0.05``.
+
+The family W on the box ``V = 3`` with the seeds 0 to 4: the first rung ``T``, in the order of
+the strength of the rungs, at which a seed fails, with the class of its first failing seed. The
+spline-projection redistribution runs at 576 markers at seed 0 only, so it has no entry there.
+
+| construction | ``N = 16`` | ``N = 144`` | ``N = 576`` | ``N = 900`` |
+|:--|:--|:--|:--|:--|
+| kick–drift projection, positive | `evenness` at 1.25 | `outside` at 0 | `outside` at 0 | `outside` at 0 |
+| kick–drift projection, represented | `throws` at 0 | `throws` at 0 | `throws` at 0 | `throws` at 0 |
+| non-separable stages, positive | `evenness` at 0 | `outside` at 0 | `outside` at 0 | `outside` at 0 |
+| non-separable stages, represented | `throws` at 0 | `throws` at 0 | `throws` at 0 | `throws` at 0 |
+| spline-projection redistribution | `evenness` at 0 | `outside` at 0 | — | `throws` at 0 |
+| gauge rezoning | `throws` at 0 | `fit` at 1.25 | `evenness` at 0 | `evenness` at 0 |
+| canonical transport, positive | `evenness` at 0 | `pass` | `pass` | `pass` |
+| canonical transport, represented | `evenness` at 0 | `evenness` at 1.25 | `evenness` at 0 | `evenness` at 0 |
+| sliced redistribution | `outside` at 0 | `outside` at 0 | `outside` at 0 | `outside` at 0 |
+| `:grid_lumped` | `evenness` at 0 | `pass` | `pass` | `pass` |
+| `:grid_exact`, positive | `evenness` at 0 | `pass` | `pass` | `pass` |
+| `:grid_exact`, represented | `evenness` at 0 | `pass` | `pass` | `pass` |
+
+The rows of the gauge rezoning on W at ``T = 0`` with 144 markers and with 16 markers depend on
+the platform (`KNOWN_ISSUES.md`, K35): its Schur step is singular to round-off where lattice
+columns sit on grid nodes. At 144 markers seed 0 has a rank-deficient constraint matrix on every
+box, and at 16 markers the matrix is singular at every seed, so a platform's LU kernel decides
+whether the remap throws.
+
+The family C, the hole ladder: the class at seed 505 and the number of the seeds 505 to 509 that
+fail, for each ``k``.
+
+| construction | ``k = 1`` | ``k = 2`` | ``k = 4`` | ``k = 8`` |
+|:--|:--|:--|:--|:--|
+| kick–drift projection, positive | `outside` (5/5) | `outside` (5/5) | `outside` (4/5) | `fit` (5/5) |
+| kick–drift projection, represented | `outside` (5/5) | `throws` (5/5) | `throws` (5/5) | `throws` (5/5) |
+| non-separable stages, positive | `outside` (5/5) | `outside` (1/5) | `outside` (3/5) | `outside` (5/5) |
+| non-separable stages, represented | `outside` (5/5) | `throws` (5/5) | `throws` (5/5) | `throws` (5/5) |
+| spline-projection redistribution | `throws` (5/5) | `throws` (5/5) | `throws` (5/5) | `throws` (5/5) |
+| gauge rezoning | `outside` (5/5) | `outside` (5/5) | `outside` (5/5) | `outside` (5/5) |
+| canonical transport, positive | `pass` (0/5) | `pass` (0/5) | `pass` (0/5) | `pass` (0/5) |
+| canonical transport, represented | `pass` (0/5) | `pass` (0/5) | `pass` (0/5) | `pass` (2/5) |
+| sliced redistribution | `outside` (5/5) | `outside` (5/5) | `outside` (5/5) | `outside` (5/5) |
+| `:grid_lumped` | `pass` (0/5) | `pass` (0/5) | `pass` (0/5) | `pass` (0/5) |
+| `:grid_exact`, positive | `pass` (0/5) | `pass` (0/5) | `pass` (0/5) | `pass` (0/5) |
+| `:grid_exact`, represented | `pass` (0/5) | `pass` (0/5) | `pass` (0/5) | `pass` (0/5) |
+
+Each family at its default point, the class at one seed: W `wave_case(; N = 900, T = 25)` at
+seed 0 on ``V = 3``; C `hole_case(; k = 2)` at seed 505; E `lattice_case()`, the plain lattice
+of 144 markers; S1 with 144 markers at seed 0 on ``V = 4``; S2 with 144 markers; S3 with 144
+markers at seed 0; S4 with 144 markers on ``V = 3.5``; P1 `two_stream_case()`, the lattice of
+900 markers with ``R = 40``; and P2 `bump_on_tail_case()`, ``10^4`` markers at seed 1234 with
+``R = 50``. "—" marks a construction that does not run there: the represented density exists
+only on W and C, the transport and `:grid_exact` are not constructions of P, and the
+spline-projection redistribution runs on P at 900 markers only.
+
+| construction | W | C | E | S1 | S2 | S3 | S4 | P1 | P2 |
+|:--|:--|:--|:--|:--|:--|:--|:--|:--|:--|
+| kick–drift projection, positive | `outside` | `outside` | `outside` | `outside` | `pass` | `outside` | `outside` | `outside` | `throws` |
+| kick–drift projection, represented | `throws` | `throws` | — | — | — | — | — | — | — |
+| non-separable stages, positive | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `throws` | `throws` |
+| non-separable stages, represented | `throws` | `throws` | — | — | — | — | — | — | — |
+| spline-projection redistribution | `throws` | `throws` | `outside` | `outside` | `outside` | `outside` | `outside` | `throws` | — |
+| gauge rezoning | `pass` | `outside` | `pass` | `fit` | `pass` | `throws` | `outside` | `outside` | `outside` |
+| canonical transport, positive | `pass` | `pass` | `evenness` | `pass` | `evenness` | `pass` | `evenness` | — | — |
+| canonical transport, represented | `evenness` | `pass` | — | — | — | — | — | — | — |
+| sliced redistribution | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` |
+| `:grid_lumped` | `pass` | `pass` | `harm` | `pass` | `pass` | `pass` | `pass` | `growth` | `growth` |
+| `:grid_exact`, positive | `pass` | `pass` | `pass` | `pass` | `pass` | `pass` | `pass` | — | — |
+| `:grid_exact`, represented | `pass` | `pass` | — | — | — | — | — | — | — |
+
+### The rung ``T_b`` of the basic example
+
+`tb.csv` gives, for W at 144 markers with the positive density, on each box and for the seed
+sets of seed 0 and of the seeds 0 to 4, the largest rung ``T_b`` at which every construction but
+the spline-projection redistribution passes at every seed of the set. No rung qualifies on any
+box and seed set: the kick–drift projection, the non-separable stages and the sliced
+redistribution fail with `outside` at every rung, on every box, for both seed sets. The table
+gives the other constructions that fail at each rung; "—" marks a rung where only those three
+fail. The entries of the gauge rezoning at ``T = 0`` depend on the platform
+(`KNOWN_ISSUES.md`, K35).
+
+| ``T`` | ``V = 2.5``, seed 0 | ``V = 2.5``, seeds 0–4 | ``V = 3``, seed 0 | ``V = 3``, seeds 0–4 | ``V = 3.5``, seed 0 | ``V = 3.5``, seeds 0–4 | ``V = 4``, seed 0 | ``V = 4``, seeds 0–4 |
+|:--|:--|:--|:--|:--|:--|:--|:--|:--|
+| 0 | — | gauge rezoning `evenness` | — | — | — | — | — | gauge rezoning `evenness` |
+| 1.25 | gauge rezoning `outside` | gauge rezoning `outside` | gauge rezoning `fit` | gauge rezoning `fit` | gauge rezoning `fit` | gauge rezoning `fit` | gauge rezoning `fit` | gauge rezoning `fit` |
+| 2.5 | — | gauge rezoning `outside` | — | — | — | — | — | gauge rezoning `evenness` |
+| 5 | — | gauge rezoning `evenness` | — | — | — | — | — | gauge rezoning `evenness` |
+| 10 | — | gauge rezoning `outside` | — | — | — | gauge rezoning `evenness` | — | — |
+| 15 | gauge rezoning `outside` | gauge rezoning `outside` | — | — | — | — | gauge rezoning `evenness` | gauge rezoning `evenness` |
+| 25 | — | gauge rezoning `outside` | — | gauge rezoning `fit` | — | gauge rezoning `fit` | — | gauge rezoning `fit` |
+
+### Family P
+
+P1 on the lattice of 900 markers with a remap every 40 steps; the run without remaps grows at
+``\gamma_{\mathrm{ref}} = 0.2593`` on the window ``(12, 25)``.
+
+| construction | class | ``\gamma`` with remaps | markers outside the box after the first remap |
+|:--|:--|--:|--:|
+| kick–drift projection | `outside` | 0.0454 | 360 |
+| non-separable stages | `throws` at step 80 | | 380 |
+| spline-projection redistribution | `throws` at step 40 | | |
+| gauge rezoning | `outside` | 0.0981 | 10 |
+| sliced redistribution | `outside` | -0.02245 | 300 |
+| `:grid_lumped` | `growth` | -0.106 | 0 |
+
+No construction keeps the growth of P1: with a remap every 40 steps, the rate on the window is
+0.0981 or less against 0.2593 without remaps. The spline-projection redistribution throws at
+the first remap, and every other construction leaves markers outside the box ``V = 6`` there;
+the reference `:grid_lumped` keeps every marker in the box and loses the growth. On the sample
+of 900 markers of equal weight the run without remaps does not grow
+(``\gamma_{\mathrm{ref}} = -0.0161`` at seed 1), so the failure map judges no rate there: the
+gauge rezoning passes at the seeds 1 to 5 with the rates -0.036–0.005, the sliced
+redistribution leaves markers outside the box with the rates -0.061–0.010, and the projection,
+the non-separable stages and the spline-projection redistribution throw at the first remap.
+
+P2 with ``10^4`` markers at seed 1234 and a remap every 50 steps; the run without remaps grows at
+``\gamma_{\mathrm{ref}} = 0.158`` on the window ``(5, 17.5)``.
+
+| construction | class | ``\gamma`` with remaps | markers outside the box after the first remap |
+|:--|:--|--:|--:|
+| kick–drift projection | `throws` at step 50 | | |
+| non-separable stages | `throws` at step 50 | | |
+| gauge rezoning | `outside` | 0.0459 | 5 |
+| sliced redistribution | `outside` | 0.107 | 1655 |
+| `:grid_lumped` | `growth` | 0.042505 | 0 |
+
+The benchmark does not measure why the remaps lose the growth of P1. The hypothesis, for every
+construction and for the reference `:grid_lumped`, is that a remap changes the represented
+density, and the grid charge, by more than the perturbation ``\alpha = 10^{-3}`` of P1. The
+benchmark does not test this hypothesis; a later investigation tests it with five measurements:
+
+- the [charge-conserving reweighting](@ref projection-charge);
+- a remap that keeps the grid charge and current as constraints;
+- a finer projection;
+- a larger ``R``;
+- the perturbation ``10^{-2}`` beside ``10^{-3}``, to measure the threshold.
+
+The [open questions](@ref open-questions) of the comparison collect what the constructions leave
+open.
+
+### The cost of one remap
+
+The seconds of one remap on W at ``T = 5``, seed 0 and ``V = 3`` with the positive density,
+from the cost subset of the same run: each remap runs once before the timed one, in one process
+with one BLAS thread, on an Apple M4 Max. Each time is the measurement of one run, given with two
+significant digits. A remap that throws has no time of a remap.
+
+| construction | ``N = 16`` | ``N = 144`` | ``N = 576`` | ``N = 900`` |
+|:--|--:|--:|--:|--:|
+| kick–drift projection | 7.0 | 9.9 | 19 | 26 |
+| non-separable stages | 0.027 | 0.16 | 0.58 | 1.2 |
+| spline-projection redistribution | 0.021 | 10 | ``1.8 \cdot 10^{2}`` | `throws` |
+| gauge rezoning | `throws` | 0.0057 | 0.012 | 0.021 |
+| canonical transport | ``7.5 \cdot 10^{-6}`` | ``2.2 \cdot 10^{-5}`` | ``5.3 \cdot 10^{-5}`` | ``7.6 \cdot 10^{-5}`` |
+| sliced redistribution | ``2.9 \cdot 10^{-5}`` | 0.0019 | 0.034 | 0.092 |
+
+The gauge rezoning throws at 16 markers, where its Schur matrix is singular at every seed
+(`KNOWN_ISSUES.md`, K35).

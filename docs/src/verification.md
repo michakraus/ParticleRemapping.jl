@@ -45,10 +45,10 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
 | gauge rezoning and canonical transport | 7 | 526 |
 | Hamiltonian particle projection, group `core` | 9 | 606 |
 | Hamiltonian particle projection, group `slow` | 2 | 371 |
-| standard experiments, group `slow` | 1 | 51 |
+| standard experiments, group `slow` | 1 | 17 |
 | spline-projection redistribution | 8 | 190 |
 | sliced redistribution | 11 | 315 |
-| **total** | **48** | **2247** |
+| **total** | **48** | **2213** |
 
 ## The common layer and the foundations
 
@@ -170,16 +170,33 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   periodic on the box; the summary with the seeds folded; and the guards of `main`, among them
   a size that no family of the run has, and a size that only some families have, which keeps
   those families and drops the others.
+- **`test/standard/results.jl`** (group `slow`): the [results of the benchmark](@ref standard-results)
+  on the pages: every number that `standard.md`, the four pages *Numerical experiments* and the
+  [comparison](@ref comparison-standard) quote from the benchmark against its line of the tables
+  of the full run in `docs/src/assets/standard/`, at its place on the page: a cell of a table
+  row, whose numbers and classes are exactly the checked ones, or a phrase of the prose. A
+  single value agrees with the digits it is quoted with and, a time apart, lies at least a tenth
+  of a unit of its last digit from a rounding boundary; a range over the seeds agrees at both
+  ends with its `_min` and `_max` columns, with the decimals of the second significant digit of
+  its width; a cell whose value moves under the perturbation of the quoting rule holds only that
+  range. The values before a remap are checked against
+  `case_evenness` of `hole_case(; k = 2)` and `wave_case(; N = 900, T = 25)`; the tables of
+  classes of the failure map, of `T_b` and of the default points against the committed tables;
+  the date and the versions of the run on every page; each threshold of
+  [`FAILURE_LIMITS`](@ref) on `standard.md`; the mark of the platform-dependent rows of the gauge
+  rezoning (K35); the absence of a ranking; and the fast subset of the benchmark run again
+  against the committed summary, its classes equal, its counts within 1 and its reals within
+  ``10^{-6}`` relative, ``10^{-3}`` where a fit ends on its convergence test; of a row whose fit
+  ends on its budget (`MAXITERS`, by the row's own return code) only the class, because that
+  endpoint moves under rounding between Julia versions; and nothing of the gauge rezoning at
+  ``T = 0``.
 - **`test/standard.jl`** (group `slow`): the [standard experiments](@ref standard-experiments):
   the densities (normalisation, constancy along the discrete characteristics, the cut of the
-  represented one), the quadrants kept by the gauge rezoning and the transport and filled by the
-  sliced remap, the failures of the projection with the represented density and of the
-  spline-projection redistribution at full size, the cell statistics of the long run, the loss
-  of weight of the transport with the positive density, and the repeated sliced remaps. The tables
-  of the chapter pages *Numerical experiments* and of the
-  [comparison](@ref comparison-standard) give the numbers of these runs; the test checks bounds,
-  and `scripts/standard/standard_experiments.jl` prints every number of the tables (about
-  15 minutes).
+  represented one), the repeated sliced remaps, the refusal of an unknown construction by
+  [`standard_method`](@ref), and that every name that `src/standard.jl` imports explicitly is
+  used by the code of the standard experiments and the test set.
+  `scripts/standard/standard_experiments.jl` prints and checks the outcomes of the repeated
+  remaps of the projection maps that the projection page quotes.
 - **`test/quality/aqua.jl`** and **`test/quality/explicit_imports.jl`**: `Aqua.test_all`, and
   that no module relies on an implicit import.
 
