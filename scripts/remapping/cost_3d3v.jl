@@ -28,7 +28,7 @@ function counts(; d, Ng, N, nK)
         nnz_G = 2^d * nK * N,                 # each column: the 2^d nodes of the cell, nK moments
         assembly = 4^d * nK^2 * N,            # products added into G diag(H)⁻¹ Gᵀ, per marker
         nnz_schur = 3^d * nK^2 * nodes,       # each node couples with the 3^d nodes around it
-        dense_flops = 2 / 3 * float(nc)^3,    # the LU factorisation of the package's dense solve
+        dense_flops = 2 / 3 * float(nc)^3,    # LU of the dense Schur matrix; pinv costs more
         dense_bytes = 8 * float(nc)^2,
         cg_flops = 2 * 3^d * nK^2 * nodes)    # one product with the sparse Schur complement
 end
