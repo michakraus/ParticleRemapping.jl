@@ -546,3 +546,17 @@
 - **kind:** defect
 - **found:** 2026-11-29; the scenario *the fast subset end to end* of the benchmark of the
   standard test set
+
+### K38 · The sliced map of family P takes its target box from the markers at `t = 0`, not at the remap
+
+- **location:** `src/standard/driver.jl` (`case_method`), `src/standard/pic.jl` (`pic_method`)
+- **problem:** `pic_method(:sliced, case)` is `case_method(:sliced, case)`, whose target box
+  `Vmax` is the largest `|v|` of `case.markers`, the markers at `t = 0`; a remap in the middle of
+  a run of P sees markers that reach far beyond it, and the sliced map keeps that box.
+- **evidence:** the largest `|v|` of `two_stream_case()` is 4.833 against its box `V = 6`, and
+  `pic_method(:sliced, two_stream_case()).Vmax` is 4.833; `run_pic(:sliced, two_stream_case();
+  R = 40)` succeeds with the largest `|v|` 13.93 over the run and 240, 214, 170, 166, 132, 116,
+  66, 62, 74 and 82 markers outside the box after its 10 remaps (Julia 1.13.4, Apple M4).
+- **kind:** limitation
+- **found:** 2026-11-30; the decision of the user on family P, kept until the run of P after the
+  new full run of the benchmark

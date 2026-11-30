@@ -351,6 +351,19 @@
   `sliced`) import their generated `algorithm-<key>.json` in `<script setup>` and embed
   `<AlgorithmPlayer>` above the static panels, with `figures.md`, `library.md` and
   `verification.md` updated accordingly.
+- `KickDriftRemap` and `NonSeparableRemap` take the keyword `target_exponent = 0`, and
+  `projection_targets` passes it on: the density-interpolation flow moves the markers to the
+  target marker density `g ∝ f_h^a` of the markers' own lumped projection, scaled to the total
+  `N`, in place of the equidistribution on the box (`a = 0`, unchanged). `moser_targets` takes the
+  nodal values of that density as the keyword `target`, and throws a `DomainError` where the
+  denominator of the flow is not positive, which `run_case` records as a failure in place of the
+  `InexactError` that ended a run. In the standard method, `case_method` and `pic_method` build the
+  projection and the non-separable stages with `target_exponent = 0.25`, and `case_method` gives
+  the sliced map the largest `|v|` of the case's markers as its target box `Vmax` in place of the
+  box of the case: on the fast subset of `W(144)` the three constructions with the positive
+  density leave no marker outside the box. The committed tables of the benchmark keep the run of 2026-11-29 with the old
+  parameters, which `standard-results` states and `test/standard/results.jl` leaves out of its
+  comparison; the sliced map of family P keeps the box of the markers at `t = 0` (K38).
 
 ### Removed
 
