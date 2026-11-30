@@ -236,11 +236,15 @@ function gauge_newton_step(H::AbstractVector, G::AbstractMatrix, gJ::AbstractVec
         all(isfinite, S) || throw(ArgumentError(
             "the Schur matrix of the gauge rezoning has a non-finite entry"))
         # the truncation is relative on the equilibrated matrix, so it does not depend on the
-        # units of a constraint; the scale comes from the semidefinite G |H|⁻¹ Gᵀ, whose diagonal
-        # neither turns negative nor cancels where some H_a < 0; a zero row keeps its scale 1
-        d = sqrt.(diag(Matrix(gauge_schur_matrix(abs.(H), G))))
+        # units of a constraint; the scale d_i is the norm of row i of G |H|^{-1/2}, the square
+        # root of the diagonal of the semidefinite G |H|⁻¹ Gᵀ, which neither turns negative nor
+        # cancels where some H_a < 0. `norm` does not overflow, so d is finite where S is, and
+        # dividing by one d at a time keeps every entry of the equilibrated matrix at most 1 in
+        # absolute value; a zero row keeps its scale 1
+        W = G * Diagonal(1 ./ sqrt.(abs.(H)))
+        d = [norm(view(W, i, :)) for i in axes(W, 1)]
         d[iszero.(d)] .= one(eltype(d))
-        αn = (pinv(S ./ (d * d'); rtol = 1e-10) * ((c .- G * (gJ ./ H)) ./ d)) ./ d
+        αn = (pinv(S ./ d ./ d'; rtol = 1e-10) * ((c .- G * (gJ ./ H)) ./ d)) ./ d
         Δμ = -(gJ .+ G' * αn) ./ H
         return Δμ, αn
     elseif solver === :kkt

@@ -76,22 +76,22 @@
 
 ### K9 · The Schur-complement step of the gauge rezoning solves a dense system
 
-- **location:** `src/remapping/gauge.jl:243`
+- **location:** `src/remapping/gauge.jl:247`
 - **problem:** `gauge_newton_step` with `solver = :schur` converts the sparse, periodic
   block-tridiagonal Schur complement `G diag(H)⁻¹ Gᵀ` to a dense `Matrix` and solves it by the
   dense pseudo-inverse `pinv` of its Jacobi equilibration, a singular value decomposition, at the
   cost `O((|K| N_g)³)`; a block-tridiagonal solve costs `O(|K|³ N_g)`. In 3d3v with `N_g = 32`
   per dimension and `K = {charge, energy}` an LU factorisation of the dense Schur matrix takes
   `1.9e14` operations and `3.4e10` bytes, and the pseudo-inverse takes more.
-- **evidence:** `pinv(S ./ (d * d'); rtol = 1e-10)` with `S = Matrix(gauge_schur_matrix(H, G))`
-  and `d = sqrt.(diag(Matrix(gauge_schur_matrix(abs.(H), G))))`;
+- **evidence:** `pinv(S ./ d ./ d'; rtol = 1e-10)` with `S = Matrix(gauge_schur_matrix(H, G))`
+  and `d` the row norms of `G * Diagonal(1 ./ sqrt.(abs.(H)))`;
   `scripts/remapping/cost_3d3v.jl` prints the counts of the LU factorisation.
 - **kind:** found late
 - **found:** 2026-11-20
 
 ### K41 · The minimum-norm Schur step truncates at `1e-10`, below the precision of `Float32`
 
-- **location:** `src/remapping/gauge.jl:243`
+- **location:** `src/remapping/gauge.jl:247`
 - **problem:** `gauge_newton_step` with `solver = :schur` counts a singular value of the
   equilibrated Schur matrix as zero at or below `1e-10` of the largest, for every element type;
   in `Float32`, whose `eps` is `1.2e-7`, the round-off of a rank-deficient Schur matrix lies above
@@ -574,7 +574,7 @@
 
 ### K35 · The Schur step of the gauge rezoning is singular to round-off when lattice columns sit on grid nodes
 
-- **location:** `src/remapping/gauge.jl:243`
+- **location:** `src/remapping/gauge.jl:247`
 - **problem:** on `wave_case(; N = 144, T = 0)` at seed 0, four of the twelve marker columns
   sit on nodes of the 16-node grid, so the constraint matrix `G` at `μ = 0` has rank 24 of 32,
   the Schur matrix that the dense `\` solves is singular to round-off, and the class of the row

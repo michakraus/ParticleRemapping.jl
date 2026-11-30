@@ -187,6 +187,18 @@ end
     # 1.25e-10 of the largest is kept; the round-off of S, about 2e-16, moves it by 2e-6 of itself
     αn = multipliers([1.0, 0.5, 0.25, 1.25e-10])
     @test dot(q4, αn) ≈ 1 / 1.25e-10 rtol=1e-4
+    # the scale of the equilibration reads H: G = B diag(H)^½ gives S = B Bᵀ = [1 1; 1 1 + x²]
+    # for every H > 0, and the scale from the rows of G |H|^{-1/2} = B gives the equilibrated
+    # singular-value ratio x²/4 to first order. A scale from the rows of G gives a ratio near
+    # 10⁻¹² at H = (1, 10¹²), one from the rows of G |H|⁻¹ at H = (10¹², 1), for both x
+    for H in ([1.0, 1e12], [1e12, 1.0])
+        two_rows(x²) = gauge_newton_step(
+            H, [1.0 0.0; 1.0 sqrt(x²)] * Diagonal(sqrt.(H)), zeros(2), [0.0, 1.0])[2]
+        # x² = 5e-10: the ratio 1.25e-10 is kept, and α⁺ = S⁻¹ c = (−1, 1) / x²
+        @test two_rows(5e-10) ≈ [-1, 1] ./ 5e-10 rtol=1e-4
+        # x² = 3.2e-10: the ratio 0.8e-10 counts as zero, and only the direction (1, 1) is solved
+        @test two_rows(3.2e-10) ≈ [0.25, 0.25] rtol=1e-6
+    end
 end
 
 @testset "the Schur step does not depend on the units of a constraint" begin
@@ -255,6 +267,15 @@ end
     c = [0.25]
     _, αn = gauge_newton_step(H, reshape(g, 1, 3), gJ, c)
     @test αn[1] ≈ (c[1] - sum(g .* gJ ./ H)) / sum(g .^ 2 ./ H) rtol=8eps()
+    # a 1 × 1 system whose terms G_a² / H_a are 1e308, −1e308 and 5e307: S = 5e307 is finite,
+    # and the scale of its equilibration is finite too
+    g = [1e10, 1e10, 1e10]
+    Hb = [1e-288, -1e-288, 2e-288]
+    gJb = [0.1, 0.2, 0.3]
+    c = [0.5]
+    _, αn = gauge_newton_step(Hb, reshape(g, 1, 3), gJb, c)
+    @test αn[1] ≈ (c[1] - sum(g .* gJb ./ Hb)) / sum(g .^ 2 ./ Hb) rtol=8eps()
+    @test αn ≈ gauge_newton_step(Hb, reshape(g, 1, 3), gJb, c; solver = :kkt)[2] rtol=1e-10
     # a non-finite right side with a finite Schur matrix gives a non-finite step, no exception
     Δμ, αn = gauge_newton_step(H, [0.7 -1.2 0.4; -0.5 0.9 1.6], gJ, [NaN, 0.1])
     @test any(isnan, αn)

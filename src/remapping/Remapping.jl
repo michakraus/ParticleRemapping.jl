@@ -12,7 +12,7 @@ using ..ParticleRemapping: ParticleRemapping, AbstractRemap, Markers, PeriodicGr
                            cellof, fd_jacobian, from_canonical, grid_moment,
                            interpolate_stages, momentum, pullback_residual, shape
 import ..ParticleRemapping: remap, remap_frames, remap_states
-using LinearAlgebra: Diagonal, diag, pinv
+using LinearAlgebra: Diagonal, norm, pinv
 using Random: Xoshiro
 using SparseArrays: dropzeros!, sparse, spdiagm, spzeros
 
