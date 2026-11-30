@@ -557,6 +557,6 @@
   `pic_method(:sliced, two_stream_case()).Vmax` is 4.833; `run_pic(:sliced, two_stream_case();
   R = 40)` succeeds with the largest `|v|` 13.93 over the run and 240, 214, 170, 166, 132, 116,
   66, 62, 74 and 82 markers outside the box after its 10 remaps (Julia 1.13.4, Apple M4).
-- **kind:** limitation
+- **kind:** defect
 - **found:** 2026-11-30; the decision of the user on family P, kept until the run of P after the
   new full run of the benchmark
