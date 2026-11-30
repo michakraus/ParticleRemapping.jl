@@ -220,7 +220,8 @@ gauge_schur_matrix(H::AbstractVector, G::AbstractMatrix) = G * Diagonal(1 ./ H) 
 The Newton step of the gauge rezoning, the solution of the KKT system
 `[diag(H) Gᵀ; G 0] [Δμ; α⁺] = −[∇J; c]`. With `solver = :schur` the multipliers solve the
 Schur-complement system `S α⁺ = c − G diag(H)⁻¹ ∇J`, `S = G diag(H)⁻¹ Gᵀ`, on its Jacobi
-equilibration: with `D = diag(S)^½` (a zero diagonal entry of `D` set to 1),
+equilibration: with `D = diag(G |H|⁻¹ Gᵀ)^½`, which is `diag(S)^½` when every `H_a > 0` (a
+zero diagonal entry of `D` set to 1),
 `α⁺ = D⁻¹ pinv(D⁻¹ S D⁻¹; rtol = 1e-10) D⁻¹ (c − G diag(H)⁻¹ ∇J)`, the minimum-norm solution of
 the equilibrated system, in which every singular value of `D⁻¹ S D⁻¹` at or below `10⁻¹⁰` of the
 largest counts as zero. So a rank-deficient `G` gives a step too, and a change of the units of a
@@ -235,8 +236,9 @@ function gauge_newton_step(H::AbstractVector, G::AbstractMatrix, gJ::AbstractVec
         all(isfinite, S) || throw(ArgumentError(
             "the Schur matrix of the gauge rezoning has a non-finite entry"))
         # the truncation is relative on the equilibrated matrix, so it does not depend on the
-        # units of a constraint; a zero row of S keeps its scale 1
-        d = sqrt.(diag(S))
+        # units of a constraint; the scale comes from the semidefinite G |H|⁻¹ Gᵀ, whose diagonal
+        # neither turns negative nor cancels where some H_a < 0; a zero row keeps its scale 1
+        d = sqrt.(diag(Matrix(gauge_schur_matrix(abs.(H), G))))
         d[iszero.(d)] .= one(eltype(d))
         αn = (pinv(S ./ (d * d'); rtol = 1e-10) * ((c .- G * (gJ ./ H)) ./ d)) ./ d
         Δμ = -(gJ .+ G' * αn) ./ H
@@ -437,8 +439,9 @@ the homotopy parameter `τ` reached, the smallest curvature `min_curvature = min
 the `problem` and the `history` of the homotopy.
 
 With `solver = :schur` each Newton step takes the minimum-norm solution of the Jacobi-equilibrated
-Schur system `D⁻¹ S D⁻¹`, `D = diag(S)^½`, from `pinv(D⁻¹ S D⁻¹; rtol = 1e-10)`
-([`gauge_newton_step`](@ref)), so a constraint matrix of deficient rank
+Schur system `D⁻¹ S D⁻¹`, `D = diag(G |H|⁻¹ Gᵀ)^½`, which is `diag(S)^½` when every
+`H_a > 0`, from `pinv(D⁻¹ S D⁻¹; rtol = 1e-10)` ([`gauge_newton_step`](@ref)), so a constraint
+matrix of deficient rank
 whose nodes are all reached gives a remap. An `ArgumentError` is thrown where a constraint has
 the scale zero, as at a node of the grid that no marker reaches ([`gauge_newton`](@ref)), and,
 with `solver = :schur`, where the Schur matrix has a non-finite entry.

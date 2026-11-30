@@ -203,6 +203,46 @@ end
     end
 end
 
+@testset "the Schur step with a negative curvature" begin
+    # H_1 < 0 makes the diagonal entry S_11 = Σ_a G_1a² / H_a negative; S is nonsingular, and
+    # the Schur step agrees with the full KKT step
+    H = [-0.1, 1.3, 2.1]
+    G = [0.7 -1.2 0.4; -0.5 0.9 1.6]
+    gJ = [0.3, -0.7, 1.1]
+    c = [0.25, -0.4]
+    @test Matrix(gauge_schur_matrix(H, G))[1, 1] < 0
+    Δμk = gauge_newton_step(H, G, gJ, c; solver = :kkt)[1]
+    @test gauge_newton_step(H, G, gJ, c)[1] ≈ Δμk rtol=1e-10
+    # a marker set with a quarter of its weights negative (so some H_a < 0, with H_a / w_a > 0)
+    # whose homotopy reaches τ = 1
+    rng = Xoshiro(13)
+    x = 4.0 .* rand(rng, 32)
+    v = randn(rng, 32)
+    w = (0.5 .+ rand(rng, 32)) .* ifelse.(rand(rng, 32) .< 0.25, -0.3, 1.0)
+    @test any(<(0), w)
+    r = remap(GaugeRezoning(PeriodicGrid(4.0, 4)), Markers(x, v, w; m = 1.0))
+    @test r.info.τ == 1
+end
+
+@testset "the Schur step where a diagonal entry of S cancels" begin
+    # H_6 is chosen so that S_11 = Σ_a G_1a² / H_a is zero in exact arithmetic: the computed
+    # entry is round-off, 6.7e-16, while S has the condition number 6.9. The step agrees with the
+    # full KKT step at every unit of constraint 1
+    G = [-1.2660704897900583 0.19585275583492062 2.363016311898689 -1.6122152593781975 -0.24337194593772052 -1.6841094157897414;
+         0.5522053485771019 -1.1887594534905375 -0.39411357055170815 0.21625079477782364 1.7898555997347172 1.0906150560548786;
+         -0.7245986485349987 0.8620447328872615 -1.6131081842956865 -1.3784382305855043 -0.7906064097679756 -0.5794258205711743]
+    gJ = [0.08962879129131646, 0.11547285843610672, -1.3070600889800403,
+        0.7908640968697639, -0.04945431696392029, 0.5272015122781962]
+    c = [-0.46301822161733747, -0.47693397205031096, -0.29403960525749057]
+    H = [1.0, -0.7, 1.3, 0.9, -1.1, -0.3268443477993318]
+    @test abs(Matrix(gauge_schur_matrix(H, G))[1, 1]) ≤ 1e-15
+    for k in (-4, 0, 4)
+        D = Diagonal([3.7 * 10.0^k, 1.0, 1.0])
+        Δμk = gauge_newton_step(H, D * G, gJ, D * c; solver = :kkt)[1]
+        @test gauge_newton_step(H, D * G, gJ, D * c)[1] ≈ Δμk rtol=1e-10
+    end
+end
+
 @testset "the Schur step at rank 0, at 1 × 1 and with a non-finite right side" begin
     H = [0.8, 1.3, 2.1]
     gJ = [0.3, -0.7, 1.1]

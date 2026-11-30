@@ -34,7 +34,9 @@ julia --startup-file=no --project=scripts scripts/remapping/<file>.jl
   repeated constraint row it splits the multiplier evenly; the singular values of the
   equilibrated Schur matrix at ``0.8`` and ``1.25`` times ``10^{-10}`` of the largest are dropped
   and kept; a constraint in other units, a row of `G` and `c` times ``3.7 \cdot 10^{k}`` for
-  ``k = -8, -4, \dots, 8``, gives the same step; at rank 0 it gives the unconstrained step, at
+  ``k = -8, -4, \dots, 8``, gives the same step; with a negative curvature, and where a diagonal
+  entry of the Schur matrix cancels, it gives the full KKT step, and a remap with negative
+  weights reaches ``\tau = 1``; at rank 0 it gives the unconstrained step, at
   ``1 \times 1`` the closed form, and with a non-finite right side a non-finite step; a Schur
   matrix that is not finite, from a non-finite `G`, an overflow or a zero curvature, is refused.
   A constraint of scale zero
