@@ -215,8 +215,8 @@ the box after each remap; and the conservation of each remap.
 boxes of the test set, and judges each row by the failure map. The results below are those of
 the run of 2026-11-29, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1, one
 single-threaded process per family and per size of W. That run built the projection and the
-non-separable stages with `target_exponent = 0` and the sliced map with ``V_{\max} = V``, the
-parameters before those of [the table above](@ref standard-parameters). The directory
+non-separable stages with `target_exponent = 0` and the sliced map with ``V_{\max} = V``, not
+the parameters of [the table above](@ref standard-parameters). The directory
 `docs/src/assets/standard/` of the repository holds its tables: for each run directory the
 summary with one line per configuration, the value at the first seed and the smallest and the
 largest value over the seeds; the failure maps and `tb.csv` of W; the runs of P; and the runs of

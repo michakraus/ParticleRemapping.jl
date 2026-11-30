@@ -198,9 +198,9 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   ends on its budget (`MAXITERS`, by the row's own return code) only the class, because that
   endpoint moves under rounding between Julia versions; nothing of the gauge rezoning at
   ``T = 0``; and nothing of the projection, the non-separable stages and the sliced map, whose
-  lines the committed summary holds with the parameters of its run, which predate the target
-  exponent and the sliced map's target box, as a further testset checks against the date of the
-  summary and the note of the [results](@ref standard-results).
+  lines the committed summary holds with the parameters of its run, `target_exponent = 0` and
+  the box of the case as the sliced map's target box, as a further testset checks against the
+  date of the summary and the note of the [results](@ref standard-results).
 - **`test/standard.jl`** (group `slow`): the [standard experiments](@ref standard-experiments):
   the densities (normalisation, constancy along the discrete characteristics, the cut of the
   represented one), the repeated sliced remaps, the refusal of an unknown construction by
