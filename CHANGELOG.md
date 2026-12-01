@@ -380,6 +380,18 @@
   2026-11-29 with the old parameters, which `standard-results` states and
   `test/standard/results.jl` leaves out of its comparison; the sliced map of family P keeps the
   box of the markers at `t = 0` (K38).
+- The committed tables of the standard benchmark and every number, class table and `T_b` that
+  the pages quote from them are those of the run of 2026-12-01, with the target exponent 0.25,
+  the sliced target box at the markers' largest `|v|` and the minimum-norm Schur step of the
+  gauge rezoning. `T_b` exists now: 5 on `V = 3` and on `V = 3.5` with the seeds 0 to 4, and
+  the table of `T_b` on `standard.md` lists every failing construction per rung. The gauge
+  rezoning's throws on W at 16 markers are the `ArgumentError` of an empty node of its grid.
+  `test/standard/results.jl` compares all 22 lines of the fast subset with the committed
+  summary, the three changed constructions and the gauge rezoning at `T = 0` included. K35 is
+  closed: the minimum-norm Schur step and the empty-node guard replace the dense solve of the
+  singular Schur matrix that it recorded. K37 is closed: the range 4.34–5.33 of the largest
+  `|v|` after the kick–drift map on `wave_case(; N = 900, T = 25)` holds the runs of seed 0
+  with the positions or the density perturbed by `1e-13`, on Julia 1.13 and 1.14, as written.
 
 ### Removed
 

@@ -20,7 +20,7 @@ Every construction remaps the same cases of the [standard test set](@ref standar
 chapter gives the figures and the measures on the checkerboard `hole_case(; k = 2)` and the long
 run `wave_case(; N = 900, T = 25)`. The table gives, per construction, the class of the
 [failure map](@ref standard-failure-map) on each family at its default point, from the run of
-2026-11-29, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1. A class names the
+2026-12-01, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1. A class names the
 first condition that a row does not meet, in the order of the failure map, and `pass` a row that
 meets every condition; it is the class at one seed of the case. The columns are W, the long run
 `wave_case(; N = 900, T = 25)` at seed 0 on ``V = 3``; C, the checkerboard `hole_case(; k = 2)`
@@ -35,15 +35,15 @@ references of the test set, resamples that keep the total weight and are not sym
 
 | construction | W | C | E | S1 | S2 | S3 | S4 | P1 | P2 |
 |:--|:--|:--|:--|:--|:--|:--|:--|:--|:--|
-| kick–drift projection, positive | `outside` | `outside` | `outside` | `outside` | `pass` | `outside` | `outside` | `outside` | `throws` |
+| kick–drift projection, positive | `outside` | `pass` | `evenness` | `throws` | `evenness` | `throws` | `evenness` | `outside` | `throws` |
 | kick–drift projection, represented | `throws` | `throws` | — | — | — | — | — | — | — |
-| non-separable stages, positive | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `throws` | `throws` |
+| non-separable stages, positive | `outside` | `fit` | `fit` | `throws` | `outside` | `throws` | `outside` | `outside` | `throws` |
 | non-separable stages, represented | `throws` | `throws` | — | — | — | — | — | — | — |
 | spline-projection redistribution | `throws` | `throws` | `outside` | `outside` | `outside` | `outside` | `outside` | `throws` | — |
 | gauge rezoning | `pass` | `outside` | `pass` | `fit` | `pass` | `throws` | `outside` | `outside` | `outside` |
 | canonical transport, positive | `pass` | `pass` | `evenness` | `pass` | `evenness` | `pass` | `evenness` | — | — |
 | canonical transport, represented | `evenness` | `pass` | — | — | — | — | — | — | — |
-| sliced redistribution | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` |
+| sliced redistribution | `pass` | `outside` | `outside` | `pass` | `outside` | `pass` | `outside` | `outside` | `outside` |
 | `:grid_lumped` | `pass` | `pass` | `harm` | `pass` | `pass` | `pass` | `pass` | `growth` | `growth` |
 | `:grid_exact`, positive | `pass` | `pass` | `pass` | `pass` | `pass` | `pass` | `pass` | — | — |
 | `:grid_exact`, represented | `pass` | `pass` | — | — | — | — | — | — | — |
@@ -134,7 +134,7 @@ what binds first in 3d3v.
 |:--|:--|:--|:--|
 | [Hamiltonian particle projection](@ref projection-higher-dimensions) | stages in any ``d``, the rest in 1D-1V | the grid in ``2d`` dimensions (``1.2 \cdot 10^9`` hat nodes), its Poisson problem (K10), and the parameters (``3.1 \cdot 10^6`` kick–drift, ``2.4 \cdot 10^8`` non-separable) with the dense Jacobian of their fit | transform-based Poisson solver, low-rank target weights, adjoint gradients with L-BFGS or matrix-free Gauss–Newton, a sparse or low-rank parametrisation |
 | [spline-projection redistribution](@ref redistribution-higher-dimensions) | 1D-1V | the pairwise basis, ``N_\theta \approx 3 \cdot 10^9`` parameters, the ``O(N^2)`` pair sums and the dense ``2Nd \times 2Nd`` Newton matrix | the coarse collective (Fourier-moment) basis with the Tikhonov solve and the velocity recovery along the fold; a relaxation with a kernel cutoff |
-| [gauge rezoning](@ref remapping-higher-dimensions) | 1D-1V | the Schur complement on ``n_K N_g^d`` multipliers, solved dense (K9): ``1.9 \cdot 10^{14}`` operations for ``N_g = 32``, ``n_K = 2`` | a sparse solve of the Schur complement (``27``-node stencil); the stretch per marker and the diagonal Hessian stay as in 1D; the stretch cannot change the direction of ``v`` |
+| [gauge rezoning](@ref remapping-higher-dimensions) | 1D-1V | the Schur complement on ``n_K N_g^d`` multipliers: its dense LU factorisation, a lower bound of the package's pseudo-inverse (K9), takes ``1.9 \cdot 10^{14}`` operations for ``N_g = 32``, ``n_K = 2`` | a sparse solve of the Schur complement (``27``-node stencil); the stretch per marker and the diagonal Hessian stay as in 1D; the stretch cannot change the direction of ``v`` |
 | [canonical transport](@ref remapping-higher-dimensions) | 1D-1V | the discrete matching: the continuum matching holds along rays, a discrete one does not exist | direction bins, the radial cumulative current, canonical maps that keep the direction-resolved current |
 | [sliced redistribution](@ref sliced-higher-dimensions) | any ``d``, per axis | the dense ``N \times N`` lifts (K7), the ``O(N^2)`` density ratio whose kernel holds ``1.6 \cdot 10^{-4}`` markers at ``N = 900``, and the correlations between the axes that the per-axis lifts do not see | block-diagonal plus rank-one lift solves; kernel widths that grow with ``d``; lifts conditioned on chosen coordinates or in rotated frames |
 

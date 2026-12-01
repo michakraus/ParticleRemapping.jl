@@ -191,16 +191,14 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   `case_evenness` of `hole_case(; k = 2)` and `wave_case(; N = 900, T = 25)`; the tables of
   classes of the failure map, of `T_b` and of the default points against the committed tables;
   the date and the versions of the run on every page; each threshold of
-  [`FAILURE_LIMITS`](@ref) on `standard.md`; the mark of the platform-dependent rows of the gauge
-  rezoning (K35); the absence of a ranking; and the fast subset of the benchmark run again
-  against the committed summary, its classes equal, its counts within 1 and its reals within
-  ``10^{-6}`` relative, ``10^{-3}`` where a fit ends on its convergence test; of a row whose fit
-  ends on its budget (`MAXITERS`, by the row's own return code) only the class, because that
-  endpoint moves under rounding between Julia versions; nothing of the gauge rezoning at
-  ``T = 0``; and nothing of the projection, the non-separable stages and the sliced map, whose
-  lines the committed summary holds with the parameters of its run, `target_exponent = 0` and
-  the box of the case as the sliced map's target box, as a further testset checks against the
-  date of the summary and the note of the [results](@ref standard-results).
+  [`FAILURE_LIMITS`](@ref) on `standard.md`; the throws of the gauge rezoning on W at 16
+  markers, whose row of the cost table fails with the `ArgumentError` of an empty node of its
+  grid, which `standard.md` and the remapping page name; the entries of `KNOWN_ISSUES.md` that
+  the pages cite; the absence of a ranking; and the fast subset of the benchmark run again
+  against the committed summary, the class of each of its 22 lines equal, its counts within 1
+  and its reals within ``10^{-6}`` relative, ``10^{-3}`` where a fit ends on its convergence
+  test; of a row whose fit ends on its budget (`MAXITERS`, by the row's own return code) only
+  the class, because that endpoint moves under rounding between Julia versions.
 - **`test/standard.jl`** (group `slow`): the [standard experiments](@ref standard-experiments):
   the densities (normalisation, constancy along the discrete characteristics, the cut of the
   represented one), the repeated sliced remaps, the refusal of an unknown construction by

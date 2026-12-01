@@ -172,103 +172,103 @@ page: a `cell` of a table, or a phrase of the prose.
 """
 const QUOTED = [
     # the projection page: the checkerboard (hole_case(; k = 2), seed 505)
-    q(PR, "outside", "C/summary.csv", board(:projection), :class,
+    q(PR, "pass", "C/summary.csv", board(:projection), :class,
         cell("kick–drift, positive", 2, CB)),
-    q(PR, "3", "C/summary.csv", board(:projection), :outside,
+    q(PR, "0", "C/summary.csv", board(:projection), :outside,
         cell("kick–drift, positive", 3, CB)),
-    q(PR, "0.180", "C/summary.csv", board(:projection), :hole_weight,
+    q(PR, "0.0475", "C/summary.csv", board(:projection), :hole_weight,
         cell("kick–drift, positive", 4, CB)),
-    q(PR, "0.18–0.38", "C/summary.csv", board(:projection), seed_range(:hole_weight),
+    q(PR, "0.035–0.070", "C/summary.csv", board(:projection), seed_range(:hole_weight),
         cell("kick–drift, positive", 4, CB)),
-    q(PR, "13", "C/summary.csv", board(:projection), :empty_after,
+    q(PR, "23", "C/summary.csv", board(:projection), :empty_after,
         cell("kick–drift, positive", 5, CB)),
-    q(PR, "2–13", "C/summary.csv", board(:projection), seed_range(:empty_after),
+    q(PR, "17–25", "C/summary.csv", board(:projection), seed_range(:empty_after),
         cell("kick–drift, positive", 5, CB)),
-    q(PR, "0.54–0.82", "C/summary.csv", board(:projection), seed_range(:rstd_after),
+    q(PR, "0.934–1.005", "C/summary.csv", board(:projection), seed_range(:rstd_after),
         cell("kick–drift, positive", 6, CB)),
-    q(PR, "0.621", "C/summary.csv", board(:projection), :objective_ratio,
+    q(PR, "0.410", "C/summary.csv", board(:projection), :objective_ratio,
         cell("kick–drift, positive", 7, CB)),
     q(PR, "throws", "C/summary.csv", board(:projection, :represented), :class,
         cell("kick–drift, represented", 2, CB)),
-    q(PR, "outside", "C/summary.csv", board(:nonseparable), :class,
+    q(PR, "fit", "C/summary.csv", board(:nonseparable), :class,
         cell("non-separable, positive", 2, CB)),
-    q(PR, "1", "C/summary.csv", board(:nonseparable), :outside,
+    q(PR, "0", "C/summary.csv", board(:nonseparable), :outside,
         cell("non-separable, positive", 3, CB)),
-    q(PR, "0.360", "C/summary.csv", board(:nonseparable), :hole_weight,
+    q(PR, "0.0275", "C/summary.csv", board(:nonseparable), :hole_weight,
         cell("non-separable, positive", 4, CB)),
-    q(PR, "0.338–0.390", "C/summary.csv", board(:nonseparable), seed_range(:hole_weight),
+    q(PR, "0.023–0.045", "C/summary.csv", board(:nonseparable), seed_range(:hole_weight),
         cell("non-separable, positive", 4, CB)),
-    q(PR, "19", "C/summary.csv", board(:nonseparable), :empty_after,
+    q(PR, "25", "C/summary.csv", board(:nonseparable), :empty_after,
         cell("non-separable, positive", 5, CB)),
-    q(PR, "14–20", "C/summary.csv", board(:nonseparable), seed_range(:empty_after),
+    q(PR, "21–26", "C/summary.csv", board(:nonseparable), seed_range(:empty_after),
         cell("non-separable, positive", 5, CB)),
-    q(PR, "0.9274", "C/summary.csv", board(:nonseparable), :rstd_after,
+    q(PR, "1.0245", "C/summary.csv", board(:nonseparable), :rstd_after,
         cell("non-separable, positive", 6, CB)),
-    q(PR, "0.79–0.94", "C/summary.csv", board(:nonseparable), seed_range(:rstd_after),
+    q(PR, "0.972–1.046", "C/summary.csv", board(:nonseparable), seed_range(:rstd_after),
         cell("non-separable, positive", 6, CB)),
-    q(PR, "0.394", "C/summary.csv", board(:nonseparable), :objective_ratio,
+    q(PR, "0.557", "C/summary.csv", board(:nonseparable), :objective_ratio,
         cell("non-separable, positive", 7, CB)),
     q(PR, "throws", "C/summary.csv", board(:nonseparable, :represented), :class,
         cell("non-separable, represented", 2, CB)),
-    q(PR, "1", "C/summary.csv", board(:nonseparable), :outside,
-        "the non-separable map leaves 1 marker outside at seed 505"),
-    q(PR, "1", "C/summary.csv", board(:nonseparable), :failing_seeds,
-        "fails at 1 of the five seeds"),
+    q(PR, "1", "C/summary.csv", board(:projection), :failing_seeds,
+        "505 and fails at 1 of the five seeds"),
+    q(PR, "4", "C/summary.csv", board(:nonseparable), :failing_seeds,
+        "``F/F_0 > 0.5`` at 4 of the five seeds"),
     # the projection page: the long run (wave_case(; N = 900, T = 25), seed 0, V = 3)
     q(PR, "outside", "W900/summary.csv", long(:projection), :class,
         cell("kick–drift, positive", 2, LR)),
-    q(PR, "211–236", "W900/summary.csv", long(:projection), seed_range(:outside),
+    q(PR, "10–29", "W900/summary.csv", long(:projection), seed_range(:outside),
         cell("kick–drift, positive", 3, LR)),
-    q(PR, "5–11", "W900/summary.csv", long(:projection), seed_range(:empty_after),
+    q(PR, "7–10", "W900/summary.csv", long(:projection), seed_range(:empty_after),
         cell("kick–drift, positive", 4, LR)),
-    q(PR, "0.89–1.02", "W900/summary.csv", long(:projection), seed_range(:rstd_after),
+    q(PR, "0.712–0.786", "W900/summary.csv", long(:projection), seed_range(:rstd_after),
         cell("kick–drift, positive", 5, LR)),
-    q(PR, "3–6", "W900/summary.csv", long(:projection), seed_range(:window_empty_after),
+    q(PR, "2–5", "W900/summary.csv", long(:projection), seed_range(:window_empty_after),
         cell("kick–drift, positive", 6, LR)),
-    q(PR, "0.73–0.89", "W900/summary.csv",
+    q(PR, "0.531–0.593", "W900/summary.csv",
         long(:projection), seed_range(:window_rstd_after),
         cell("kick–drift, positive", 7, LR)),
-    q(PR, "0.25–0.39", "W900/summary.csv",
+    q(PR, "0.34–0.48", "W900/summary.csv",
         long(:projection), seed_range(:objective_ratio),
         cell("kick–drift, positive", 8, LR)),
-    q(PR, "33–75", "W900/summary.csv", long(:projection), seed_range(:max_v),
+    q(PR, "4.34–5.33", "W900/summary.csv", long(:projection), seed_range(:max_v),
         cell("kick–drift, positive", 9, LR)),
     q(PR, "throws", "W900/summary.csv", long(:projection, :represented), :class,
         cell("kick–drift, represented", 2, LR)),
     q(PR, "outside", "W900/summary.csv", long(:nonseparable), :class,
         cell("non-separable, positive", 2, LR)),
-    q(PR, "219", "W900/summary.csv", long(:nonseparable), :outside,
+    q(PR, "39", "W900/summary.csv", long(:nonseparable), :outside,
         cell("non-separable, positive", 3, LR)),
-    q(PR, "209–221", "W900/summary.csv", long(:nonseparable), seed_range(:outside),
+    q(PR, "30–39", "W900/summary.csv", long(:nonseparable), seed_range(:outside),
         cell("non-separable, positive", 3, LR)),
-    q(PR, "11", "W900/summary.csv", long(:nonseparable), :empty_after,
+    q(PR, "8", "W900/summary.csv", long(:nonseparable), :empty_after,
         cell("non-separable, positive", 4, LR)),
-    q(PR, "8–11", "W900/summary.csv", long(:nonseparable), seed_range(:empty_after),
+    q(PR, "7–10", "W900/summary.csv", long(:nonseparable), seed_range(:empty_after),
         cell("non-separable, positive", 4, LR)),
-    q(PR, "1.15", "W900/summary.csv", long(:nonseparable), :rstd_after,
+    q(PR, "0.815", "W900/summary.csv", long(:nonseparable), :rstd_after,
         cell("non-separable, positive", 5, LR)),
-    q(PR, "1.079–1.169", "W900/summary.csv", long(:nonseparable), seed_range(:rstd_after),
+    q(PR, "0.793–0.820", "W900/summary.csv", long(:nonseparable), seed_range(:rstd_after),
         cell("non-separable, positive", 5, LR)),
-    q(PR, "12", "W900/summary.csv", long(:nonseparable), :window_empty_after,
+    q(PR, "2", "W900/summary.csv", long(:nonseparable), :window_empty_after,
         cell("non-separable, positive", 6, LR)),
-    q(PR, "9–14", "W900/summary.csv", long(:nonseparable),
+    q(PR, "1–5", "W900/summary.csv", long(:nonseparable),
         seed_range(:window_empty_after),
         cell("non-separable, positive", 6, LR)),
-    q(PR, "1.01", "W900/summary.csv", long(:nonseparable), :window_rstd_after,
+    q(PR, "0.62", "W900/summary.csv", long(:nonseparable), :window_rstd_after,
         cell("non-separable, positive", 7, LR)),
-    q(PR, "0.945–1.043", "W900/summary.csv",
+    q(PR, "0.595–0.655", "W900/summary.csv",
         long(:nonseparable), seed_range(:window_rstd_after),
         cell("non-separable, positive", 7, LR)),
-    q(PR, "0.563", "W900/summary.csv", long(:nonseparable), :objective_ratio,
+    q(PR, "0.7255", "W900/summary.csv", long(:nonseparable), :objective_ratio,
         cell("non-separable, positive", 8, LR)),
-    q(PR, "65.16", "W900/summary.csv", long(:nonseparable), :max_v,
+    q(PR, "8.83", "W900/summary.csv", long(:nonseparable), :max_v,
         cell("non-separable, positive", 9, LR)),
     q(PR, "throws", "W900/summary.csv", long(:nonseparable, :represented), :class,
         cell("non-separable, represented", 2, LR)),
-    q(PR, "33–75", "W900/summary.csv", long(:projection), seed_range(:max_v),
-        "a largest speed of 33–75 over the five seeds after the kick–drift map"),
-    q(PR, "65.16", "W900/summary.csv", long(:nonseparable), :max_v,
-        "up to 65.16 at seed 0 after the non-separable map"),
+    q(PR, "4.34–5.33", "W900/summary.csv", long(:projection), seed_range(:max_v),
+        "a largest speed of 4.34–5.33 over the five seeds after the kick–drift map"),
+    q(PR, "8.83", "W900/summary.csv", long(:nonseparable), :max_v,
+        "up to 8.83 at seed 0 after the non-separable map"),
     # the redistribution page: the members and the ladder's sizes 16 and 144 at T = 25
     q(RD, "throws", "C/summary.csv", board(:spline), :class,
         cell("`hole_case(; k = 2)`, 400 markers", 2, SZ)),
@@ -364,36 +364,37 @@ const QUOTED = [
     # the sliced page
     [q(SL, quoted, "C/summary.csv", board(:sliced), column, cell("after", index, CB))
      for (index, quoted, column) in ((2, "outside", :class), (3, "17", :outside),
-        (4, "1.05", :max_v), (5, "0.1866", :hole_weight),
-        (5, "0.187–0.251", seed_range(:hole_weight)), (6, "2", :empty_after),
-        (6, "0–2", seed_range(:empty_after)), (7, "0.60646", :rstd_after),
-        (7, "0.547–0.647", seed_range(:rstd_after)))]...,
-    q(SL, "0.1866", "C/summary.csv", board(:sliced), :hole_weight,
-        "the markers there carry the weight 0.1866 together"),
+        (4, "1.05", :max_v), (5, "0.1893", :hole_weight),
+        (5, "0.189–0.240", seed_range(:hole_weight)), (6, "1", :empty_after),
+        (6, "0–1", seed_range(:empty_after)), (7, "0.60574", :rstd_after),
+        (7, "0.54–0.66", seed_range(:rstd_after)))]...,
+    q(SL, "0.1893", "C/summary.csv", board(:sliced), :hole_weight,
+        "the markers there carry the weight 0.1893 together"),
     q(SL, "17", "C/summary.csv", board(:sliced), :outside, "17 markers end outside"),
     [q(SL, quoted, "W900/summary.csv", long(:sliced), column, cell("after", index, LR))
-     for (index, quoted, column) in ((2, "outside", :class), (3, "63", :outside),
-        (3, "62–77", seed_range(:outside)), (4, "3.47", :max_v), (5, "2", :empty_after),
-        (5, "0–2", seed_range(:empty_after)), (6, "0.376", :rstd_after),
-        (6, "0.351–0.441", seed_range(:rstd_after)), (7, "1", :window_empty_after),
-        (7, "0–1", seed_range(:window_empty_after)), (8, "0.335", :window_rstd_after),
-        (8, "0.315–0.371", seed_range(:window_rstd_after)))]...,
-    q(SL, "63", "W900/summary.csv", long(:sliced), :outside, "it moves 63 markers"),
-    q(SL, "3.47", "W900/summary.csv", long(:sliced), :max_v, "up to 3.47"),
+     for (index, quoted, column) in ((2, "pass", :class), (3, "0", :outside),
+        (3, "0–0", seed_range(:outside)), (4, "2.88", :max_v), (5, "9", :empty_after),
+        (5, "4–10", seed_range(:empty_after)), (6, "0.558", :rstd_after),
+        (6, "0.535–0.561", seed_range(:rstd_after)), (7, "1", :window_empty_after),
+        (7, "0–1", seed_range(:window_empty_after)), (8, "0.359", :window_rstd_after),
+        (8, "0.325–0.380", seed_range(:window_rstd_after)))]...,
+    q(SL, "2.88", "W900/summary.csv", long(:sliced), :max_v,
+        "with the largest speed 2.88 at seed 0"),
+    q(SL, "9", "W900/summary.csv", long(:sliced), :empty_after,
+        "leaves 9 cells of the box empty"),
     # standard.md: family P at its default points, from the table of the runs
     [q(ST, quoted, "P/P.csv", p1(key), column, cell(label, index, P1T))
      for (label, key, cells) in (
         ("kick–drift projection", :projection,
-        ((2, "outside", :class), (3, "0.0454", :rate_window), (4, "360", :outside_first))),
+        ((2, "outside", :class), (3, "0.047", :rate_window), (4, "0", :outside_first))),
         ("non-separable stages", :nonseparable,
-        ((2, "throws", :class), (2, "80", :failed_at), (4, "380", :outside_first))),
+        ((2, "outside", :class), (3, "-0.0474", :rate_window), (4, "0", :outside_first))),
         ("spline-projection redistribution", :spline,
         ((2, "throws", :class), (2, "40", :failed_at))),
         ("gauge rezoning", :gauge,
         ((2, "outside", :class), (3, "0.0981", :rate_window), (4, "10", :outside_first))),
         ("sliced redistribution", :sliced,
-        ((2, "outside", :class), (3, "-0.02245", :rate_window),
-            (4, "300", :outside_first))),
+        ((2, "outside", :class), (3, "0.0287", :rate_window), (4, "240", :outside_first))),
         ("`:grid_lumped`", :grid_lumped,
         ((2, "growth", :class), (3, "-0.106", :rate_window), (4, "0", :outside_first))))
      for (index, quoted, column) in cells]...,
@@ -406,7 +407,7 @@ const QUOTED = [
         ("gauge rezoning", :gauge,
         ((2, "outside", :class), (3, "0.0459", :rate_window), (4, "5", :outside_first))),
         ("sliced redistribution", :sliced,
-        ((2, "outside", :class), (3, "0.107", :rate_window), (4, "1655", :outside_first))),
+        ((2, "outside", :class), (3, "0.087", :rate_window), (4, "0", :outside_first))),
         ("`:grid_lumped`", :grid_lumped,
         ((2, "growth", :class), (3, "0.042505", :rate_window), (4, "0", :outside_first))))
      for (index, quoted, column) in cells]...,
@@ -422,32 +423,31 @@ const QUOTED = [
     q(ST, "-0.036–0.005", "P/summary.csv",
         (; family = :P1, key = :gauge, loader = :sample),
         seed_range(:rate_window), "rates -0.036–0.005"),
-    q(ST, "-0.061–0.010", "P/summary.csv",
+    q(ST, "-0.076–0.000", "P/summary.csv",
         (; family = :P1, key = :sliced, loader = :sample),
-        seed_range(:rate_window), "rates -0.061–0.010"),
+        seed_range(:rate_window), "rates -0.076–0.000"),
     q(ST, "0.158", "P/P.csv", p2(:projection), :rate_window_reference,
-        "the run without remaps grows at ``\\gamma_{\\mathrm{ref}} = 0.158``"),
-    # standard.md: the cost of one remap at T = 5, seed 0, V = 3, one run each
+        "the run without remaps grows at ``\\gamma_{\\mathrm{ref}} = 0.158``"),    # standard.md: the cost of one remap at T = 5, seed 0, V = 3, one run each
     [q(ST, quoted, "cost/W.csv", cost(key, N), quoted in ("throws",) ? :class : :time,
          cell(label, index, CT))
      for (label, key, cells) in (
-        ("kick–drift projection", :projection, ("7.0", "9.9", "19", "26")),
-        ("non-separable stages", :nonseparable, ("0.027", "0.16", "0.58", "1.2")),
-        ("spline-projection redistribution", :spline, ("0.021", "10", "1.8e2", "throws")),
-        ("gauge rezoning", :gauge, ("throws", "0.0057", "0.012", "0.021")),
-        ("canonical transport", :transport, ("7.5e-6", "2.2e-5", "5.3e-5", "7.6e-5")),
-        ("sliced redistribution", :sliced, ("2.9e-5", "0.0019", "0.034", "0.092")))
+        ("kick–drift projection", :projection, ("10", "14", "25", "30")),
+        ("non-separable stages", :nonseparable, ("0.033", "0.21", "0.85", "1.2")),
+        ("spline-projection redistribution", :spline, ("0.027", "14", "1.9e2", "throws")),
+        ("gauge rezoning", :gauge, ("throws", "0.016", "0.024", "0.033")),
+        ("canonical transport", :transport, ("1.1e-5", "2.7e-5", "5.8e-5", "7.6e-5")),
+        ("sliced redistribution", :sliced, ("3.4e-5", "0.017", "0.036", "0.095")))
      for (index, N, quoted) in zip(2:5, (16, 144, 576, 900), cells)]...,
     # the comparison: the classes of the sliced redistribution at the default points
     [q(CO, quoted, table, (; key = :sliced, selector...), :class,
          cell("sliced redistribution", index, CMP))
      for (index, quoted, table, selector) in (
-        (2, "outside", "W900/summary.csv", (; variant = :positive, T = 25.0, V = 3.0)),
+        (2, "pass", "W900/summary.csv", (; variant = :positive, T = 25.0, V = 3.0)),
         (3, "outside", "C/summary.csv", (; variant = :positive, k = 2)),
         (4, "outside", "E/summary.csv", (; N = 144, deformed = false)),
-        (5, "outside", "S/summary.csv", (; name = :S1, N = 144, V = 4.0)),
+        (5, "pass", "S/summary.csv", (; name = :S1, N = 144, V = 4.0)),
         (6, "outside", "S/summary.csv", (; name = :S2, N = 144)),
-        (7, "outside", "S/summary.csv", (; name = :S3, N = 144)),
+        (7, "pass", "S/summary.csv", (; name = :S3, N = 144)),
         (8, "outside", "S/summary.csv", (; name = :S4, N = 144, V = 3.5)),
         (9, "outside", "P/summary.csv", (; family = :P1, loader = :lattice, N = 900)),
         (10, "outside", "P/summary.csv", (; family = :P2, N = 10000)))]...]
@@ -598,11 +598,13 @@ end
         x -> (x.date, x.julia, x.package, x.vlasov) ==
              (r.date, r.julia, r.package, r.vlasov),
         values(runs))
-    # the sentence may break across lines of the page
+    # the sentence may break across lines of the page, and every run that a page names is the
+    # run of the tables
     for page in PAGES
+        text = replace(TEXT[page], r"\s+" => " ")
         @test occursin(
-            "the run of $(r.date), Julia $(r.julia), ParticleRemapping $(r.package)",
-            replace(TEXT[page], r"\s+" => " "))
+            "the run of $(r.date), Julia $(r.julia), ParticleRemapping $(r.package)", text)
+        @test all(m -> m[1] == r.date, eachmatch(r"the run of (\d{4}-\d\d-\d\d)", text))
     end
 end
 
@@ -665,19 +667,24 @@ function c_map_rows()
     end
 end
 
-# The rows of `W144/tb.csv`: per rung, at each box and seed set, the failing keys other than
-# the three that fail with `outside` at every rung.
-const ALWAYS_OUTSIDE = ("projection:outside", "nonseparable:outside", "sliced:outside")
+# The rows of the table of `T_b` from `W144/tb.csv`, its cells at each box and seed set: first
+# the rung `T_b` (`—` where `tb.csv` gives none), then per rung every failing key with its
+# class (`—` where no key fails).
 function tb_rows()
-    map(STANDARD_LADDERS.W.T) do T
-        cells = map(Iterators.product(("0", "0:4"), B.BOXES)) do (seeds, V)
-            l = select_line("W144/tb.csv", (; V, seeds, T))
-            rest = filter(!in(ALWAYS_OUTSIDE), split(l[:failing]))
-            isempty(rest) ? "—" :
-            join(("$(KEY_NAMES[Symbol(k)]) `$c`" for (k, c) in split.(rest, ':')), ", ")
-        end
-        row(["$(fmtnum(T))"; vec(cells)])
+    boxes = vec(collect(Iterators.product(("0", "0:4"), B.BOXES)))
+    tb = map(boxes) do (seeds, V)
+        t = only(unique(l[:T_b] for l in select_lines("W144/tb.csv", (; V, seeds))))
+        isempty(t) ? "—" : fmtnum(t)
     end
+    rungs = map(STANDARD_LADDERS.W.T) do T
+        cells = map(boxes) do (seeds, V)
+            failing = split(select_line("W144/tb.csv", (; V, seeds, T))[:failing])
+            isempty(failing) ? "—" :
+            join(("$(KEY_NAMES[Symbol(k)]) `$c`" for (k, c) in split.(failing, ':')), ", ")
+        end
+        row(["$(fmtnum(T))"; cells])
+    end
+    [row(["``T_b``"; tb]); collect(rungs)]
 end
 
 # The rows of the classes at the default point of each family, on standard.md and on the
@@ -712,13 +719,9 @@ end
             @test isempty(missing_rows)
         end
     end
-    # every line of the three keys that the T_b table leaves out fails with `outside`, and no
-    # box and seed set has a rung T_b
-    for l in TABLES["W144/tb.csv"].lines
-        @test all(k -> k in split(l[:failing]), ALWAYS_OUTSIDE)
-        @test l[:T_b] == ""
-    end
-    @test occursin(r"no rung qualifies"i, TEXT[ST])
+    # the table of T_b opens with the row of T_b, before the rows of the rungs
+    @test startswith(first(tb_rows()), "| ``T_b`` |")
+    @test length(tb_rows()) == 1 + length(STANDARD_LADDERS.W.T)
 end
 
 @testset "the pages state conditions, not a ranking" begin
@@ -727,10 +730,26 @@ end
     end
 end
 
-@testset "the rows of the gauge rezoning that depend on the platform are marked" begin
-    for page in (ST, RM)
-        @test occursin("(`KNOWN_ISSUES.md`, K35)", TEXT[page])
+@testset "the throws of the gauge rezoning name an empty node" begin
+    # the entry of the platform-dependent Schur step is closed, and every entry that a page
+    # cites is an entry of the file
+    known = read(joinpath(@__DIR__, "..", "..", "KNOWN_ISSUES.md"), String)
+    closed = 35
+    @test !occursin(Regex("^### K$closed · ", "m"), known)
+    entries = Set(m[1] for m in eachmatch(r"^### (K\d+) · "m, known))
+    for page in PAGES
+        @test all(m -> m[1] in entries, eachmatch(r"\b(K\d+)\b", TEXT[page]))
     end
+    for page in (ST, RM)
+        @test occursin("empty node", squash(TEXT[page]))
+    end
+    # the row of the cost table at 16 markers (seed 0, V = 3): the guard of the gauge rezoning
+    # refuses a constraint whose node holds no marker
+    r = run_case(:gauge, wave_case(; N = 16, T = 5))
+    @test r.status === :failure && r.error_class == "ArgumentError"
+    message = something(r.error_message, "")
+    @test startswith(message, "ArgumentError: the scale of the constraint (k = ")
+    @test endswith(message, "of the gauge rezoning is zero")
 end
 
 @testset "the spline row at 16 markers that depends on the Julia version is marked" begin
@@ -759,25 +778,6 @@ fit_tolerance(code) = code isa AbstractString ? 1e-3 : 1e-6
     @test fit_tolerance(nothing) == 1e-6
 end
 
-# The keys whose lines of the committed summary hold the run of 2026-11-29, which built the
-# projection and the non-separable stages with `target_exponent = 0` and the sliced map with the
-# box of the case as its target box; the fast subset runs them with the parameters of
-# `case_method`, so their lines are not compared.
-const OLD_PARAMETER_KEYS = (:projection, :nonseparable, :sliced)
-
-@testset "the committed tables predate the target exponent and the sliced target box" begin
-    @test run_of(TABLES["W144/summary.csv"].head).date == "2026-11-29"
-    @test OLD_PARAMETER_KEYS == (:projection, :nonseparable, :sliced)
-    text = TEXT[ST]
-    start = findfirst("## [Results of the benchmark](@id standard-results)", text)
-    @test start !== nothing
-    # the first paragraph of the section: from the line after the heading to the next blank line
-    body = text[(last(start) + 1):end]
-    first_paragraph = split(strip(body), r"\n\s*\n")[1]
-    @test occursin("`target_exponent = 0`", first_paragraph)
-    @test occursin("``V_{\\max} = V``", first_paragraph)
-end
-
 @testset "the fast subset again against the committed summary" begin
     rows = B.benchmark_rows(B.benchmark_plan(:W; subset = :fast))
     @test length(rows) == 22
@@ -800,12 +800,6 @@ end
             (; key = f[:key], variant = f[:variant], N = 144, T = f[:T], V = f[:V]))
         @test c !== nothing
         c === nothing && continue
-        # the Schur step of the gauge rezoning is singular to round-off at T = 0 and seed 0
-        # (`KNOWN_ISSUES.md`, K35): its class there depends on the platform
-        f[:key] === :gauge && f[:T] == 0.0 && continue
-        # the committed summary holds these keys with the parameters of its run (the testset
-        # above)
-        f[:key] in OLD_PARAMETER_KEYS && continue
         push!(classes, (f[:key], f[:variant], f[:T], string(f[:class]), c[:class]))
         # a fit that ends on its iteration budget stops at a point that moves under rounding,
         # between Julia versions and platforms: only its class is compared
@@ -825,14 +819,10 @@ end
             end
         end
     end
-    # every line of the other keys, the gauge rezoning at T = 0 apart, has its class compared,
-    # and each class of the run agrees with that of the summary
-    current = count(f -> !(f[:key] in OLD_PARAMETER_KEYS), lines)
-    @test length(classes) == current - 1 == 11
+    # every line has its class compared, and each class of the run agrees with that of the
+    # summary
+    @test length(classes) == 22
     @test isempty(filter(x -> x[4] != x[5], classes))
-    # every line of the other keys whose fit does not end on its budget, the gauge rezoning at
-    # T = 0 apart, has its measures compared
-    @test compared ==
-          count(((k, v),) -> !(k[1] in OLD_PARAMETER_KEYS) && !isequal(v, "MAXITERS"),
-        code) - 1
+    # every line whose fit does not end on its budget has its measures compared
+    @test compared == count(v -> !isequal(v, "MAXITERS"), values(code))
 end

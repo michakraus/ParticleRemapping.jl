@@ -10,7 +10,7 @@ of [`standard_method`](@ref ParticleRemapping.standard_method)), on the two memb
 `hole_case(; k = 2)` at its seed 505 and the long run `wave_case(; N = 900, T = 25)` at its
 seed 0, each on the box of the case. The map is the method of
 [`case_method`](@ref ParticleRemapping.case_method) for the case. The numbers are those of the run
-of 2026-11-29, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1
+of 2026-12-01, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1
 ([results of the benchmark](@ref standard-results)): the value at the default seed, and in
 parentheses the range over the five seeds of the case. The class of each row is that of the
 [failure map](@ref standard-failure-map). The [comparison](@ref comparison-standard) sets the
@@ -29,12 +29,12 @@ relative standard deviation of the counts is 1.06.
 
 | | class | markers outside the box | largest ``\lvert v \rvert`` | weight in ``Q_2 \cup Q_4`` | empty cells of 64 | relative std |
 |:--|:--|--:|--:|--:|--:|--:|
-| after | `outside` | 17 | 1.05 | 0.1866 (0.187–0.251) | 2 (0–2) | 0.60646 (0.547–0.647) |
+| after | `outside` | 17 | 1.05 | 0.1893 (0.189–0.240) | 1 (0–1) | 0.60574 (0.54–0.66) |
 
 The lifts couple the markers through their slices and move markers into the empty quadrants
 ([hole filling](@ref sliced-holes)). The squeeze then sets the weights from a kernel estimate of
 the density of the input, which is small in ``Q_2`` and ``Q_4``: the markers there carry the
-weight 0.1866 together, against ``1/2`` for the positive density and zero for the represented one.
+weight 0.1893 together, against ``1/2`` for the positive density and zero for the represented one.
 The squeeze moves some positions by up to the half width of the box (K6), and 17 markers end
 outside the velocity box ``|v| \le 1``. The total weight and the total momentum
 are kept to round-off.
@@ -60,10 +60,11 @@ these.
 
 | | class | markers outside the box | largest ``\lvert v \rvert`` | box: empty cells | box: relative std | window: empty cells | window: relative std |
 |:--|:--|--:|--:|--:|--:|--:|--:|
-| after | `outside` | 63 (62–77) | 3.47 | 2 (0–2) | 0.376 (0.351–0.441) | 1 (0–1) | 0.335 (0.315–0.371) |
+| after | `pass` | 0 (0–0) | 2.88 | 9 (4–10) | 0.558 (0.535–0.561) | 1 (0–1) | 0.359 (0.325–0.380) |
 
-The remap fills all but two cells of the box and evens the counts on the box and on the window,
-but it moves 63 markers to speeds above the box ``V = 3``, up to 3.47.
+The map takes as its target box the largest ``|v|`` of the markers before the remap. It keeps
+every marker in the box ``V = 3`` at every seed, with the largest speed 2.88 at seed 0. It
+evens the counts on the box and on the window, and leaves 9 cells of the box empty.
 
 ```@example sliced-standard
 long = wave_case(; N = 900, T = 25)

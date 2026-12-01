@@ -322,22 +322,6 @@
 - **kind:** defect
 - **found:** 2026-11-23
 
-### K37 · The seed range of the kick–drift long run holds a perturbed run only once it is widened
-
-- **location:** `docs/src/projection/experiments.md:100`
-- **problem:** the projection page quotes the largest `|v|` after the kick–drift map on
-  `wave_case(; N = 900, T = 25)` as the range 33–75 over the five seeds of the committed
-  `W900/summary.csv`, and the run of seed 0 with the target density scaled by `1 − 1e-13` gives a
-  value below its low end, so the range holds that run only by the widening rule that the page
-  states, not as written.
-- **evidence:** with the target density of `case_method(:projection, wave_case(; N = 900, T =
-  25))` scaled by `1 − 1e-13`, seed 0 gives the largest `|v|` 32.87; the committed
-  `W900/summary.csv` gives 33.008 at seed 0 and as the lower end of the range over the seeds.
-  32.87 lies inside 33–75 once the range is widened on each side by its width.
-- **kind:** docs
-- **found:** 2026-11-30; the form of a range over the seeds, which the quoting rule of the pages
-  of the standard benchmark prescribes for a value that moves under a perturbation of `1e-13`
-
 ### K39 · `projection_targets` returns targets far outside the box at a large target exponent
 
 - **location:** `src/projection/targets.jl` (`projection_targets`)
@@ -584,30 +568,6 @@
 - **kind:** missing test
 - **found:** 2026-11-29; "No test asserts a wall time" of the requirement *The tests, the quality
   files and the second Julia*
-
-### K35 · The Schur step of the gauge rezoning is singular to round-off when lattice columns sit on grid nodes
-
-- **location:** `src/remapping/gauge.jl:247`
-- **problem:** on `wave_case(; N = 144, T = 0)` at seed 0, four of the twelve marker columns
-  sit on nodes of the 16-node grid, so the constraint matrix `G` at `μ = 0` has rank 24 of 32,
-  the Schur matrix that the dense `\` solves is singular to round-off, and the class of the row
-  is `:pass` or `:throws` (`SingularException`) by the platform's LU kernel: CI's Julia 1 and pre
-  on ubuntu throw, Julia min and nightly on ubuntu and Apple silicon pass.
-- **evidence:** `rank(Matrix(G))` from `Remapping.gauge_constraints` at `μ = 0` is 24 of 32 on
-  `W(144, T = 0)` at seed 0 on each box `V ∈ (2.5, 3.0, 3.5, 4.0)`, 32 at seeds 1–4 and at
-  `T = 5`, 32 on `W(576, 0)` and `W(900, 0)` at seeds 0–4, and 8 on `W(16, 0)` at seed 0 and
-  16 at seeds 1–4, where `G` has 16 columns, so the Schur matrix is singular at every seed, and
-  the gauge rezoning throws on `W(16, ·)` at `V = 3.0` at every rung and seed but `T = 0` at
-  seed 4, which passes on Apple silicon; the test *the gauge rezoning's constraints on W(144)
-  at T = 0 and 5* of `test/standard/benchmark.jl` checks the ranks at 144, and CI's Julia 1 and
-  pre on ubuntu throw on the gauge row at `T = 0` of the fast subset of the benchmark (on
-  `d6980d3`; Julia min and nightly on ubuntu pass there).
-- **kind:** not verified
-- **found:** 2026-11-29; the scenario *the fast subset end to end* of the benchmark of the
-  standard test set. The minimum-norm Schur step (`pinv` with `rtol = 1e-10` on the
-  equilibrated Schur matrix) and the guard that refuses a constraint of scale zero, an empty node
-  of the grid, are merged; the pages and `test/standard/results.jl` still describe the run of
-  2026-11-29 until a new full run replaces its tables.
 
 ### K38 · The sliced map of family P takes its target box from the markers at `t = 0`, not at the remap
 
