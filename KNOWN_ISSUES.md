@@ -61,16 +61,49 @@
 
 ### K9 · The Schur-complement step of the gauge rezoning solves a dense system
 
-- **location:** `src/remapping/gauge.jl:229`
+- **location:** `src/remapping/gauge.jl:247`
 - **problem:** `gauge_newton_step` with `solver = :schur` converts the sparse, periodic
-  block-tridiagonal Schur complement `G diag(H)⁻¹ Gᵀ` to a dense `Matrix` and solves it by LU, at
-  the cost `O((|K| N_g)³)`; a block-tridiagonal solve costs `O(|K|³ N_g)`. In 3d3v with
-  `N_g = 32` per dimension and `K = {charge, energy}` the dense solve takes `1.9e14` operations and
-  `3.4e10` bytes.
-- **evidence:** `Matrix(gauge_schur_matrix(H, G)) \ (c .- G * (gJ ./ H))`;
-  `scripts/remapping/cost_3d3v.jl` prints the counts.
+  block-tridiagonal Schur complement `G diag(H)⁻¹ Gᵀ` to a dense `Matrix` and solves it by the
+  dense pseudo-inverse `pinv` of its Jacobi equilibration, a singular value decomposition, at the
+  cost `O((|K| N_g)³)`; a block-tridiagonal solve costs `O(|K|³ N_g)`. In 3d3v with `N_g = 32`
+  per dimension and `K = {charge, energy}` an LU factorisation of the dense Schur matrix takes
+  `1.9e14` operations and `3.4e10` bytes, and the pseudo-inverse takes more.
+- **evidence:** `pinv(S ./ d ./ d'; rtol = 1e-10)` with `S = Matrix(gauge_schur_matrix(H, G))`
+  and `d` the column norms of `Diagonal(1 ./ sqrt.(abs.(H))) * permutedims(G)`;
+  `scripts/remapping/cost_3d3v.jl` prints the counts of the LU factorisation.
 - **kind:** found late
 - **found:** 2026-11-20
+
+### K41 · The minimum-norm Schur step truncates at `1e-10`, below the precision of `Float32`
+
+- **location:** `src/remapping/gauge.jl:247`
+- **problem:** `gauge_newton_step` with `solver = :schur` counts a singular value of the
+  equilibrated Schur matrix as zero at or below `1e-10` of the largest, for every element type;
+  in `Float32`, whose `eps` is `1.2e-7`, the round-off of a rank-deficient Schur matrix lies above
+  that bound, so the pseudo-inverse keeps it and the multipliers carry the inverse round-off. In
+  `BigFloat` the step throws a `MethodError`, because `LinearAlgebra` has no `svd!` for it.
+- **evidence:** `pinv(Float32[1 1; 1 1]; rtol = 1e-10)` returns entries of about `3.7e7`
+  (`3.7062084f7`, Julia 1.13.4), with its default tolerance about `0.25` in each entry.
+  `gauge_newton_step(ones(Float32, 3), Float32[1 1 0; 1 1 0], zeros(Float32, 3), Float32[1, 1])`
+  returns the multipliers `[-2.334316, -0.25147036]`, where the minimum-norm solution is
+  `[0.25, 0.25]`; with `BigFloat` arguments it throws
+  `MethodError: no method matching svd!(::Matrix{BigFloat}; …)`.
+- **kind:** found late
+- **found:** 2026-11-30; the decided tolerance `rtol = 1e-10` of the minimum-norm Schur step,
+  with the precisions of the plan limited to `Float64`
+
+### K42 · `gauge_kkt_matrix` does not infer its return type
+
+- **location:** `src/remapping/gauge.jl:202`
+- **problem:** `gauge_kkt_matrix` infers `Any`, so the `solver = :kkt` branch of
+  `gauge_newton_step` infers `Tuple{Any, Any}`.
+- **evidence:** on Julia 1.13.4,
+  `Base.return_types(gauge_kkt_matrix, (Vector{Float64}, SparseMatrixCSC{Float64, Int}))` returns
+  `Any[Any]`, and `Base.return_types(gauge_newton_step, (Vector{Float64},
+  SparseMatrixCSC{Float64, Int}, Vector{Float64}, Vector{Float64}))` returns
+  `Any[Tuple{Any, Any}]`.
+- **kind:** defect
+- **found:** 2026-12-01
 
 ## Redistribution
 
@@ -539,7 +572,7 @@
 
 ### K35 · The Schur step of the gauge rezoning is singular to round-off when lattice columns sit on grid nodes
 
-- **location:** `src/remapping/gauge.jl:229`
+- **location:** `src/remapping/gauge.jl:247`
 - **problem:** on `wave_case(; N = 144, T = 0)` at seed 0, four of the twelve marker columns
   sit on nodes of the 16-node grid, so the constraint matrix `G` at `μ = 0` has rank 24 of 32,
   the Schur matrix that the dense `\` solves is singular to round-off, and the class of the row
@@ -554,9 +587,12 @@
   at T = 0 and 5* of `test/standard/benchmark.jl` checks the ranks at 144, and CI's Julia 1 and
   pre on ubuntu throw on the gauge row at `T = 0` of the fast subset of the benchmark (on
   `d6980d3`; Julia min and nightly on ubuntu pass there).
-- **kind:** defect
+- **kind:** not verified
 - **found:** 2026-11-29; the scenario *the fast subset end to end* of the benchmark of the
-  standard test set
+  standard test set. The minimum-norm Schur step (`pinv` with `rtol = 1e-10` on the
+  equilibrated Schur matrix) and the guard that refuses a constraint of scale zero, an empty node
+  of the grid, are merged; the pages and `test/standard/results.jl` still describe the run of
+  2026-11-29 until a new full run replaces its tables.
 
 ### K38 · The sliced map of family P takes its target box from the markers at `t = 0`, not at the remap
 

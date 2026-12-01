@@ -203,6 +203,21 @@
   its rounding error stays below the decrease of the step. Each of 20 starts within 1e-11 of the
   grid charge converges in one step (`test/projection/charge.jl`); before the fix one of them
   stopped after 50 iterations and one took 29.
+- The Schur step of the gauge rezoning (`solver = :schur`) takes the minimum-norm solution of the
+  Jacobi-equilibrated Schur system, `pinv(D⁻¹ S D⁻¹; rtol = 1e-10)` with `D = diag(G |H|⁻¹ Gᵀ)^½`
+  (which is `diag(S)^½` when every `H_a > 0`), so that its truncation does not depend on the
+  units of a constraint, in place of a dense LU solve, whose outcome on a Schur matrix that is
+  singular to round-off depended on the platform: on `wave_case(; N = 144, T = 0)` at seed 0 the
+  constraint matrix has rank 24 of 32, and the remap threw `SingularException` on CI's ubuntu
+  runners with Julia 1 and pre and passed elsewhere (K35). A remap whose constraint
+  matrix is rank-deficient and whose nodes are all reached now passes; the fast subset of the
+  benchmark pins the class `:pass` of that row. Two refusals throw an `ArgumentError`:
+  `gauge_newton` refuses a constraint whose scale is exactly zero, as at a node of the grid that
+  no marker with a non-zero `w |v|^k` reaches, before its first iteration: its scaled residual
+  is `0/0`, and Newton's stop test never holds there; and `gauge_newton_step` refuses a Schur
+  matrix with a non-finite entry, which the pseudo-inverse alone does not refuse. The test of the
+  eight-marker example bounds its Schur–KKT difference by `8 eps κ(S) max(1, max |α|)` in place
+  of `8 eps`.
 
 ### Changed
 

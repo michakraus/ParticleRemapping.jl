@@ -7,6 +7,7 @@
 #   julia --startup-file=no --project=scripts scripts/remapping/worked_examples.jl
 
 using ParticleRemapping
+using LinearAlgebra: cond
 using Printf
 
 results = Pair{String, Bool}[]
@@ -58,7 +59,14 @@ end
 check("Control: Newton at τ = 1 without homotopy is rejected", !data.direct.converged)
 δ = maximum(l.solver_difference for h in info.history for l in h.iterations; init = 0.0)
 δ = max(δ, data.direct.iterations[1].solver_difference)
-check("(2a) Schur-complement step equals the KKT step", δ < 8eps(), @sprintf("%.1e", δ))
+# two backward-stable solves of the Schur system differ by about eps κ(S) max |α|
+κmax = maximum(zip(data.path.μ, data.path.α)) do (μ, α)
+    cond(Matrix(gauge_schur_matrix(gauge_hessian(prob, μ, α), gauge_constraints(prob, μ)[2])))
+end
+αmax = maximum(α -> maximum(abs, α), data.path.α)
+δmax = 8eps() * κmax * max(1, αmax)
+check("(2a) Schur-complement step equals the KKT step", δ < δmax,
+    @sprintf("%.1e < %.1e", δ, δmax))
 for h in info.history[2:end]
     @printf("    τ = %.4f%s\n", h.τ, h.accepted ? "" : " (rejected)")
     for l in h.iterations

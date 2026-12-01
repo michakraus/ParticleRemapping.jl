@@ -106,8 +106,9 @@ previous solution and converges quadratically. For the last one:
 | 4         | ``3.9 \times 10^{-15}`` | ``1.18 \times 10^{-13}`` | 0.826   |
 
 Every step takes the full Newton length ``t = 1``. The Schur-complement solve, here a
-``4 \times 4`` system, gives the same step as the full ``12 \times 12`` KKT system to
-``5.6 \times 10^{-16}``, the largest difference over all steps.
+``4 \times 4`` system, gives the same step as the full ``12 \times 12`` KKT system to round-off:
+the largest difference over all steps is below ``8 \varepsilon \kappa(S)``, with ``\kappa(S)``
+the largest condition number of the Schur matrix along the path.
 
 **Step 5: the result.** The multipliers are
 

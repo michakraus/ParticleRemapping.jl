@@ -219,14 +219,32 @@ gauge_schur_matrix(H::AbstractVector, G::AbstractMatrix) = G * Diagonal(1 ./ H) 
 
 The Newton step of the gauge rezoning, the solution of the KKT system
 `[diag(H) Gᵀ; G 0] [Δμ; α⁺] = −[∇J; c]`. With `solver = :schur` the multipliers solve the
-Schur-complement system `G diag(H)⁻¹ Gᵀ α⁺ = c − G diag(H)⁻¹ ∇J` and the stretches follow
-marker by marker, `Δμ = −diag(H)⁻¹ (∇J + Gᵀ α⁺)`; with `solver = :kkt` the full sparse KKT
-system is solved.
+Schur-complement system `S α⁺ = c − G diag(H)⁻¹ ∇J`, `S = G diag(H)⁻¹ Gᵀ`, on its Jacobi
+equilibration: with `D = diag(G |H|⁻¹ Gᵀ)^½`, which is `diag(S)^½` when every `H_a > 0` (a
+zero diagonal entry of `D` set to 1),
+`α⁺ = D⁻¹ pinv(D⁻¹ S D⁻¹; rtol = 1e-10) D⁻¹ (c − G diag(H)⁻¹ ∇J)`, the minimum-norm solution of
+the equilibrated system, in which every singular value of `D⁻¹ S D⁻¹` at or below `10⁻¹⁰` of the
+largest counts as zero. So a rank-deficient `G` gives a step too, and a change of the units of a
+constraint, a row of `G` and `c` times a factor, changes `Δμ` by round-off only. The stretches
+follow marker by marker, `Δμ = −diag(H)⁻¹ (∇J + Gᵀ α⁺)`. A Schur matrix with a non-finite entry
+throws an `ArgumentError`. With `solver = :kkt` the full sparse KKT system is solved.
 """
 function gauge_newton_step(H::AbstractVector, G::AbstractMatrix, gJ::AbstractVector,
         c::AbstractVector; solver::Symbol = :schur)
     if solver === :schur
-        αn = Matrix(gauge_schur_matrix(H, G)) \ (c .- G * (gJ ./ H))
+        S = Matrix(gauge_schur_matrix(H, G))
+        all(isfinite, S) || throw(ArgumentError(
+            "the Schur matrix of the gauge rezoning has a non-finite entry"))
+        # the truncation is relative on the equilibrated matrix, so it does not depend on the
+        # units of a constraint. The scale d_i is the norm of row i of G |H|^{-1/2}, the square
+        # root of the diagonal of the semidefinite G |H|⁻¹ Gᵀ, which does not cancel where some
+        # H_a < 0; it is read as column i of the transpose, which a sparse G stores by columns.
+        # `norm` does not overflow, so d is finite where S is, every entry of S ./ d ./ d' is at
+        # most 1 in absolute value, and a zero row keeps its scale 1
+        W = Diagonal(1 ./ sqrt.(abs.(H))) * permutedims(G)
+        d = [norm(view(W, :, i)) for i in axes(W, 2)]
+        d[iszero.(d)] .= one(eltype(d))
+        αn = (pinv(S ./ d ./ d'; rtol = 1e-10) * ((c .- G * (gJ ./ H)) ./ d)) ./ d
         Δμ = -(gJ .+ G' * αn) ./ H
         return Δμ, αn
     elseif solver === :kkt
@@ -243,10 +261,14 @@ end
 
 Newton's method on the optimality conditions of the gauge rezoning at the homotopy parameter
 `τ` (step 2 of the algorithm *gauge rezoning*), from the stretches `μ` and multipliers `α`. Each
-iteration evaluates `c`, `G`, `∇J` and `H`; rejects if some `H_a ≤ 0`; solves for the Newton
+iteration evaluates `c`, `G`, `∇J` and `H`; rejects if some `H_a/w_a ≤ 0`; solves for the Newton
 step ([`gauge_newton_step`](@ref)); stops when the scaled constraint residual is below `tol` and
 `max |Δμ_a| < steptol`; and otherwise takes the first step length `t ∈ {1, 1/2, …}` that does
-not increase the `ℓ¹` merit function ([`gauge_merit`](@ref)).
+not increase the `ℓ¹` merit function ([`gauge_merit`](@ref)). The Schur-complement step is the
+minimum-norm solve of [`gauge_newton_step`](@ref). Before the first iteration a constraint whose
+scale `M_i^(k)[w, |v|]` is exactly zero, as at a node that no marker with a non-zero
+`w_a |v_a|^k` reaches, throws an `ArgumentError` that names the first such constraint `(k, i)`:
+its scaled residual would be `0/0`.
 
 Returns `(; converged, μ, α, iterations)`, where `iterations` holds one `(; it, residual, step,
 min_curvature, t, solver_difference)` per iteration (`step = NaN` on a rejection, `t = 0` on
@@ -257,6 +279,12 @@ solution.
 function gauge_newton(prob::GaugeRezoningProblem{T}, τ::Real, μ0::AbstractVector,
         α0::AbstractVector; tol::Real = 1e-13, steptol::Real = 1e-10, maxit::Integer = 30,
         solver::Symbol = :schur, compare_solvers::Bool = false) where {T}
+    z = findfirst(iszero, prob.scale)
+    if z !== nothing
+        q, i = fldmod1(z, prob.grid.Ng)
+        throw(ArgumentError("the scale of the constraint (k = $(prob.K[q]), node $i) of the " *
+                            "gauge rezoning is zero"))
+    end
     μ, α = collect(T, μ0), collect(T, α0)
     ν = zero(T)
     iterations = _NewtonRecord[]
@@ -413,6 +441,14 @@ Run the algorithm *gauge rezoning*: the homotopy of [`gauge_homotopy`](@ref), th
 to round-off. The `info` holds the log-stretches `μ`, the targets `μstar`, the multipliers `α`,
 the homotopy parameter `τ` reached, the smallest curvature `min_curvature = min_a H_a/w_a` there,
 the `problem` and the `history` of the homotopy.
+
+With `solver = :schur` each Newton step takes the minimum-norm solution of the Jacobi-equilibrated
+Schur system `D⁻¹ S D⁻¹`, `D = diag(G |H|⁻¹ Gᵀ)^½`, which is `diag(S)^½` when every
+`H_a > 0`, from `pinv(D⁻¹ S D⁻¹; rtol = 1e-10)` ([`gauge_newton_step`](@ref)), so a constraint
+matrix of deficient rank whose nodes are all reached gives a remap. An `ArgumentError` is
+thrown where a constraint has the scale zero, as at a node of the grid that no marker reaches
+([`gauge_newton`](@ref)), and, with `solver = :schur`, where the Schur matrix has a non-finite
+entry.
 """
 function remap(method::GaugeRezoning, mk::Markers;
         targets::AbstractVector = gauge_targets(method.grid, mk.x, mk.v),

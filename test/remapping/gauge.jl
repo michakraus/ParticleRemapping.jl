@@ -2,6 +2,7 @@ using ParticleRemapping
 using ForwardDiff
 using LinearAlgebra
 using Random
+using SparseArrays
 using Test
 
 Random.seed!(31)
@@ -149,4 +150,193 @@ end
         @test info.history[1].τ == 0
         @test last(filter(h -> h.accepted, info.history)).τ == info.τ
     end
+end
+
+@testset "the minimum-norm Schur step on a repeated constraint row" begin
+    # the third row repeats the first exactly, so the Schur matrix is singular and only the sum
+    # of the first and third multipliers is determined; the minimum-norm solution splits it evenly
+    Gr = [0.7 -1.2 0.4 0.0 2.1 -0.3
+          -0.5 0.9 1.6 -0.8 0.0 1.1]
+    G = vcat(Gr, Gr[1:1, :])
+    H = [0.8, 1.3, 2.1, 0.6, 1.7, 0.9]
+    gJ = [0.3, -0.7, 1.1, -0.2, 0.5, -0.9]
+    cr = [0.25, -0.4]
+    c = [cr; cr[1]]
+    Δμ, αn = gauge_newton_step(H, G, gJ, c; solver = :schur)
+    # the reference: the dense solve of the full-rank system of the first two rows
+    αr = (Gr * Diagonal(1 ./ H) * Gr') \ (cr .- Gr * (gJ ./ H))
+    @test αn ≈ [αr[1] / 2, αr[2], αr[1] / 2] rtol=1e-12
+    @test Δμ ≈ -(gJ .+ Gr' * αr) ./ H rtol=1e-12
+    # both block rows of the KKT system hold
+    @test H .* Δμ .+ G' * αn ≈ -gJ atol=1e-14
+    @test G * Δμ ≈ -c atol=1e-14
+end
+
+@testset "the Schur step truncates singular values below 1e-10 of the largest" begin
+    # G = Q [diag(√σ) 0] and H = 1 give the Schur matrix S = Q diag(σ) Qᵀ. Q is a Hadamard
+    # matrix, so every diagonal entry of S is Σσ/4 and the equilibrated matrix is 4S/Σσ: its
+    # singular values keep the ratios of σ, and the largest, 4/1.75 + O(1e-10), is not 1
+    Q = 0.5 .* [1.0 1 1 1; 1 -1 1 -1; 1 1 -1 -1; 1 -1 -1 1]
+    q1, q4 = Q[:, 1], Q[:, 4]
+    multipliers(σ) = gauge_newton_step(
+        ones(6), [Q * Diagonal(sqrt.(σ)) zeros(4, 2)], zeros(6),
+        q1 .+ q4)[2]
+    # 0.8e-10 of the largest singular value counts as zero: only the q₁ component is solved
+    αn = multipliers([1.0, 0.5, 0.25, 0.8e-10])
+    @test abs(dot(q4, αn)) ≤ 1e-6
+    @test dot(q1, αn) ≈ 1 rtol=1e-10
+    # 1.25e-10 of the largest is kept; the round-off of S, about 2e-16, moves it by 2e-6 of itself
+    αn = multipliers([1.0, 0.5, 0.25, 1.25e-10])
+    @test dot(q4, αn) ≈ 1 / 1.25e-10 rtol=1e-4
+    # the scale of the equilibration reads H: G = B diag(H)^½ gives S = B Bᵀ = [1 1; 1 1 + x²]
+    # for every H > 0, and the scale from the rows of G |H|^{-1/2} = B gives the equilibrated
+    # singular-value ratio x²/4 to first order. A scale from the rows of G gives a ratio near
+    # 10⁻¹² at H = (1, 10¹²), one from the rows of G |H|⁻¹ at H = (10¹², 1), for both x
+    for H in ([1.0, 1e12], [1e12, 1.0])
+        two_rows(x²) = gauge_newton_step(
+            H, [1.0 0.0; 1.0 sqrt(x²)] * Diagonal(sqrt.(H)), zeros(2), [0.0, 1.0])[2]
+        # x² = 5e-10: the ratio 1.25e-10 is kept, and α⁺ = S⁻¹ c = (−1, 1) / x²
+        @test two_rows(5e-10) ≈ [-1, 1] ./ 5e-10 rtol=1e-4
+        # x² = 3.2e-10: the ratio 0.8e-10 counts as zero, and only the direction (1, 1) is solved
+        @test two_rows(3.2e-10) ≈ [0.25, 0.25] rtol=1e-6
+    end
+end
+
+@testset "the Schur step does not depend on the units of a constraint" begin
+    # row 2 of G and c scaled by s: the KKT system's solution Δμ does not depend on s, and the
+    # truncation on the equilibrated Schur matrix keeps both rows at every s
+    H = [0.8, 1.3, 2.1]
+    gJ = [0.3, -0.7, 1.1]
+    G = [0.7 -1.2 0.4; -0.5 0.9 1.6]
+    c = [0.25, -0.4]
+    Δμ0 = gauge_newton_step(H, G, gJ, c; solver = :kkt)[1]
+    for k in -8:4:8
+        D = Diagonal([1.0, 3.7 * 10.0^k])
+        @test gauge_newton_step(H, D * G, gJ, D * c)[1] ≈ Δμ0 rtol=1e-8
+    end
+end
+
+@testset "the Schur step with a negative curvature" begin
+    # H_1 < 0 makes the diagonal entry S_11 = Σ_a G_1a² / H_a negative; S is nonsingular, and
+    # the Schur step agrees with the full KKT step
+    H = [-0.1, 1.3, 2.1]
+    G = [0.7 -1.2 0.4; -0.5 0.9 1.6]
+    gJ = [0.3, -0.7, 1.1]
+    c = [0.25, -0.4]
+    @test Matrix(gauge_schur_matrix(H, G))[1, 1] < 0
+    Δμk = gauge_newton_step(H, G, gJ, c; solver = :kkt)[1]
+    @test gauge_newton_step(H, G, gJ, c)[1] ≈ Δμk rtol=1e-10
+    # a marker set with a quarter of its weights negative (so some H_a < 0, with H_a / w_a > 0)
+    # whose homotopy reaches τ = 1
+    rng = Xoshiro(13)
+    x = 4.0 .* rand(rng, 32)
+    v = randn(rng, 32)
+    w = (0.5 .+ rand(rng, 32)) .* ifelse.(rand(rng, 32) .< 0.25, -0.3, 1.0)
+    @test any(<(0), w)
+    r = remap(GaugeRezoning(PeriodicGrid(4.0, 4)), Markers(x, v, w; m = 1.0))
+    @test r.info.τ == 1
+end
+
+@testset "the Schur step where a diagonal entry of S cancels" begin
+    # H_6 is chosen so that S_11 = Σ_a G_1a² / H_a is zero in exact arithmetic: the computed
+    # entry is round-off, 6.7e-16, while S has the condition number 6.9. The step agrees with the
+    # full KKT step at every unit of constraint 1
+    G = [-1.2660704897900583 0.19585275583492062 2.363016311898689 -1.6122152593781975 -0.24337194593772052 -1.6841094157897414;
+         0.5522053485771019 -1.1887594534905375 -0.39411357055170815 0.21625079477782364 1.7898555997347172 1.0906150560548786;
+         -0.7245986485349987 0.8620447328872615 -1.6131081842956865 -1.3784382305855043 -0.7906064097679756 -0.5794258205711743]
+    gJ = [0.08962879129131646, 0.11547285843610672, -1.3070600889800403,
+        0.7908640968697639, -0.04945431696392029, 0.5272015122781962]
+    c = [-0.46301822161733747, -0.47693397205031096, -0.29403960525749057]
+    H = [1.0, -0.7, 1.3, 0.9, -1.1, -0.3268443477993318]
+    @test abs(Matrix(gauge_schur_matrix(H, G))[1, 1]) ≤ 1e-15
+    for k in (-4, 0, 4)
+        D = Diagonal([3.7 * 10.0^k, 1.0, 1.0])
+        Δμk = gauge_newton_step(H, D * G, gJ, D * c; solver = :kkt)[1]
+        @test gauge_newton_step(H, D * G, gJ, D * c)[1] ≈ Δμk rtol=1e-10
+    end
+end
+
+@testset "the Schur step at rank 0, at 1 × 1 and with a non-finite right side" begin
+    H = [0.8, 1.3, 2.1]
+    gJ = [0.3, -0.7, 1.1]
+    # rank 0: no constraint acts, and the step is the unconstrained one
+    Δμ, αn = gauge_newton_step(H, zeros(2, 3), gJ, [0.2, -0.1])
+    @test αn == zeros(2)
+    @test Δμ ≈ -gJ ./ H rtol=8eps()
+    # a 1 × 1 Schur system: one multiplier, solved in closed form
+    g = [0.7, -1.2, 0.4]
+    c = [0.25]
+    _, αn = gauge_newton_step(H, reshape(g, 1, 3), gJ, c)
+    @test αn[1] ≈ (c[1] - sum(g .* gJ ./ H)) / sum(g .^ 2 ./ H) rtol=8eps()
+    # a 1 × 1 system whose terms G_a² / H_a are 1e308, −1e308 and 5e307: S = 5e307 is finite,
+    # and the scale of its equilibration is finite too
+    g = [1e10, 1e10, 1e10]
+    Hb = [1e-288, -1e-288, 2e-288]
+    gJb = [0.1, 0.2, 0.3]
+    c = [0.5]
+    _, αn = gauge_newton_step(Hb, reshape(g, 1, 3), gJb, c)
+    @test αn[1] ≈ (c[1] - sum(g .* gJb ./ Hb)) / sum(g .^ 2 ./ Hb) rtol=8eps()
+    @test αn ≈ gauge_newton_step(Hb, reshape(g, 1, 3), gJb, c; solver = :kkt)[2] rtol=1e-10
+    # the same system with a sparse G, the type that the gauge rezoning assembles
+    _, αs = gauge_newton_step(Hb, sparse(reshape(g, 1, 3)), gJb, c)
+    @test αs[1] ≈ (c[1] - sum(g .* gJb ./ Hb)) / sum(g .^ 2 ./ Hb) rtol=8eps()
+    # a non-finite right side with a finite Schur matrix gives a non-finite step, no exception
+    Δμ, αn = gauge_newton_step(H, [0.7 -1.2 0.4; -0.5 0.9 1.6], gJ, [NaN, 0.1])
+    @test any(isnan, αn)
+    @test any(isnan, Δμ)
+end
+
+@testset "the Schur step refuses a non-finite Schur matrix" begin
+    H = [0.8, 1.3, 2.1]
+    gJ = [0.3, -0.7, 1.1]
+    c = [0.25, -0.4]
+    for bad in (Inf, NaN)
+        G = [0.7 bad 0.4; -0.5 0.9 1.6]
+        @test_throws r"^ArgumentError: the Schur matrix of the gauge rezoning has a non-finite entry" gauge_newton_step(
+            H, G, gJ, c)
+    end
+    # a finite G and H whose Schur matrix is not finite: an overflow, and a curvature of zero
+    overflow = (H, [1e200 1.0 1.0; 1.0 1.0 1.0])
+    zero_curvature = ([0.0, 1.3, 2.1], [0.7 -1.2 0.4; -0.5 0.9 1.6])
+    for (Hb, G) in (overflow, zero_curvature)
+        @test_throws r"^ArgumentError: the Schur matrix of the gauge rezoning has a non-finite entry" gauge_newton_step(
+            Hb, G, gJ, c)
+    end
+end
+
+@testset "a constraint with zero scale is refused" begin
+    grid = PeriodicGrid(4.0, 4)
+    # four markers in the cell [0, 1) reach the nodes 1 and 2 only: the nodes 3 and 4 are empty
+    mk = Markers([0.1, 0.3, 0.6, 0.9], [0.5, -0.7, 1.1, -1.3], [1.0, 0.8, 1.2, 0.9]; m = 1.0)
+    method = GaugeRezoning(grid)
+    @test_throws r"^ArgumentError: the scale of the constraint \(k = 0, node 3\) of the gauge rezoning is zero" remap(
+        method, mk)
+    prob = GaugeRezoningProblem(method, mk)
+    @test_throws r"^ArgumentError: the scale of the constraint \(k = 0, node 3\) of the gauge rezoning is zero" gauge_newton(
+        prob, 0.05, zeros(4), zeros(8))
+    # the smallest subnormal scale passes the guard: only an exact zero is refused
+    prob.scale[iszero.(prob.scale)] .= nextfloat(0.0)
+    @test gauge_newton(prob, 0.05, zeros(4), zeros(8)) isa NamedTuple
+    # every marker that reaches node 4 (the cells 3 and 4) is at rest: only the energy
+    # constraint of node 4 has the scale zero
+    mk = Markers([0.3, 0.7, 1.4, 1.6, 2.5, 3.5], [1.0, -0.8, 0.6, -1.2, 0.0, 0.0],
+        [1.0, 0.8, 1.2, 0.9, 1.1, 0.7]; m = 1.0)
+    @test count(iszero, GaugeRezoningProblem(method, mk; targets = zeros(6)).scale) == 1
+    @test_throws r"^ArgumentError: the scale of the constraint \(k = 2, node 4\) of the gauge rezoning is zero" remap(
+        method, mk; targets = zeros(6))
+end
+
+@testset "a remap with every marker on a node" begin
+    # two markers on each node, v = ±1: the rows (0, i) and (2, i) of G at μ = 0 are −(1, 1)
+    # and (1, 1) on the markers of node i, so G has rank 4 of 8; each group of cell and sign
+    # holds one marker, so the targets are μ* = 0 and the remap is the identity
+    x = repeat([0.0, 1.0, 2.0, 3.0]; inner = 2)
+    v = repeat([1.0, -1.0], 4)
+    mk = Markers(x, v, ones(8); m = 1.0)
+    r = remap(GaugeRezoning(PeriodicGrid(4.0, 4)), mk)
+    _, G = gauge_constraints(r.info.problem, zeros(8))
+    @test rank(Matrix(G)) == 4
+    @test r.info.τ == 1
+    @test maximum(abs, r.info.μ) ≤ 8eps()
+    @test r.markers.v ≈ mk.v rtol=8eps()
 end

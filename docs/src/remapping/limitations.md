@@ -181,7 +181,7 @@ moments per node:
 | ``c``, ``\nabla J``, ``H`` and the non-zeros of ``\mathsf{G}`` | ``2^d n_K N`` |
 | assembly of the Schur complement | ``4^d n_K^2 N`` products |
 | non-zeros of the Schur complement | ``3^d n_K^2 N_g^d`` |
-| dense factorisation, as in the package | ``\tfrac23 (n_K N_g^d)^3`` operations, ``8 (n_K N_g^d)^2`` bytes |
+| dense LU factorisation, a lower bound of the package's pseudo-inverse | ``\tfrac23 (n_K N_g^d)^3`` operations, ``8 (n_K N_g^d)^2`` bytes |
 | one product with the sparse Schur complement | ``2 \cdot 3^d n_K^2 N_g^d`` operations |
 | the step ``\Delta\mu`` | ``O(2^d n_K N)``, explicit per marker |
 
@@ -192,9 +192,9 @@ package and evaluates them for ``N_g = 32`` nodes per dimension and ``N = 10^7``
 ``d = 3`` and the charge and the kinetic energy, ``n_K = 2``: ``65536`` constraints,
 ``1.6 \times 10^8`` non-zeros of ``\mathsf{G}``, ``2.6 \times 10^9`` products for the Schur
 complement, ``3.5 \times 10^6`` non-zeros in it, and ``7.1 \times 10^6`` operations per product
-with it; the dense factorisation would take ``1.9 \times 10^{14}`` operations and
-``3.4 \times 10^{10}`` bytes. With the stress tensor, ``n_K = 7``, the dense factorisation would
-take ``8.1 \times 10^{15}`` operations.
+with it; a dense LU factorisation would take ``1.9 \times 10^{14}`` operations and
+``3.4 \times 10^{10}`` bytes. With the stress tensor, ``n_K = 7``, a dense LU factorisation
+would take ``8.1 \times 10^{15}`` operations.
 
 The canonical transport costs the map ``\psi`` once per marker: a cotangent lift in ``d``
 dimensions integrates ``\varphi`` and the ``d \times d`` matrix ``D\varphi``, ``O(d^3)`` per
