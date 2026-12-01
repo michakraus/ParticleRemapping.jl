@@ -334,9 +334,9 @@ the first failing seed, "—" where none fails.
 
 On ``V = 3`` with the seeds 0 to 4, ``T_b`` lies between failing rungs: the rungs 0, 1.25 and
 2.5 below it fail, and so do the rungs 10, 15 and 25 above it. On ``V = 2.5`` with the seeds 0
-to 4 no rung qualifies: the gauge rezoning and the sliced redistribution fail at every rung. On
-``V = 4`` with the seeds 0 to 4 no rung qualifies: the gauge rezoning fails at every rung but
-10, where the non-separable stages fail.
+to 4 there is no ``T_b``: the gauge rezoning and the sliced redistribution fail at every rung.
+On ``V = 4`` with the seeds 0 to 4 there is no ``T_b``: the gauge rezoning fails at every rung
+but 10, where the non-separable stages fail.
 
 ### Family P
 

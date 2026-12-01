@@ -708,7 +708,7 @@ function tb_empty_sentence(V, seeds)
     fails = [Set(Symbol(first(split(p, ':'))) for p in split(l[:failing])) for l in ls]
     names(keys) = join(("the $(KEY_NAMES[k])" for k in keys), ", ", " and ")
     verb(keys) = length(keys) > 1 || endswith(KEY_NAMES[only(keys)], "s") ? "fail" : "fails"
-    head = "On ``V = $(fmtnum(V))`` with the seeds 0 to 4 no rung qualifies: "
+    head = "On ``V = $(fmtnum(V))`` with the seeds 0 to 4 there is no ``T_b``: "
     every = filter(k -> all(f -> k in f, fails), collect(B.TB_KEYS))
     isempty(every) || return head * "$(names(every)) $(verb(every)) at every rung."
     counts = [count(f -> k in f, fails) for k in B.TB_KEYS]
