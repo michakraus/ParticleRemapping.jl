@@ -67,6 +67,19 @@ runs for the gauge rezoning, the canonical transport and the sliced redistributi
 projection fails at its second or third remap, and the spline-projection redistribution does not
 reach the marker counts of the run with its defaults (K2).
 
+### One example, every method
+
+| picture | kind | function | page | note | file | weight-coded |
+|:--|:--|:--|:--|:--|:--|:--|
+| the markers of `wave_case(; N = 144, T = 5)` | E | [`plot_markers`](@ref) | [one example](@ref basic-example) | — | — | yes |
+| before and after, for each construction | S1 | [`plot_remap`](@ref) | [one example](@ref basic-example) | — | — | yes |
+| kick–drift projection, animated | A1 | [`animate_stages`](@ref) | [one example](@ref basic-projection) | — | `basic-projection.mp4` (manual only) | yes |
+| non-separable stages, animated | A1 | [`animate_stages`](@ref) | [one example](@ref basic-nonseparable) | — | `basic-nonseparable.mp4` (manual only) | yes |
+| spline-projection redistribution on 16 markers, animated | A1 | [`animate_stages`](@ref) | [one example](@ref basic-spline) | — | `basic-spline.mp4` (manual only) | yes |
+| gauge rezoning, animated | A1 | [`animate_stages`](@ref) | [one example](@ref basic-gauge) | — | `basic-gauge.mp4` (manual only) | yes |
+| canonical transport, animated | A1 | [`animate_stages`](@ref) | [one example](@ref basic-transport) | — | `basic-transport.mp4` (manual only) | yes |
+| sliced redistribution, animated | A1 | [`animate_stages`](@ref) | [one example](@ref basic-sliced) | — | `basic-sliced.mp4` (manual only) | yes |
+
 ### Hamiltonian particle projection
 
 | picture | kind | function | page | note | file | weight-coded |

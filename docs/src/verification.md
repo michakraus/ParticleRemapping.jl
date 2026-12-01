@@ -198,12 +198,26 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   against the committed summary, the class of each of its 22 lines equal, its counts within 1
   and its reals within ``10^{-6}`` relative, ``10^{-3}`` where a fit ends on its convergence
   test; of a row whose fit ends on its budget (`MAXITERS`, by the row's own return code) only
-  the class, because that endpoint moves under rounding between Julia versions.
+  the class, because that endpoint moves under rounding between Julia versions. The testset
+  *the basic page follows the committed tables* checks the page
+  [One example, every method](@ref basic-example): its table of the measures, row for row,
+  against the summary lines of `wave_case(; N = 144, T = 5)` and, for the spline-projection
+  redistribution, of 16 markers, with the quoting rule above; its sentences on `T_b`, on the
+  spline-projection redistribution at 144 markers and on the represented density against the
+  committed tables; one section per construction of [`STANDARD_METHODS`](@ref), in their order,
+  each with its case, its figure and its video, the positions drawn on ``[-\pi, \pi)``; the cut
+  of the page at `\r?\n`, on a copy with CRLF line ends; its line in `docs/make.jl`; and the
+  one link of each overview's example to its sections.
 - **`test/standard.jl`** (group `slow`): the [standard experiments](@ref standard-experiments):
   the densities (normalisation, constancy along the discrete characteristics, the cut of the
   represented one), the repeated sliced remaps, the refusal of an unknown construction by
   [`standard_method`](@ref), and that every name that `src/standard.jl` imports explicitly is
-  used by the code of the standard experiments and the test set.
+  used by the code of the standard experiments and the test set. The stages and the frames of a
+  [`ShiftedRemap`](@ref) on `wave_case(; N = 16, T = 5)`: those of its method on the shifted
+  markers, shifted back into ``[-\pi, \pi)``, with the count, the labels, the velocities and
+  the weights of its method, the first and the last at the markers before and after the remap,
+  and the keywords of `remap_frames` passed to its method; markers that are not the input of the
+  remap reach the check of the projection, and the spline-projection redistribution takes them.
   `scripts/standard/standard_experiments.jl` prints and checks the outcomes of the repeated
   remaps of the projection maps that the projection page quotes.
 - **`test/quality/aqua.jl`** and **`test/quality/explicit_imports.jl`**: `Aqua.test_all`, and
