@@ -333,10 +333,10 @@ the first failing seed, "—" where none fails.
 | 25 | sliced redistribution `outside` | non-separable stages `outside`, gauge rezoning `outside`, sliced redistribution `outside` | — | non-separable stages `outside`, gauge rezoning `fit` | — | kick–drift projection `outside`, non-separable stages `outside`, gauge rezoning `fit` | — | non-separable stages `outside`, gauge rezoning `fit` |
 
 On ``V = 3`` with the seeds 0 to 4, ``T_b`` lies between failing rungs: the rungs 0, 1.25 and
-2.5 below it fail, and so do the rungs 10, 15 and 25 above it. On ``V = 3.5`` with the seeds 0
-to 4 and on ``V = 2.5`` with seed 0, ``T_b`` also has failing rungs on both sides. With seed 0
-alone on the boxes 3, 3.5 and 4, ``T_b`` is the last rung, above failing rungs. On ``V = 2.5``
-and on ``V = 4`` with the seeds 0 to 4 no rung qualifies: a construction fails at every rung.
+2.5 below it fail, and so do the rungs 10, 15 and 25 above it. On ``V = 2.5`` with the seeds 0
+to 4 no rung qualifies: the gauge rezoning and the sliced redistribution fail at every rung. On
+``V = 4`` with the seeds 0 to 4 no rung qualifies: the gauge rezoning fails at every rung but
+10, where the non-separable stages fail.
 
 ### Family P
 

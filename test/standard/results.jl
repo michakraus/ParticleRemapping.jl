@@ -427,7 +427,8 @@ const QUOTED = [
         (; family = :P1, key = :sliced, loader = :sample),
         seed_range(:rate_window), "rates -0.076–0.000"),
     q(ST, "0.158", "P/P.csv", p2(:projection), :rate_window_reference,
-        "the run without remaps grows at ``\\gamma_{\\mathrm{ref}} = 0.158``"),    # standard.md: the cost of one remap at T = 5, seed 0, V = 3, one run each
+        "the run without remaps grows at ``\\gamma_{\\mathrm{ref}} = 0.158``"),
+    # standard.md: the cost of one remap at T = 5, seed 0, V = 3, one run each
     [q(ST, quoted, "cost/W.csv", cost(key, N), quoted in ("throws",) ? :class : :time,
          cell(label, index, CT))
      for (label, key, cells) in (
@@ -601,7 +602,7 @@ end
     # the sentence may break across lines of the page, and every run that a page names is the
     # run of the tables
     for page in PAGES
-        text = replace(TEXT[page], r"\s+" => " ")
+        text = squash(TEXT[page])
         @test occursin(
             "the run of $(r.date), Julia $(r.julia), ParticleRemapping $(r.package)", text)
         @test all(m -> m[1] == r.date, eachmatch(r"the run of (\d{4}-\d\d-\d\d)", text))
@@ -698,6 +699,29 @@ function tb_failing_sides(V, seeds)
     (failing(<), failing(>))
 end
 
+# The sentence of the paragraph of `T_b` for a box and seed set of `W144/tb.csv` with no `T_b`:
+# the constructions that fail at every rung, or else the construction that fails at every rung
+# but one and the constructions that fail at that rung.
+function tb_empty_sentence(V, seeds)
+    ls = select_lines("W144/tb.csv", (; V, seeds))
+    @assert all(l -> isempty(l[:T_b]), ls)
+    fails = [Set(Symbol(first(split(p, ':'))) for p in split(l[:failing])) for l in ls]
+    names(keys) = join(("the $(KEY_NAMES[k])" for k in keys), ", ", " and ")
+    verb(keys) = length(keys) > 1 || endswith(KEY_NAMES[only(keys)], "s") ? "fail" : "fails"
+    head = "On ``V = $(fmtnum(V))`` with the seeds 0 to 4 no rung qualifies: "
+    every = filter(k -> all(f -> k in f, fails), collect(B.TB_KEYS))
+    isempty(every) || return head * "$(names(every)) $(verb(every)) at every rung."
+    counts = [count(f -> k in f, fails) for k in B.TB_KEYS]
+    most = [B.TB_KEYS[i] for i in eachindex(counts) if counts[i] == maximum(counts)]
+    k = only(most)
+    missed = findall(f -> !(k in f), fails)
+    @assert length(missed) == 1
+    others = filter(in(fails[only(missed)]), collect(B.TB_KEYS))
+    head *
+    "$(names([k])) $(verb([k])) at every rung but $(fmtnum(ls[only(missed)][:T])), " *
+    "where $(names(others)) $(verb(others))."
+end
+
 # The rows of the classes at the default point of each family, on standard.md and on the
 # comparison.
 const DEFAULT_POINTS = (
@@ -739,11 +763,20 @@ end
     # the paragraph of T_b names the failing rungs on each side of T_b on V = 3, seeds 0 to 4
     below, above = tb_failing_sides(3.0, "0:4")
     @test !isempty(below) && !isempty(above)
-    @test occursin(
-        "On ``V = 3`` with the seeds 0 to 4, ``T_b`` lies between failing rungs: " *
-        "the rungs $(join(below, ", ", " and ")) below it fail, and so do the " *
-        "rungs $(join(above, ", ", " and ")) above it.",
-        squash(TEXT[ST]))
+    between = "On ``V = 3`` with the seeds 0 to 4, ``T_b`` lies between failing rungs: " *
+              "the rungs $(join(below, ", ", " and ")) below it fail, and so do the " *
+              "rungs $(join(above, ", ", " and ")) above it."
+    # then the failing constructions of each box and seed set with no T_b, and no other
+    # sentence, so that each T_b and rung that the paragraph names is checked here
+    no_tb = [(V, seeds)
+             for (seeds, V) in Iterators.product(("0", "0:4"), B.BOXES)
+             if all(l -> isempty(l[:T_b]), select_lines("W144/tb.csv", (; V, seeds)))]
+    @test no_tb == [(2.5, "0:4"), (4.0, "0:4")]
+    lines = split(TEXT[ST], '\n')
+    start = findfirst(l -> startswith(l, "On ``V = 3`` with the seeds 0 to 4"), lines)
+    stop = findnext(isempty, lines, start)
+    @test squash(join(lines[start:(stop - 1)], " ")) ==
+          join([between; [tb_empty_sentence(V, seeds) for (V, seeds) in no_tb]], " ")
 end
 
 @testset "the pages state conditions, not a ranking" begin
@@ -765,6 +798,22 @@ end
     for page in (ST, RM)
         @test occursin("empty node", squash(TEXT[page]))
     end
+    # the size at which the failure map of W gives the gauge rezoning the class `throws`, as the
+    # sentences of the two pages name it
+    gauge_class(n) = select_line("W$n/failure_map.csv",
+        (; key = :gauge, variant = "positive", case = "N=$n V=3.0", seeds = "0:4"))[:class]
+    throws = filter(n -> gauge_class(n) == "throws", collect(STANDARD_LADDERS.W.N))
+    @test throws == [16]
+    n = only(throws)
+    @test occursin(
+        "The gauge rezoning throws on W at $n markers, where a node of its grid",
+        squash(TEXT[ST]))
+    @test occursin(
+        "The gauge rezoning throws at $n markers: a node of its grid holds no marker",
+        squash(TEXT[ST]))
+    @test occursin(
+        "On the wave ladder at $n markers the gauge rezoning throws where a node",
+        squash(TEXT[RM]))
     # the row of the cost table at 16 markers (seed 0, V = 3): the guard of the gauge rezoning
     # refuses a constraint whose node holds no marker
     r = run_case(:gauge, wave_case(; N = 16, T = 5))
