@@ -45,10 +45,10 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
 | gauge rezoning and canonical transport | 7 | 526 |
 | Hamiltonian particle projection, group `core` | 9 | 606 |
 | Hamiltonian particle projection, group `slow` | 2 | 371 |
-| standard experiments, group `slow` | 1 | 17 |
+| standard experiments, group `slow` | 1 | 439 |
 | spline-projection redistribution | 8 | 190 |
 | sliced redistribution | 11 | 315 |
-| **total** | **48** | **2213** |
+| **total** | **48** | **2635** |
 
 ## The common layer and the foundations
 
@@ -213,7 +213,8 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   represented one), the repeated sliced remaps, the refusal of an unknown construction by
   [`standard_method`](@ref), and that every name that `src/standard.jl` imports explicitly is
   used by the code of the standard experiments and the test set. The stages and the frames of a
-  [`ShiftedRemap`](@ref) on `wave_case(; N = 16, T = 5)`: those of its method on the shifted
+  [`ShiftedRemap`](@ref) on `wave_case(; N = 16, T = 5)`, at the shift `L/2` of
+  [`case_method`](@ref) and at the shift 1: those of its method on the shifted
   markers, shifted back into ``[-\pi, \pi)``, with the count, the labels, the velocities and
   the weights of its method, the first and the last at the markers before and after the remap,
   and the keywords of `remap_frames` passed to its method; markers that are not the input of the

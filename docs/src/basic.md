@@ -6,7 +6,7 @@ CurrentModule = ParticleRemapping
 
 Every construction of the manual remaps the same markers on this page: the basic example of the
 [standard test set](@ref standard-test-set). Each section takes its construction with the
-parameters of the standard experiments ([`case_method`](@ref)), remaps the markers once, draws
+parameters of the standard test set ([`case_method`](@ref)), remaps the markers once, draws
 them before and after the remap, and animates the stages of the remap
 ([`remap_frames`](@ref)). The overview of each chapter keeps its own example, which shows the
 mechanism of its construction, and links to its section here.
@@ -200,6 +200,6 @@ spline-projection redistribution runs on 16 markers, every other construction on
 | canonical transport | 144 | `pass` | 0 of 5 | 0 | 2.38 (2.32–2.53) | 0.750 (0.72–0.86) |
 | sliced redistribution | 144 | `pass` | 0 of 5 | 0 | 2.37 (2.37–2.62) | 0.984 (0.95–1.06) |
 
-A single value is quoted with three significant digits, and with more where three would put it
-within a tenth of a unit of its last digit of a rounding boundary; a range is quoted to the
+A single value is quoted with three significant digits, and with more where three would leave it
+within a tenth of a unit of its last digit from a rounding boundary; a range is quoted to the
 decimal of the second significant digit of its width.

@@ -90,6 +90,17 @@ end
         # the inner states lie on [0, L), so the shift back moves some of them
         @test any(st -> any(>=(π), st.markers.x), inner)
     end
+    # a shift other than L/2, at which a shift by `-shift` in place of `+shift` gives other states
+    s = ShiftedRemap(case_method(:spline, case).method, 1.0, 2π)
+    result = remap(s, case.markers)
+    for (outer, inner) in (
+        (remap_states(s, case.markers, result),
+        remap_states(s.method, shifted(s, case.markers), shifted(s, result))),
+        (remap_frames(s, case.markers, result; frames_per_stage = 3, hold = 1),
+        remap_frames(s.method, shifted(s, case.markers), shifted(s, result);
+            frames_per_stage = 3, hold = 1)))
+        shifted_stages_ok(s, outer, inner, case.markers, result.markers)
+    end
 end
 
 @testset "the frames of a shifted remap follow its method with the keywords passed on" begin

@@ -17,11 +17,11 @@ after it. The velocities and the weights are those of `method`. `remap` returns 
 `method`.
 
 [`remap_states`](@ref) and [`remap_frames`](@ref) shift the markers before the remap and the
-markers of its result in the same way, take the states or the frames of `method` on them (the
-keywords of `remap_frames` go to `method` unchanged), and shift the positions of each back into
-`[−L/2, L/2)`; the velocities, the weights, the mass, the labels and the number of the states are
-those of `method`. They add no check of their own: markers that are not the input of the remap
-reach the check of `method`, where it has one.
+markers of its result into `[0, L)` as `remap` shifts them, take the states or the frames of
+`method` on them (the keywords of `remap_frames` go to `method` unchanged), and shift the
+positions of each back into `[−L/2, L/2)`; the velocities, the weights, the mass, the labels and
+the number of the states or the frames are those of `method`. They add no check of their own:
+markers that are not the input of the remap reach the check of `method`, where it has one.
 """
 struct ShiftedRemap{M <: AbstractRemap, T <: Real} <: AbstractRemap
     method::M
