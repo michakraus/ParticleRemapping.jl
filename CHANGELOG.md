@@ -172,7 +172,7 @@
   `test/standard/failure_map.jl` in the group `core`, `test/standard/benchmark.jl` in the group
   `slow`.
 - The results of the standard benchmark on the pages: `standard.md` defines the family P and
-  gives the failure map, the rung `T_b` of the basic example (no rung qualifies on any box), the
+  gives the failure map, the rung `T_b` of the basic example, the
   runs of the family P and the cost of one remap against `N`; the pages *Numerical experiments*
   of the four chapters show the checkerboard as `hole_case(; k = 2)` and the long run as
   `wave_case(; N = 900, T = 25)`, the long run on the box of the case and on the window
@@ -376,10 +376,8 @@
   projection and the non-separable stages with `target_exponent = 0.25`, and `case_method` gives
   the sliced map the largest `|v|` of the case's markers as its target box `Vmax` in place of the
   box of the case: on the fast subset of `W(144)` the three constructions with the positive
-  density leave no marker outside the box. The committed tables of the benchmark keep the run of
-  2026-11-29 with the old parameters, which `standard-results` states and
-  `test/standard/results.jl` leaves out of its comparison; the sliced map of family P keeps the
-  box of the markers at `t = 0` (K38).
+  density leave no marker outside the box. The sliced map of family P keeps the box of the
+  markers at `t = 0`.
 - The committed tables of the standard benchmark and every number, class table and `T_b` that
   the pages quote from them are those of the run of 2026-12-01, with the target exponent 0.25,
   the sliced target box at the markers' largest `|v|` and the minimum-norm Schur step of the

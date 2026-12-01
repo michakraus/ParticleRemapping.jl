@@ -687,6 +687,17 @@ function tb_rows()
     [row(["``T_b``"; tb]); collect(rungs)]
 end
 
+# The rungs of `W144/tb.csv` on the box `V` and the seed set `seeds` that fail below and above
+# its `T_b`, in the order of the ladder.
+function tb_failing_sides(V, seeds)
+    ls = select_lines("W144/tb.csv", (; V, seeds))
+    tb = parse(Float64, only(unique(l[:T_b] for l in ls)))
+    failing(side) = [fmtnum(l[:T])
+                     for l in ls
+                     if side(parse(Float64, l[:T]), tb) && !isempty(l[:failing])]
+    (failing(<), failing(>))
+end
+
 # The rows of the classes at the default point of each family, on standard.md and on the
 # comparison.
 const DEFAULT_POINTS = (
@@ -722,6 +733,17 @@ end
     # the table of T_b opens with the row of T_b, before the rows of the rungs
     @test startswith(first(tb_rows()), "| ``T_b`` |")
     @test length(tb_rows()) == 1 + length(STANDARD_LADDERS.W.T)
+    # the rungs that pass are no failing rungs: on V = 3 with seed 0, the table of the page
+    # fails only at 0, 1.25 and 10, below T_b = 25
+    @test tb_failing_sides(3.0, "0") == (["0", "1.25", "10"], String[])
+    # the paragraph of T_b names the failing rungs on each side of T_b on V = 3, seeds 0 to 4
+    below, above = tb_failing_sides(3.0, "0:4")
+    @test !isempty(below) && !isempty(above)
+    @test occursin(
+        "On ``V = 3`` with the seeds 0 to 4, ``T_b`` lies between failing rungs: " *
+        "the rungs $(join(below, ", ", " and ")) below it fail, and so do the " *
+        "rungs $(join(above, ", ", " and ")) above it.",
+        squash(TEXT[ST]))
 end
 
 @testset "the pages state conditions, not a ranking" begin

@@ -227,7 +227,7 @@ end
 @testset "the gauge rezoning's constraints on W(144) at T = 0 and 5" begin
     # At T = 0, seed 0, four of the twelve marker columns sit on nodes of the grid, so the
     # constraint matrix at μ = 0 has rank 24 of 32 and the Schur step is singular to round-off;
-    # at T = 5 it has full rank (K35).
+    # at T = 5 it has full rank.
     for (T, r) in ((0.0, 24), (5.0, 32))
         case = wave_case(; N = 144, T)
         method = ParticleRemapping.case_method(:gauge, case; variant = :positive)
