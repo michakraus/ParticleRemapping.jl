@@ -722,6 +722,16 @@ function tb_empty_sentence(V, seeds)
     "where $(names(others)) $(verb(others))."
 end
 
+# The paragraph of `T_b` in the text of standard.md, squashed: from the line that starts "On
+# ``V = 3`` with the seeds 0 to 4" to the next empty line. The text is cut at `\r?\n`, so a
+# checkout with CRLF line ends gives the same paragraph.
+function tb_paragraph(text)
+    lines = split(text, r"\r?\n")
+    start = findfirst(l -> startswith(l, "On ``V = 3`` with the seeds 0 to 4"), lines)
+    stop = findnext(isempty, lines, start)
+    squash(join(lines[start:(stop - 1)], " "))
+end
+
 # The rows of the classes at the default point of each family, on standard.md and on the
 # comparison.
 const DEFAULT_POINTS = (
@@ -772,11 +782,13 @@ end
              for (seeds, V) in Iterators.product(("0", "0:4"), B.BOXES)
              if all(l -> isempty(l[:T_b]), select_lines("W144/tb.csv", (; V, seeds)))]
     @test no_tb == [(2.5, "0:4"), (4.0, "0:4")]
-    lines = split(TEXT[ST], '\n')
-    start = findfirst(l -> startswith(l, "On ``V = 3`` with the seeds 0 to 4"), lines)
-    stop = findnext(isempty, lines, start)
-    @test squash(join(lines[start:(stop - 1)], " ")) ==
-          join([between; [tb_empty_sentence(V, seeds) for (V, seeds) in no_tb]], " ")
+    expected = join([between; [tb_empty_sentence(V, seeds) for (V, seeds) in no_tb]], " ")
+    # the page with LF and with CRLF line ends, as a Windows checkout gives it
+    lf = replace(TEXT[ST], "\r\n" => "\n")
+    crlf = replace(lf, "\n" => "\r\n")
+    @test !occursin('\r', lf) && count("\r\n", crlf) == count('\n', lf) > 0
+    @test tb_paragraph(lf) == expected
+    @test tb_paragraph(crlf) == expected
 end
 
 @testset "the pages state conditions, not a ranking" begin
