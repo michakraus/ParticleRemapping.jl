@@ -2,6 +2,7 @@ using ParticleRemapping
 using ForwardDiff
 using LinearAlgebra
 using Random
+using SparseArrays
 using Test
 
 Random.seed!(31)
@@ -276,6 +277,9 @@ end
     _, αn = gauge_newton_step(Hb, reshape(g, 1, 3), gJb, c)
     @test αn[1] ≈ (c[1] - sum(g .* gJb ./ Hb)) / sum(g .^ 2 ./ Hb) rtol=8eps()
     @test αn ≈ gauge_newton_step(Hb, reshape(g, 1, 3), gJb, c; solver = :kkt)[2] rtol=1e-10
+    # the same system with a sparse G, the type that the gauge rezoning assembles
+    _, αs = gauge_newton_step(Hb, sparse(reshape(g, 1, 3)), gJb, c)
+    @test αs[1] ≈ (c[1] - sum(g .* gJb ./ Hb)) / sum(g .^ 2 ./ Hb) rtol=8eps()
     # a non-finite right side with a finite Schur matrix gives a non-finite step, no exception
     Δμ, αn = gauge_newton_step(H, [0.7 -1.2 0.4; -0.5 0.9 1.6], gJ, [NaN, 0.1])
     @test any(isnan, αn)

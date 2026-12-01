@@ -76,7 +76,7 @@
 
 ### K9 · The Schur-complement step of the gauge rezoning solves a dense system
 
-- **location:** `src/remapping/gauge.jl:247`
+- **location:** `src/remapping/gauge.jl:249`
 - **problem:** `gauge_newton_step` with `solver = :schur` converts the sparse, periodic
   block-tridiagonal Schur complement `G diag(H)⁻¹ Gᵀ` to a dense `Matrix` and solves it by the
   dense pseudo-inverse `pinv` of its Jacobi equilibration, a singular value decomposition, at the
@@ -84,14 +84,14 @@
   per dimension and `K = {charge, energy}` an LU factorisation of the dense Schur matrix takes
   `1.9e14` operations and `3.4e10` bytes, and the pseudo-inverse takes more.
 - **evidence:** `pinv(S ./ d ./ d'; rtol = 1e-10)` with `S = Matrix(gauge_schur_matrix(H, G))`
-  and `d` the row norms of `G * Diagonal(1 ./ sqrt.(abs.(H)))`;
+  and `d` the column norms of `Diagonal(1 ./ sqrt.(abs.(H))) * permutedims(G)`;
   `scripts/remapping/cost_3d3v.jl` prints the counts of the LU factorisation.
 - **kind:** found late
 - **found:** 2026-11-20
 
 ### K41 · The minimum-norm Schur step truncates at `1e-10`, below the precision of `Float32`
 
-- **location:** `src/remapping/gauge.jl:247`
+- **location:** `src/remapping/gauge.jl:249`
 - **problem:** `gauge_newton_step` with `solver = :schur` counts a singular value of the
   equilibrated Schur matrix as zero at or below `1e-10` of the largest, for every element type;
   in `Float32`, whose `eps` is `1.2e-7`, the round-off of a rank-deficient Schur matrix lies above
@@ -106,6 +106,19 @@
 - **kind:** found late
 - **found:** 2026-11-30; the decided tolerance `rtol = 1e-10` of the minimum-norm Schur step,
   with the precisions of the plan limited to `Float64`
+
+### K42 · `gauge_kkt_matrix` does not infer its return type
+
+- **location:** `src/remapping/gauge.jl:202`
+- **problem:** `gauge_kkt_matrix` infers `Any`, so the `solver = :kkt` branch of
+  `gauge_newton_step` infers `Tuple{Any, Any}`.
+- **evidence:** on Julia 1.13.4,
+  `Base.return_types(gauge_kkt_matrix, (Vector{Float64}, SparseMatrixCSC{Float64, Int}))` returns
+  `Any[Any]`, and `Base.return_types(gauge_newton_step, (Vector{Float64},
+  SparseMatrixCSC{Float64, Int}, Vector{Float64}, Vector{Float64}))` returns
+  `Any[Tuple{Any, Any}]`.
+- **kind:** defect
+- **found:** 2026-12-01
 
 ## Redistribution
 
@@ -574,7 +587,7 @@
 
 ### K35 · The Schur step of the gauge rezoning is singular to round-off when lattice columns sit on grid nodes
 
-- **location:** `src/remapping/gauge.jl:247`
+- **location:** `src/remapping/gauge.jl:249`
 - **problem:** on `wave_case(; N = 144, T = 0)` at seed 0, four of the twelve marker columns
   sit on nodes of the 16-node grid, so the constraint matrix `G` at `μ = 0` has rank 24 of 32,
   the Schur matrix that the dense `\` solves is singular to round-off, and the class of the row

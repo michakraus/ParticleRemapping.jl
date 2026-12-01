@@ -238,11 +238,13 @@ function gauge_newton_step(H::AbstractVector, G::AbstractMatrix, gJ::AbstractVec
         # the truncation is relative on the equilibrated matrix, so it does not depend on the
         # units of a constraint; the scale d_i is the norm of row i of G |H|^{-1/2}, the square
         # root of the diagonal of the semidefinite G |H|⁻¹ Gᵀ, which neither turns negative nor
-        # cancels where some H_a < 0. `norm` does not overflow, so d is finite where S is, and
-        # dividing by one d at a time keeps every entry of the equilibrated matrix at most 1 in
-        # absolute value; a zero row keeps its scale 1
-        W = G * Diagonal(1 ./ sqrt.(abs.(H)))
-        d = [norm(view(W, i, :)) for i in axes(W, 1)]
+        # cancels where some H_a < 0. It is taken as the norm of column i of the transpose
+        # |H|^{-1/2} Gᵀ: for a sparse G it is a sparse matrix stored by columns, so each norm
+        # reads only the stored entries of its constraint. `norm` does not overflow, so d is
+        # finite where S is, and dividing by one d at a time keeps every entry of the
+        # equilibrated matrix at most 1 in absolute value; a zero row keeps its scale 1
+        W = Diagonal(1 ./ sqrt.(abs.(H))) * permutedims(G)
+        d = [norm(view(W, :, i)) for i in axes(W, 2)]
         d[iszero.(d)] .= one(eltype(d))
         αn = (pinv(S ./ d ./ d'; rtol = 1e-10) * ((c .- G * (gJ ./ H)) ./ d)) ./ d
         Δμ = -(gJ .+ G' * αn) ./ H
