@@ -55,9 +55,8 @@ code implements the whole algorithm for ``d = 1``.
 The figures follow the steps on the 144 markers of the long run in the two-wave field after
 ``T = 5``, shifted onto ``[0, 2\pi)``
 ([`wave_example`](@ref ParticleRemapping.wave_example)`()`, the case `W(144, 5)` of the
-[standard test set](@ref standard-test-set) and of the page
-[One example, every method](@ref basic-example)), remapped by the kick–drift map with two
-stages on ``16 \times 17`` hat functions
+[standard test set](@ref standard-test-set) and of the page *One example, every method*),
+remapped by the kick–drift map with two stages on ``16 \times 17`` hat functions
 ([`algorithm_svg`](@ref ParticleRemapping.algorithm_svg)). The markers are coloured and sized by
 weight; open circles are the target points.
 

@@ -153,7 +153,10 @@ end
 end
 
 # the steps show the remap of `case_method(:projection, ·)` on the basic case W(144, 5), on the
-# markers shifted by π into [0, 2π); the committed run gives its return code and fit
+# markers shifted by π into [0, 2π), with the return code and the iterations of the committed
+# cost row; a fit that ends on its iteration budget stops at a point that moves under rounding,
+# between Julia versions and platforms, so only its class is compared, as in
+# `test/standard/results.jl`
 @testset "the method of the projection's steps" begin
     s = STEPS
     case = wave_case()
@@ -170,6 +173,5 @@ end
     @test isapprox(s7.w, r.markers.w; rtol = 1e-10)
     @test string(r.info.status.code) == "MAXITERS"
     @test r.info.iterations == 20
-    @test isapprox(r.info.objective_ratio, 0.07183459512062168; rtol = 1e-10)
     @test maximum(abs, s7.v) <= 3
 end

@@ -91,10 +91,11 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   its half-width `max(3, 1.1 max |v|)` over the stages, the `17 + 17` lines of the hat grid from
   the hats and the box of the example, an arrow from each of the 144 markers to its target, the
   first stage against the markers of the example, and the last stage against the remap of
-  `wave_case()` by [`case_method`](@ref)`(:projection, ·)`, shifted by `π`, with its return code,
-  its 20 iterations and the committed `F/F0`; also the section of the steps on the projection
-  overview, which names the example, the `16 \times 17` hats and `target_exponent = 0.25`, on the
-  page as checked out and on a copy with CRLF line ends.
+  `wave_case()` by [`case_method`](@ref)`(:projection, ·)`, shifted by `π`, with the return code
+  `MAXITERS` and the 20 iterations of the committed cost row (a fit that ends on its iteration
+  budget is compared only by its class, as in `test/standard/results.jl`); also the section of
+  the steps on the projection overview, which names the example, the `16 \times 17` hats and
+  `target_exponent = 0.25`, on the page as checked out and on a copy with CRLF line ends.
 - **`test/projection_examples.jl`**: the three examples of the projection chapter.
   [`lattice_example`](@ref): the deformed markers and their weights against the map and its
   Jacobian, the total weight, the wrap of `x`, the plain lattice against the hole problem's
