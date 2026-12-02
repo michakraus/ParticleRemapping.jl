@@ -305,7 +305,7 @@ end
         V = NaN)
 end
 
-# the kick–drift method on the deformed 10 × 10 lattice
+# the kick–drift method on the 10 × 10 lattice
 function steps_method(ex)
     KickDriftRemap(; L = ex.L, V = ex.V,
         projection = HatProjection(8, 9), nξ = 16, nv = 20, nw = 8, maxit = 20,

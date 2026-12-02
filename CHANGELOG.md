@@ -358,10 +358,13 @@
   `test/standard/results.jl` the numbers of the checkerboard and the long run on the members of
   the test set that replace these tables, `test/projection/experiments/dlra_weights.jl` and
   `scripts/projection/dlra_weights.jl` the return code of each fit of the remap table.
-- `algorithm_svg(:projection)` draws the steps of the kick–drift map on the 100 markers of
-  `lattice_example(; nL = 10)` instead of the hole problem, with the map `nξ = 16, nv = 20,
-  nw = 8`, no hole outline, and a velocity window that holds every stage, because the kicks and
-  drifts move markers out of the box `|v| ≤ 4`.
+- `algorithm_svg(:projection)` draws the steps of the kick–drift map on the 144 markers of
+  `wave_example()`, the case `W(144, 5)` of the standard test set on `[0, 2π)`, instead of the
+  hole problem, with the method of `case_method(:projection, ·)` (`HatProjection(16, 17)`,
+  `maxit = 20`, `target_exponent = 0.25`), so that the steps show the remap of the page *One
+  example, every method* and of the standard tables; the hat grid is drawn from the hats and the
+  box of the example, there is no hole outline, and the velocity window `max(V, 1.1 max |v|)`
+  holds every stage.
 - The projection chapter, the home page and the README now use the mildly deformed lattice
   (`lattice_example()`) as the main example instead of the hole problem, with the clustered markers
   (`clustered_example()`) added as a second example on the projection overview (`K21` cited there

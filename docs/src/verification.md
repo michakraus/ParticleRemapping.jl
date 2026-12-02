@@ -87,10 +87,15 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   (key, marker count, step count, captions, targets, finite values, size bound of 150 000 bytes),
   the guard for an unknown key, writing `algorithm-<key>.json` and its `SystemError` on a missing
   directory, and the four overview pages' `<script setup>` imports, player tags and writer calls.
-  For the projection also the window, which holds every stage, its half-width
-  `max(4, 1.1 max |v|)` over the stages, the hat grid and the arrows to the targets, and the last
-  stage against the remap by the method of the steps.
-- **`test/projection_examples.jl`**: the two examples of the projection chapter.
+  For the projection, on [`wave_example`](@ref)`()`, also the window, which holds every stage,
+  its half-width `max(3, 1.1 max |v|)` over the stages, the `17 + 17` lines of the hat grid from
+  the hats and the box of the example, an arrow from each of the 144 markers to its target, the
+  first stage against the markers of the example, and the last stage against the remap of
+  `wave_case()` by [`case_method`](@ref)`(:projection, ·)`, shifted by `π`, with its return code,
+  its 20 iterations and the committed `F/F0`; also the section of the steps on the projection
+  overview, which names the example, the `16 \times 17` hats and `target_exponent = 0.25`, on the
+  page as checked out and on a copy with CRLF line ends.
+- **`test/projection_examples.jl`**: the three examples of the projection chapter.
   [`lattice_example`](@ref): the deformed markers and their weights against the map and its
   Jacobian, the total weight, the wrap of `x`, the plain lattice against the hole problem's
   lattice and density, a `1 × 1` lattice, a narrow integer `nL`, and the guards for an empty
@@ -99,9 +104,14 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   `Lx ≠ 2π`, the density as the exact inverse of the clustering at the
   markers (also for `Lx ≠ 2π`) and along 50 random characteristics, the cases without force and
   without steps, the density outside the box, and the guards for an empty lattice and a box that
-  does not hold the markers. The remaps: the deformed `10 × 10` lattice by the method of the SVG
-  steps, the plain lattice, whose fitted map is the identity, and the clustered markers on hats
-  finer than their spacing, which need the example's density.
+  does not hold the markers. [`wave_example`](@ref): the shifted markers, their velocities,
+  weights and mass against [`wave_case`](@ref), the markers at `T = 0` as `initial`, the
+  positive density of the case on the shifted positions at the markers and at 200 random points,
+  where it differs from the represented density in the tails and is periodic in `x`, other
+  sizes, rungs, seeds and boxes, and the refusals of `wave_case` and of
+  [`StandardCase`](@ref). The remaps: the deformed `10 × 10` lattice by the kick–drift map on
+  `8 × 9` hats, the plain lattice, whose fitted map is the identity, and the clustered markers
+  on hats finer than their spacing, which need the example's density.
 - **`test/standard/cases.jl`**: the cases of the [standard test set](@ref standard-test-set).
   [`StandardCase`](@ref): the guard of the box, with its message for every refusal and the box
   checked first. [`wave_case`](@ref): seed 0 against the lattice and the long run of the standard
