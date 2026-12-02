@@ -7,8 +7,9 @@
 """
     lattice_example(; nL = 24, a = 0.2, b = 0.3) -> (; initial, markers, density, L, V, m, N)
 
-The main example of the projection: the lattice of the hole problem without a hole, its cells
-moved by a mild smooth map. `initial` holds the `nL × nL` cell centres `(ξ, η)` of
+The deformed lattice of the projection, the markers of family E ([`lattice_case`](@ref)): the
+lattice of the hole problem without a hole, its cells moved by a mild smooth map. `initial` holds
+the `nL × nL` cell centres `(ξ, η)` of
 `[0, L) × [−V, V]`, in the order of [`hole_filling_problem`](@ref), with the weights `c f(ξ, η)`,
 `c = 2LV / nL²` and `f(x, v) = (1 + 0.3 cos x) e^{−v²/2} / √(2π)`. `markers` holds these cells
 moved by `x = (ξ + a sin(ξ − 0.5)) mod L`, `v = η + b sin(π (η + V) / 2V)`, with the weights
