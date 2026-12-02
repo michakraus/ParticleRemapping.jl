@@ -1,16 +1,17 @@
-# The two examples of the projection overview page (`docs/src/projection/index.md`): the mildly
-# deformed 24 × 24 lattice (`lattice_example()`) and the 24 × 24 clustered markers
-# (`clustered_example()`), each remapped by the same 16/20/8 kick–drift map on 12 × 13 hats.
-# Prints every quoted number and T1 (`conservation_report` on `PeriodicGrid(2π, 12)`) of the main
-# example, remaps the main example again with the positions moved by 1e-13 relative (`Xoshiro(1)`
-# and `Xoshiro(2)`) and the clustered example with ten such runs (`Xoshiro(1)` to `Xoshiro(10)`),
-# checks that each perturbed `θ` differs from the unperturbed one, checks that every run agrees
-# with each quoted number or lies inside its quoted range, and verifies that the lumped projection
-# on 12 × 13 hats refuses the clustered markers with a `DomainError`.
+# The two examples of the projection overview page (`docs/src/projection/index.md`): the 144
+# markers of the long run in the two-wave field (`wave_example()`), remapped by the kick–drift map
+# on 16 × 17 hats with `target_exponent = 0.25`, the method of the algorithm steps, and the 24 × 24
+# clustered markers (`clustered_example()`), remapped by the 16/20/8 kick–drift map on 12 × 13
+# hats. Prints every quoted number and T1 (`conservation_report` on `PeriodicGrid(2π, 12)`) of the
+# main example, remaps the main example again with the positions moved by 1e-13 relative
+# (`Xoshiro(1)` and `Xoshiro(2)`) and the clustered example with ten such runs (`Xoshiro(1)` to
+# `Xoshiro(10)`), checks that each perturbed `θ` differs from the unperturbed one, checks that
+# every run agrees with each quoted number or lies inside its quoted range, and verifies that the
+# lumped projection on 12 × 13 hats refuses the clustered markers with a `DomainError`.
 #
 #   julia --startup-file=no --project=scripts scripts/projection/example.jl
 #
-# Runtime: about 35 seconds.
+# Runtime: about 50 seconds.
 
 using ParticleRemapping
 using Printf
@@ -44,11 +45,11 @@ end
 const QUOTED_MAIN = (
     code = "MAXITERS",
     iterations = "20",
-    K0 = "3.138",
-    objective_ratio = "0.220",
-    dK = "0.431",
-    outside = "7",
-    max_v = "4.5"
+    K0 = "0.577",
+    objective_ratio = "0.0718",
+    dK = "0.0707",
+    outside = "0",
+    max_v = "2.22"
 )
 
 const QUOTED_CLUSTERED = (
@@ -61,13 +62,13 @@ const QUOTED_CLUSTERED = (
 )
 
 function run_main()
-    ex = lattice_example()
+    ex = wave_example()
     mk = ex.markers
-    method = KickDriftRemap(; L = ex.L, V = ex.V, projection = HatProjection(12, 13),
-        nξ = 16, nv = 20, nw = 8, maxit = 20, density = (xs, vs) -> ex.density.(xs, vs))
+    method = KickDriftRemap(; L = ex.L, V = ex.V, projection = HatProjection(16, 17),
+        maxit = 20, density = (xs, vs) -> ex.density.(xs, vs), target_exponent = 0.25)
     K0 = kinetic_energy(mk)
     r0 = remap(method, mk)
-    @printf("== main example: lattice_example() (N = %d, V = %.1f, K0 = %.6f) ==\n",
+    @printf("== main example: wave_example() (N = %d, V = %.1f, K0 = %.6f) ==\n",
         ex.N, ex.V, K0)
     println("T1: ", conservation_report(mk, r0.markers; grid = PeriodicGrid(2π, 12)))
 

@@ -103,31 +103,28 @@ The [algorithm](@ref projection-algorithm) page gives the steps in full.
 
 ## [Example](@id projection-example)
 
-The markers start at the cell centres ``(\xi, \eta)`` of a ``24 \times 24`` lattice in
-``[0, 2\pi) \times [-4, 4]`` with the density
-``f = (1 + 0.3 \cos x)(2\pi)^{-1/2} e^{-v^2/2}``, moved by the mild smooth map
-``x = (\xi + 0.2 \sin(\xi - 0.5)) \bmod 2\pi``,
-``v = \eta + 0.3 \sin(\pi (\eta + 4) / 8)`` with the weights ``w = c f J``, where ``J`` is the
-Jacobian of the map ([`lattice_example`](@ref ParticleRemapping.lattice_example)). The kick–drift
-map with two stages remaps them
-([`KickDriftRemap`](@ref ParticleRemapping.Projection.KickDriftRemap)): the targets come from the
-density-interpolation flow on ``12 \times 13`` hat functions, the target weights are ``c f`` from
-the exact density at the targets, so that the example shows the map and not the error of a
-projection, and the fit ends after its budget of ``20`` iterations, with the return code
-`MAXITERS`. The result reports the number of markers, the objective after the fit relative to
-``\theta = 0``, the return code of the fit, the number of iterations, and the relative changes of
-the total momentum and the total weight. The same example gives the figures `projection-remap.pdf`,
-`projection-stages.pdf` and the animation `projection-stages.mp4` of
-`scripts/projection/make_figures.jl`. The page
-[One example, every method](@ref basic-projection) remaps the basic example of the standard test
-set with the kick–drift map.
+The markers are the 144 markers of the long run in the two-wave field after ``T = 5``, shifted
+onto ``[0, 2\pi)`` ([`wave_example`](@ref ParticleRemapping.wave_example), the case `W(144, 5)`
+of the [standard test set](@ref standard-test-set) and of the page
+[One example, every method](@ref basic-projection)), the markers of the steps above. The
+kick–drift map with two stages remaps them
+([`KickDriftRemap`](@ref ParticleRemapping.Projection.KickDriftRemap)), with the method of the
+steps: the targets come from the density-interpolation flow on ``16 \times 17`` hat functions
+toward the target marker density ``g \propto f_h^{1/4}`` (`target_exponent = 0.25`), the target
+weights are ``c f`` from the exact density at the targets, so that the example shows the map and
+not the error of a projection, and the fit ends after its budget of ``20`` iterations, with the
+return code `MAXITERS`. The result reports the number of markers, the objective after the fit
+relative to ``\theta = 0``, the return code of the fit, the number of iterations, and the relative
+changes of the total momentum and the total weight. The same example gives the figures
+`projection-remap.pdf`, `projection-stages.pdf` and the animation `projection-stages.mp4` of
+`scripts/projection/make_figures.jl`.
 
 ```@example projection-index
 using ParticleRemapping, CairoMakie, Random
 Random.seed!(20261119)
-ex = lattice_example()
-method = KickDriftRemap(; L = ex.L, V = ex.V, projection = HatProjection(12, 13),
-    nξ = 16, nv = 20, nw = 8, maxit = 20, density = (xs, vs) -> ex.density.(xs, vs))
+ex = wave_example()
+method = KickDriftRemap(; L = ex.L, V = ex.V, projection = HatProjection(16, 17), maxit = 20,
+    density = (xs, vs) -> ex.density.(xs, vs), target_exponent = 0.25)
 result = remap(method, ex.markers)
 (; N = ex.N, objective_ratio = result.info.objective_ratio, code = result.info.status.code,
     iterations = result.info.iterations, momentum_change = result.info.momentum_change,
@@ -147,11 +144,11 @@ The states of the remap ([`remap_states`](@ref ParticleRemapping.remap_states)):
 after each kick and each drift at the old weights, with the velocities ``p / (m w)``, and after
 the gauge step to the target weights, with the targets in the last panel. A kick moves the markers
 only in ``v``, a drift only in ``x``; the gauge step keeps ``(x, p)`` and changes each velocity by
-the factor ``w / w^*``. The view is ``|v| \leq 6``.
+the factor ``w / w^*``. The view is ``|v| \leq 3``, the velocity box of the example.
 
 ```@example projection-index
 states = remap_states(method, ex.markers, result)
-plot_stages(states; columns = 3, period = (0, 2π), window = (0, 2π, -6, 6),
+plot_stages(states; columns = 3, period = (0, 2π), window = (0, 2π, -ex.V, ex.V),
     targets, target_panels = [length(states)])
 ```
 
@@ -179,11 +176,11 @@ conservation_report(ex.markers, result.markers; grid = PeriodicGrid(2π, 12))
 ```
 
 The total weight and the total momentum are kept to round-off. The fit ends with `MAXITERS` after
-``20`` iterations at ``F / F_0 =`` ``0.220``. The kinetic energy, the grid charge and the grid
-current change: the kinetic energy changes by ``0.431`` from ``3.138``, because the map moves the
-markers and the target weights differ from the old weights. After the remap, ``7`` of the 576
-markers lie slightly outside the velocity box ``|v| \leq 4``, with largest ``|v|`` equal to
-``4.5`` (`scripts/projection/example.jl`). The
+``20`` iterations at ``F / F_0 =`` ``0.0718``. The kinetic energy, the grid charge and the grid
+current change: the kinetic energy changes by ``0.0707`` from ``0.577``, because the map moves the
+markers and the target weights differ from the old weights. After the remap, ``0`` of the 144
+markers lie outside the velocity box ``|v| \leq 3``, and the largest ``|v|`` is ``2.22``
+(`scripts/projection/example.jl`). The
 [charge-conserving reweighting](@ref projection-charge) keeps the grid charge on its own spline
 basis.
 
@@ -195,8 +192,9 @@ The second example takes the clustered markers of the spline chapter
 evolved by 60 leapfrog steps of length ``0.05`` in the static force
 ``1.4 \sin(x - 0.5) + 0.8 \sin 2x``, embedded in the velocity box ``[-3.5, 3.5]`` with the exact
 density ``f_0 \circ \Phi^{-1}`` given by the inverse of the leapfrog steps
-([`clustered_example`](@ref ParticleRemapping.clustered_example)). Remapping them with the same
-kick–drift method on their own box and density sends the velocity tails far outside the box, so
+([`clustered_example`](@ref ParticleRemapping.clustered_example)). Remapping them by the
+kick–drift map on ``12 \times 13`` hat functions, with the target weights from their exact density
+and a fit of 20 iterations, sends the velocity tails far outside the box, so
 that the axes of the figure and the animation span the escaped markers and the bulk appears as a
 narrow band near ``v = 0``:
 
@@ -275,7 +273,7 @@ for the first two, [`remap_frames`](@ref ParticleRemapping.remap_frames):
   the charge-conserving choice of the final weights.
 
 The two examples of the overview are
-[`lattice_example`](@ref ParticleRemapping.lattice_example) and
+[`wave_example`](@ref ParticleRemapping.wave_example) and
 [`clustered_example`](@ref ParticleRemapping.clustered_example), and
 `scripts/projection/example.jl` prints and checks their quoted numbers. The experiments are
 functions with the parameters of this chapter as defaults:
