@@ -163,7 +163,7 @@ The method of the construction `key` (one of [`PIC_METHODS`](@ref)) for a remap 
 a run of `case`, where the exact density is no longer known. For `:spline`, `:gauge`, `:sliced`
 and `:grid_lumped`, [`case_method`](@ref)`(key, case)`, which reads no density for them; the
 sliced map's target box is therefore the largest `|v|` of the case's markers at `t = 0`, not at
-the remap (`KNOWN_ISSUES.md`, K38). For `:projection` and `:nonseparable`, the parameters of
+the remap. For `:projection` and `:nonseparable`, the parameters of
 [`standard_method`](@ref)`(key, :wave)` with the box of the case, `L = case.L` and `V = case.V`,
 the target marker density with `target_exponent = 0.25` as in [`case_method`](@ref), and
 `density = nothing`, the projection of the markers' own density, inside a

@@ -11,7 +11,7 @@ canonical transport with the identity map (`:transport`) of
 `hole_case(; k = 2)` at its seed 505 and the long run `wave_case(; N = 900, T = 25)` at its
 seed 0, each on the box of the case. Each construction is the method of
 [`case_method`](@ref ParticleRemapping.case_method) for the case. The numbers are those of the run
-of 2026-11-29, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1
+of 2026-12-01, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1
 ([results of the benchmark](@ref standard-results)): the value at the default seed, and in
 parentheses the range over the five seeds of the case. The class of each row is that of the
 [failure map](@ref standard-failure-map). The [comparison](@ref comparison-standard) sets the
@@ -85,10 +85,10 @@ plot_remap(long_gauge, long_transport; period = (-π, π),
     titles = ("(a) after the gauge rezoning", "(b) after the transport, positive density"))
 ```
 
-On the wave ladder at ``T = 0`` the gauge rezoning has rows whose class depends on the platform
-(`KNOWN_ISSUES.md`, K35): where lattice columns sit on the nodes of its grid, its Schur step is
-singular to round-off, and the platform's LU kernel decides whether the remap throws. The
-[failure map](@ref standard-failure-map) marks those rows.
+On the wave ladder at 16 markers the gauge rezoning throws where a node of its grid holds no
+marker, an empty node: the scale of the constraint there is zero, and the gauge rezoning
+refuses the constraint with an `ArgumentError`. The [failure map](@ref standard-failure-map)
+gives the class `throws` of those rows.
 
 ## Remaps during the run
 

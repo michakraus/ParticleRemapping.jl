@@ -10,7 +10,7 @@ on the two members of the [standard test set](@ref standard-test-set) that hold 
 checkerboard `hole_case(; k = 2)` at its seed 505 and the long run
 `wave_case(; N = 900, T = 25)` at its seed 0, each on the box of the case. Each map is the
 method of [`case_method`](@ref ParticleRemapping.case_method) for the case. The numbers are those
-of the run of 2026-11-29, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1
+of the run of 2026-12-01, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1
 ([results of the benchmark](@ref standard-results)): the value at the default seed, and in
 parentheses the range over the five seeds of the case; a cell with a range alone holds a value
 that moves under the quoting rule below. The class of each row is that of the
@@ -59,14 +59,16 @@ With the positive density ``1/4``, both maps move markers into the empty quadran
 
 | map | class | markers outside the box | weight in ``Q_2 \cup Q_4`` | empty cells of 64 | relative std | ``F/F_0`` |
 |:--|:--|--:|--:|--:|--:|--:|
-| kick–drift, positive | `outside` | 3 | 0.180 (0.18–0.38) | 13 (2–13) | 0.54–0.82 | 0.621 |
+| kick–drift, positive | `pass` | 0 | 0.0475 (0.035–0.070) | 23 (17–25) | 0.934–1.005 | 0.410 |
 | kick–drift, represented | `throws` | | | | | |
-| non-separable, positive | `outside` | 1 | 0.360 (0.338–0.390) | 19 (14–20) | 0.9274 (0.79–0.94) | 0.394 |
+| non-separable, positive | `fit` | 0 | 0.0275 (0.023–0.045) | 25 (21–26) | 1.0245 (0.972–1.046) | 0.557 |
 | non-separable, represented | `throws` | | | | | |
 
 The exact weight in ``Q_2 \cup Q_4`` is ``1/2``. The total weight and the total momentum are kept
-to round-off. The kick–drift map leaves markers outside the velocity box ``|v| \le 1`` at every
-seed; the non-separable map leaves 1 marker outside at seed 505 and fails at 1 of the five seeds.
+to round-off. The kick–drift map keeps every marker in the velocity box ``|v| \le 1`` at seed
+505 and fails at 1 of the five seeds, where markers end outside the box. The fit of the
+non-separable map ends on its budget with ``F/F_0 > 0.5`` at 4 of the five seeds, the class
+`fit`; it keeps every marker in the box at every seed.
 The markers have equal weights, so the stage Hamiltonians do not depend on the weight of a
 marker, and each map is the same area-preserving map for every marker
 ([one map for all markers](@ref one-map-for-all-markers)). It cannot shrink the area of the empty
@@ -97,17 +99,18 @@ checkerboard. With the positive density:
 
 | map | class | markers outside the box | box: empty cells | box: relative std | window: empty cells | window: relative std | ``F/F_0`` | largest ``\lvert v \rvert`` |
 |:--|:--|--:|--:|--:|--:|--:|--:|--:|
-| kick–drift, positive | `outside` | 211–236 | 5–11 | 0.89–1.02 | 3–6 | 0.73–0.89 | 0.25–0.39 | 33–75 |
+| kick–drift, positive | `outside` | 10–29 | 7–10 | 0.712–0.786 | 2–5 | 0.531–0.593 | 0.34–0.48 | 4.34–5.33 |
 | kick–drift, represented | `throws` | | | | | | | |
-| non-separable, positive | `outside` | 219 (209–221) | 11 (8–11) | 1.15 (1.079–1.169) | 12 (9–14) | 1.01 (0.945–1.043) | 0.563 | 65.16 |
+| non-separable, positive | `outside` | 39 (30–39) | 8 (7–10) | 0.815 (0.793–0.820) | 2 (1–5) | 0.62 (0.595–0.655) | 0.7255 | 8.83 |
 | non-separable, represented | `throws` | | | | | | | |
 
-Both maps leave about a quarter of the markers outside the box and spread the counts more
-unevenly than before. The velocity of a marker after the map is ``p^S / (m w^*)``, its momentum
-after the map over its mass and its target weight, so a momentum that misses its target at a
-small target weight gives a large velocity: a largest speed of 33–75 over the five seeds after
-the kick–drift map, and up to 65.16 at seed 0 after the non-separable map with its
-``6 \times 7 \times 3`` splines and five fit iterations.
+Both maps leave a few percent of the markers outside the box and spread the counts on the box
+more evenly than before. On the window the kick–drift map evens the counts too, and the
+non-separable map spreads them a little more unevenly than before. The velocity of a marker
+after the map is ``p^S / (m w^*)``, its momentum after the map over its mass and its target
+weight, so a momentum that misses its target at a small target weight gives a large velocity: a
+largest speed of 4.34–5.33 over the five seeds after the kick–drift map, and up to 8.83 at seed
+0 after the non-separable map with its ``6 \times 7 \times 3`` splines and five fit iterations.
 
 ```@example projection-standard
 long = wave_case(; N = 900, T = 25)

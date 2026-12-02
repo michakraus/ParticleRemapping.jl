@@ -13,7 +13,7 @@ the markers of a long run in a two-wave electric field. Both are members of the
 ([`hole_case`](@ref)) and the long run is `wave_case(; N = 900, T = 25)`
 ([`wave_case`](@ref)), each at its default seed and on its default box. The
 [results of the benchmark](@ref standard-results) give every construction on the whole test set,
-from the run of 2026-11-29, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1. They
+from the run of 2026-12-01, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1. They
 show the behaviour that the
 [obstructions](@ref obstructions) predict: a map that is the same for every marker keeps the area
 of a hole, a construction that keeps the positions cannot fill a hole in ``x``, and a construction
@@ -213,10 +213,8 @@ the box after each remap; and the conservation of each remap.
 `scripts/standard/benchmark.jl` runs every construction and the two references of
 [`REFERENCE_METHODS`](@ref) on the families W, C, E, S and P, with the seeds, the sizes and the
 boxes of the test set, and judges each row by the failure map. The results below are those of
-the run of 2026-11-29, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1, one
-single-threaded process per family and per size of W. That run built the projection and the
-non-separable stages with `target_exponent = 0` and the sliced map with ``V_{\max} = V``, not
-the parameters of [the table above](@ref standard-parameters). The directory
+the run of 2026-12-01, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1, one
+single-threaded process per family and per size of W. The directory
 `docs/src/assets/standard/` of the repository holds its tables: for each run directory the
 summary with one line per configuration, the value at the first seed and the smallest and the
 largest value over the seeds; the failure maps and `tb.csv` of W; the runs of P; and the runs of
@@ -252,33 +250,33 @@ spline-projection redistribution runs at 576 markers at seed 0 only, so it has n
 
 | construction | ``N = 16`` | ``N = 144`` | ``N = 576`` | ``N = 900`` |
 |:--|:--|:--|:--|:--|
-| kick–drift projection, positive | `evenness` at 1.25 | `outside` at 0 | `outside` at 0 | `outside` at 0 |
-| kick–drift projection, represented | `throws` at 0 | `throws` at 0 | `throws` at 0 | `throws` at 0 |
-| non-separable stages, positive | `evenness` at 0 | `outside` at 0 | `outside` at 0 | `outside` at 0 |
-| non-separable stages, represented | `throws` at 0 | `throws` at 0 | `throws` at 0 | `throws` at 0 |
+| kick–drift projection, positive | `evenness` at 0 | `pass` | `evenness` at 0 | `outside` at 2.5 |
+| kick–drift projection, represented | `evenness` at 0 | `throws` at 0 | `throws` at 0 | `throws` at 0 |
+| non-separable stages, positive | `evenness` at 0 | `fit` at 0 | `fit` at 0 | `fit` at 0 |
+| non-separable stages, represented | `evenness` at 0 | `throws` at 0 | `throws` at 0 | `throws` at 0 |
 | spline-projection redistribution | `evenness` at 0 | `outside` at 0 | — | `throws` at 0 |
 | gauge rezoning | `throws` at 0 | `fit` at 1.25 | `evenness` at 0 | `evenness` at 0 |
 | canonical transport, positive | `evenness` at 0 | `pass` | `pass` | `pass` |
 | canonical transport, represented | `evenness` at 0 | `evenness` at 1.25 | `evenness` at 0 | `evenness` at 0 |
-| sliced redistribution | `outside` at 0 | `outside` at 0 | `outside` at 0 | `outside` at 0 |
+| sliced redistribution | `evenness` at 0 | `evenness` at 0 | `evenness` at 0 | `evenness` at 0 |
 | `:grid_lumped` | `evenness` at 0 | `pass` | `pass` | `pass` |
 | `:grid_exact`, positive | `evenness` at 0 | `pass` | `pass` | `pass` |
 | `:grid_exact`, represented | `evenness` at 0 | `pass` | `pass` | `pass` |
 
-The rows of the gauge rezoning on W at ``T = 0`` with 144 markers and with 16 markers depend on
-the platform (`KNOWN_ISSUES.md`, K35): its Schur step is singular to round-off where lattice
-columns sit on grid nodes. At 144 markers seed 0 has a rank-deficient constraint matrix on every
-box, and at 16 markers the matrix is singular at every seed, so a platform's LU kernel decides
-whether the remap throws.
+The gauge rezoning throws on W at 16 markers, where a node of its grid can hold no marker: the
+scale of the constraint at such an empty node is zero, and the gauge rezoning refuses the
+constraint with an `ArgumentError` before its Newton iteration. The tables record the type of
+the exception; the class of a row that throws is `throws` in the
+[failure map](@ref standard-failure-map).
 
 The family C, the hole ladder: the class at seed 505 and the number of the seeds 505 to 509 that
 fail, for each ``k``.
 
 | construction | ``k = 1`` | ``k = 2`` | ``k = 4`` | ``k = 8`` |
 |:--|:--|:--|:--|:--|
-| kick–drift projection, positive | `outside` (5/5) | `outside` (5/5) | `outside` (4/5) | `fit` (5/5) |
+| kick–drift projection, positive | `outside` (5/5) | `pass` (1/5) | `outside` (5/5) | `fit` (5/5) |
 | kick–drift projection, represented | `outside` (5/5) | `throws` (5/5) | `throws` (5/5) | `throws` (5/5) |
-| non-separable stages, positive | `outside` (5/5) | `outside` (1/5) | `outside` (3/5) | `outside` (5/5) |
+| non-separable stages, positive | `outside` (5/5) | `fit` (4/5) | `fit` (5/5) | `outside` (5/5) |
 | non-separable stages, represented | `outside` (5/5) | `throws` (5/5) | `throws` (5/5) | `throws` (5/5) |
 | spline-projection redistribution | `throws` (5/5) | `throws` (5/5) | `throws` (5/5) | `throws` (5/5) |
 | gauge rezoning | `outside` (5/5) | `outside` (5/5) | `outside` (5/5) | `outside` (5/5) |
@@ -300,15 +298,15 @@ spline-projection redistribution runs on P at 900 markers only.
 
 | construction | W | C | E | S1 | S2 | S3 | S4 | P1 | P2 |
 |:--|:--|:--|:--|:--|:--|:--|:--|:--|:--|
-| kick–drift projection, positive | `outside` | `outside` | `outside` | `outside` | `pass` | `outside` | `outside` | `outside` | `throws` |
+| kick–drift projection, positive | `outside` | `pass` | `evenness` | `throws` | `evenness` | `throws` | `evenness` | `outside` | `throws` |
 | kick–drift projection, represented | `throws` | `throws` | — | — | — | — | — | — | — |
-| non-separable stages, positive | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `throws` | `throws` |
+| non-separable stages, positive | `outside` | `fit` | `fit` | `throws` | `outside` | `throws` | `outside` | `outside` | `throws` |
 | non-separable stages, represented | `throws` | `throws` | — | — | — | — | — | — | — |
 | spline-projection redistribution | `throws` | `throws` | `outside` | `outside` | `outside` | `outside` | `outside` | `throws` | — |
 | gauge rezoning | `pass` | `outside` | `pass` | `fit` | `pass` | `throws` | `outside` | `outside` | `outside` |
 | canonical transport, positive | `pass` | `pass` | `evenness` | `pass` | `evenness` | `pass` | `evenness` | — | — |
 | canonical transport, represented | `evenness` | `pass` | — | — | — | — | — | — | — |
-| sliced redistribution | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` | `outside` |
+| sliced redistribution | `pass` | `outside` | `outside` | `pass` | `outside` | `pass` | `outside` | `outside` | `outside` |
 | `:grid_lumped` | `pass` | `pass` | `harm` | `pass` | `pass` | `pass` | `pass` | `growth` | `growth` |
 | `:grid_exact`, positive | `pass` | `pass` | `pass` | `pass` | `pass` | `pass` | `pass` | — | — |
 | `:grid_exact`, represented | `pass` | `pass` | — | — | — | — | — | — | — |
@@ -317,22 +315,28 @@ spline-projection redistribution runs on P at 900 markers only.
 
 `tb.csv` gives, for W at 144 markers with the positive density, on each box and for the seed
 sets of seed 0 and of the seeds 0 to 4, the largest rung ``T_b`` at which every construction but
-the spline-projection redistribution passes at every seed of the set. No rung qualifies on any
-box and seed set: the kick–drift projection, the non-separable stages and the sliced
-redistribution fail with `outside` at every rung, on every box, for both seed sets. The table
-gives the other constructions that fail at each rung; "—" marks a rung where only those three
-fail. The entries of the gauge rezoning at ``T = 0`` depend on the platform
-(`KNOWN_ISSUES.md`, K35).
+the spline-projection redistribution passes at every seed of the set; the two references of
+[`REFERENCE_METHODS`](@ref) do not enter it. A rung can pass between failing rungs, and
+``T_b`` is the largest passing rung. The first row of the table gives ``T_b``, "—" where no
+rung qualifies; each other row gives the constructions that fail at its rung, with the class of
+the first failing seed, "—" where none fails.
 
 | ``T`` | ``V = 2.5``, seed 0 | ``V = 2.5``, seeds 0–4 | ``V = 3``, seed 0 | ``V = 3``, seeds 0–4 | ``V = 3.5``, seed 0 | ``V = 3.5``, seeds 0–4 | ``V = 4``, seed 0 | ``V = 4``, seeds 0–4 |
 |:--|:--|:--|:--|:--|:--|:--|:--|:--|
-| 0 | — | gauge rezoning `evenness` | — | — | — | — | — | gauge rezoning `evenness` |
-| 1.25 | gauge rezoning `outside` | gauge rezoning `outside` | gauge rezoning `fit` | gauge rezoning `fit` | gauge rezoning `fit` | gauge rezoning `fit` | gauge rezoning `fit` | gauge rezoning `fit` |
-| 2.5 | — | gauge rezoning `outside` | — | — | — | — | — | gauge rezoning `evenness` |
-| 5 | — | gauge rezoning `evenness` | — | — | — | — | — | gauge rezoning `evenness` |
-| 10 | — | gauge rezoning `outside` | — | — | — | gauge rezoning `evenness` | — | — |
-| 15 | gauge rezoning `outside` | gauge rezoning `outside` | — | — | — | — | gauge rezoning `evenness` | gauge rezoning `evenness` |
-| 25 | — | gauge rezoning `outside` | — | gauge rezoning `fit` | — | gauge rezoning `fit` | — | gauge rezoning `fit` |
+| ``T_b`` | 2.5 | — | 25 | 5 | 25 | 5 | 25 | — |
+| 0 | non-separable stages `fit`, sliced redistribution `evenness` | kick–drift projection `evenness`, non-separable stages `fit`, gauge rezoning `evenness`, sliced redistribution `evenness` | non-separable stages `fit`, sliced redistribution `evenness` | non-separable stages `fit`, sliced redistribution `evenness` | non-separable stages `fit` | non-separable stages `fit` | kick–drift projection `evenness`, non-separable stages `fit` | kick–drift projection `evenness`, non-separable stages `fit`, gauge rezoning `evenness` |
+| 1.25 | gauge rezoning `outside`, sliced redistribution `evenness` | gauge rezoning `outside`, sliced redistribution `evenness` | gauge rezoning `fit`, sliced redistribution `evenness` | gauge rezoning `fit`, sliced redistribution `evenness` | gauge rezoning `fit` | gauge rezoning `fit`, sliced redistribution `evenness` | gauge rezoning `fit` | gauge rezoning `fit` |
+| 2.5 | — | gauge rezoning `outside`, sliced redistribution `evenness` | — | sliced redistribution `evenness` | — | sliced redistribution `evenness` | — | gauge rezoning `evenness`, sliced redistribution `evenness` |
+| 5 | non-separable stages `outside` | non-separable stages `outside`, gauge rezoning `evenness`, sliced redistribution `outside` | — | — | — | — | — | non-separable stages `evenness`, gauge rezoning `evenness` |
+| 10 | non-separable stages `outside` | non-separable stages `outside`, gauge rezoning `outside`, sliced redistribution `outside` | non-separable stages `outside` | non-separable stages `outside`, sliced redistribution `evenness` | — | gauge rezoning `evenness`, sliced redistribution `evenness` | — | non-separable stages `fit` |
+| 15 | non-separable stages `outside`, gauge rezoning `outside`, sliced redistribution `outside` | non-separable stages `outside`, gauge rezoning `outside`, sliced redistribution `outside` | — | sliced redistribution `evenness` | non-separable stages `outside` | non-separable stages `outside`, sliced redistribution `evenness` | gauge rezoning `evenness` | non-separable stages `evenness`, gauge rezoning `evenness`, sliced redistribution `evenness` |
+| 25 | sliced redistribution `outside` | non-separable stages `outside`, gauge rezoning `outside`, sliced redistribution `outside` | — | non-separable stages `outside`, gauge rezoning `fit` | — | kick–drift projection `outside`, non-separable stages `outside`, gauge rezoning `fit` | — | non-separable stages `outside`, gauge rezoning `fit` |
+
+On ``V = 3`` with the seeds 0 to 4, ``T_b`` lies between failing rungs: the rungs 0, 1.25 and
+2.5 below it fail, and so do the rungs 10, 15 and 25 above it. On ``V = 2.5`` with the seeds 0
+to 4 there is no ``T_b``: the gauge rezoning and the sliced redistribution fail at every rung.
+On ``V = 4`` with the seeds 0 to 4 there is no ``T_b``: the gauge rezoning fails at every rung
+but 10, where the non-separable stages fail.
 
 ### Family P
 
@@ -341,21 +345,24 @@ P1 on the lattice of 900 markers with a remap every 40 steps; the run without re
 
 | construction | class | ``\gamma`` with remaps | markers outside the box after the first remap |
 |:--|:--|--:|--:|
-| kick–drift projection | `outside` | 0.0454 | 360 |
-| non-separable stages | `throws` at step 80 | | 380 |
+| kick–drift projection | `outside` | 0.047 | 0 |
+| non-separable stages | `outside` | -0.0474 | 0 |
 | spline-projection redistribution | `throws` at step 40 | | |
 | gauge rezoning | `outside` | 0.0981 | 10 |
-| sliced redistribution | `outside` | -0.02245 | 300 |
+| sliced redistribution | `outside` | 0.0287 | 240 |
 | `:grid_lumped` | `growth` | -0.106 | 0 |
 
-No construction keeps the growth of P1: with a remap every 40 steps, the rate on the window is
-0.0981 or less against 0.2593 without remaps. The spline-projection redistribution throws at
-the first remap, and every other construction leaves markers outside the box ``V = 6`` there;
-the reference `:grid_lumped` keeps every marker in the box and loses the growth. On the sample
-of 900 markers of equal weight the run without remaps does not grow
+The sliced redistribution of P takes as its target box the largest ``|v|`` of the case's markers
+at ``t = 0``, and keeps that box at every remap of the run; its rows here and on P2 hold under
+that condition. No construction keeps the growth of P1: with a remap every 40 steps, the rate on
+the window is 0.0981 or less against 0.2593 without remaps. The spline-projection
+redistribution throws at the first remap; the gauge rezoning and the sliced redistribution leave
+markers outside the box ``V = 6`` after it, and the projection and the non-separable stages
+after a later remap. The reference `:grid_lumped` keeps every marker in the box and loses the
+growth. On the sample of 900 markers of equal weight the run without remaps does not grow
 (``\gamma_{\mathrm{ref}} = -0.0161`` at seed 1), so the failure map judges no rate there: the
 gauge rezoning passes at the seeds 1 to 5 with the rates -0.036–0.005, the sliced
-redistribution leaves markers outside the box with the rates -0.061–0.010, and the projection,
+redistribution leaves markers outside the box with the rates -0.076–0.000, and the projection,
 the non-separable stages and the spline-projection redistribution throw at the first remap.
 
 P2 with ``10^4`` markers at seed 1234 and a remap every 50 steps; the run without remaps grows at
@@ -366,7 +373,7 @@ P2 with ``10^4`` markers at seed 1234 and a remap every 50 steps; the run withou
 | kick–drift projection | `throws` at step 50 | | |
 | non-separable stages | `throws` at step 50 | | |
 | gauge rezoning | `outside` | 0.0459 | 5 |
-| sliced redistribution | `outside` | 0.107 | 1655 |
+| sliced redistribution | `outside` | 0.087 | 0 |
 | `:grid_lumped` | `growth` | 0.042505 | 0 |
 
 The benchmark does not measure why the remaps lose the growth of P1. The hypothesis, for every
@@ -392,12 +399,13 @@ significant digits. A remap that throws has no time of a remap.
 
 | construction | ``N = 16`` | ``N = 144`` | ``N = 576`` | ``N = 900`` |
 |:--|--:|--:|--:|--:|
-| kick–drift projection | 7.0 | 9.9 | 19 | 26 |
-| non-separable stages | 0.027 | 0.16 | 0.58 | 1.2 |
-| spline-projection redistribution | 0.021 | 10 | ``1.8 \cdot 10^{2}`` | `throws` |
-| gauge rezoning | `throws` | 0.0057 | 0.012 | 0.021 |
-| canonical transport | ``7.5 \cdot 10^{-6}`` | ``2.2 \cdot 10^{-5}`` | ``5.3 \cdot 10^{-5}`` | ``7.6 \cdot 10^{-5}`` |
-| sliced redistribution | ``2.9 \cdot 10^{-5}`` | 0.0019 | 0.034 | 0.092 |
+| kick–drift projection | 10 | 14 | 25 | 30 |
+| non-separable stages | 0.033 | 0.21 | 0.85 | 1.2 |
+| spline-projection redistribution | 0.027 | 14 | ``1.9 \cdot 10^{2}`` | `throws` |
+| gauge rezoning | `throws` | 0.016 | 0.024 | 0.033 |
+| canonical transport | ``1.1 \cdot 10^{-5}`` | ``2.7 \cdot 10^{-5}`` | ``5.8 \cdot 10^{-5}`` | ``7.6 \cdot 10^{-5}`` |
+| sliced redistribution | ``3.4 \cdot 10^{-5}`` | 0.017 | 0.036 | 0.095 |
 
-The gauge rezoning throws at 16 markers, where its Schur matrix is singular at every seed
-(`KNOWN_ISSUES.md`, K35).
+The gauge rezoning throws at 16 markers: a node of its grid holds no marker, and the gauge
+rezoning refuses the constraint of zero scale at that empty node with an `ArgumentError`, as on
+the [failure map](@ref standard-failure-map).
