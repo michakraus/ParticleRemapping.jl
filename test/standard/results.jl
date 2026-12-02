@@ -962,15 +962,22 @@ const BASIC_LINKS = ("projection/index.md" => ["basic-projection"],
         qlo, qhi = split(basic_range(lo, hi), '–')
         @test agrees(lo, qlo) && agrees(hi, qhi)
     end
+    # `docs/make.jl` and the overviews with LF and with CRLF line ends
+    function lf_crlf(file)
+        lf = replace(read(file, String), "\r\n" => "\n")
+        (lf, replace(lf, "\n" => "\r\n"))
+    end
     # the page follows the standard experiments in Foundations
-    make = split(read(joinpath(DOCS, "..", "make.jl"), String), r"\r?\n")
-    i = findfirst(l -> occursin("\"Standard experiments\" => \"standard.md\"", l), make)
-    @test strip(make[i + 1]) == "\"One example, every method\" => \"basic.md\""
-    @test count(l -> occursin("\"basic.md\"", l), make) == 1
+    for text in lf_crlf(joinpath(DOCS, "..", "make.jl"))
+        make = split(text, r"\r?\n")
+        i = findfirst(l -> occursin("\"Standard experiments\" => \"standard.md\"", l), make)
+        @test strip(make[i + 1]) == "\"One example, every method\" => \"basic.md\""
+        @test count(l -> occursin("\"basic.md\"", l), make) == 1
+    end
     # each overview links to its sections once, between its example heading and its first
     # example block, and to no other section of the page
-    for (overview, links) in BASIC_LINKS
-        text = read(joinpath(DOCS, overview), String)
+    for (overview, links) in BASIC_LINKS, text in lf_crlf(joinpath(DOCS, overview))
+
         lines = split(text, r"\r?\n")
         h = findfirst(l -> startswith(l, "## ") && occursin("Example", l), lines)
         e = findnext(startswith("```@example"), lines, h)

@@ -84,22 +84,27 @@ end
         s = case_method(key, case)
         @test s isa ShiftedRemap && s.L == 2π && s.shift == s.L / 2
         result = remap(s, case.markers)
+        @test all(x -> -s.L / 2 <= x < s.L / 2, result.markers.x)
         states = remap_states(s, case.markers, result)
         inner = remap_states(s.method, shifted(s, case.markers), shifted(s, result))
         shifted_stages_ok(s, states, inner, case.markers, result.markers)
         # the inner states lie on [0, L), so the shift back moves some of them
         @test any(st -> any(>=(π), st.markers.x), inner)
     end
-    # a shift other than L/2, at which a shift by `-shift` in place of `+shift` gives other states
+    # a shift other than L/2, at which a shift by `-shift` in place of `+shift` gives other
+    # states, on markers whose mass is not the mass 1.2 of the wave cases
     s = ShiftedRemap(case_method(:spline, case).method, 1.0, 2π)
-    result = remap(s, case.markers)
+    mk = Markers(case.markers.x, case.markers.v, case.markers.w; m = 2.5)
+    result = remap(s, mk)
+    @test result.markers.m == 2.5
     for (outer, inner) in (
-        (remap_states(s, case.markers, result),
-        remap_states(s.method, shifted(s, case.markers), shifted(s, result))),
-        (remap_frames(s, case.markers, result; frames_per_stage = 3, hold = 1),
-        remap_frames(s.method, shifted(s, case.markers), shifted(s, result);
+        (remap_states(s, mk, result),
+        remap_states(s.method, shifted(s, mk), shifted(s, result))),
+        (remap_frames(s, mk, result; frames_per_stage = 3, hold = 1),
+        remap_frames(s.method, shifted(s, mk), shifted(s, result);
             frames_per_stage = 3, hold = 1)))
-        shifted_stages_ok(s, outer, inner, case.markers, result.markers)
+        shifted_stages_ok(s, outer, inner, mk, result.markers)
+        @test all(st -> st.markers.m == 2.5, outer)
     end
 end
 

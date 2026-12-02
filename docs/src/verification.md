@@ -45,10 +45,10 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
 | gauge rezoning and canonical transport | 7 | 526 |
 | Hamiltonian particle projection, group `core` | 9 | 606 |
 | Hamiltonian particle projection, group `slow` | 2 | 371 |
-| standard experiments, group `slow` | 1 | 439 |
+| standard experiments, group `slow` | 1 | 445 |
 | spline-projection redistribution | 8 | 190 |
 | sliced redistribution | 11 | 315 |
-| **total** | **48** | **2635** |
+| **total** | **48** | **2641** |
 
 ## The common layer and the foundations
 
@@ -205,20 +205,23 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   redistribution, of 16 markers, with the quoting rule above; its sentences on `T_b`, on the
   spline-projection redistribution at 144 markers and on the represented density against the
   committed tables; one section per construction of [`STANDARD_METHODS`](@ref), in their order,
-  each with its case, its figure and its video, the positions drawn on ``[-\pi, \pi)``; the cut
-  of the page at `\r?\n`, on a copy with CRLF line ends; its line in `docs/make.jl`; and the
-  one link of each overview's example to its sections.
+  each with its case, its figure and its video, the positions drawn on ``[-\pi, \pi)``; its line
+  in `docs/make.jl`; and the one link of each overview's example to its sections. The page,
+  `docs/make.jl` and the overviews are cut at `\r?\n`, each also on a copy with CRLF line ends.
 - **`test/standard.jl`** (group `slow`): the [standard experiments](@ref standard-experiments):
   the densities (normalisation, constancy along the discrete characteristics, the cut of the
   represented one), the repeated sliced remaps, the refusal of an unknown construction by
   [`standard_method`](@ref), and that every name that `src/standard.jl` imports explicitly is
-  used by the code of the standard experiments and the test set. The stages and the frames of a
-  [`ShiftedRemap`](@ref) on `wave_case(; N = 16, T = 5)`, at the shift `L/2` of
-  [`case_method`](@ref) and at the shift 1: those of its method on the shifted
-  markers, shifted back into ``[-\pi, \pi)``, with the count, the labels, the velocities and
-  the weights of its method, the first and the last at the markers before and after the remap,
-  and the keywords of `remap_frames` passed to its method; markers that are not the input of the
-  remap reach the check of the projection, and the spline-projection redistribution takes them.
+  used by the code of the standard experiments and the test set. The testsets *the states of a
+  shifted remap*, *the frames of a shifted remap follow its method with the keywords passed on*
+  and *a shifted remap leaves markers that are not its input to its method* check a
+  [`ShiftedRemap`](@ref) on `wave_case(; N = 16, T = 5)`: the positions after its remap in
+  ``[-\pi, \pi)``, and its stages and frames, at the shift `L/2` of [`case_method`](@ref) and,
+  with the mass 2.5, at the shift 1: those of its method on the shifted markers, shifted back
+  into ``[-\pi, \pi)``, with the count, the labels, the velocities, the weights and the mass of
+  its method, the first and the last at the markers before and after the remap, and the
+  keywords of `remap_frames` passed to its method; markers that are not the input of the remap
+  reach the check of the projection, and the spline-projection redistribution takes them.
   `scripts/standard/standard_experiments.jl` prints and checks the outcomes of the repeated
   remaps of the projection maps that the projection page quotes.
 - **`test/quality/aqua.jl`** and **`test/quality/explicit_imports.jl`**: `Aqua.test_all`, and

@@ -34,33 +34,29 @@ function ShiftedRemap(method::AbstractRemap, shift::Real, L::Real)
         method, promote(float(shift), float(L))...)
 end
 
-function remap(s::ShiftedRemap, mk::Markers)
-    r = remap(s.method, Markers(mod.(mk.x .+ s.shift, s.L), mk.v, mk.w; m = mk.m))
-    after = r.markers
-    RemapResult(
-        Markers(periodic_wrap.(after.x .- s.shift, s.L / 2), after.v, after.w;
-            m = after.m), r.info)
-end
-
-# The markers `mk` of a remap on `[−L/2, L/2)` shifted into `[0, L)` as `remap` shifts them, and
-# the state `st` of `s.method` shifted back into `[−L/2, L/2)`.
+# The markers `mk` on `[−L/2, L/2)` shifted by `s.shift` into `[0, L)`, and the markers `mk` of
+# `s.method` on `[0, L)` shifted back into `[−L/2, L/2)`.
 function _shift_in(s::ShiftedRemap, mk::Markers)
     Markers(mod.(mk.x .+ s.shift, s.L), mk.v, mk.w; m = mk.m)
 end
-function _shift_out(s::ShiftedRemap, st::RemapStage)
-    mk = st.markers
-    RemapStage(Markers(periodic_wrap.(mk.x .- s.shift, s.L / 2), mk.v, mk.w; m = mk.m),
-        st.label)
+function _shift_out(s::ShiftedRemap, mk::Markers)
+    Markers(periodic_wrap.(mk.x .- s.shift, s.L / 2), mk.v, mk.w; m = mk.m)
+end
+
+function remap(s::ShiftedRemap, mk::Markers)
+    r = remap(s.method, _shift_in(s, mk))
+    RemapResult(_shift_out(s, r.markers), r.info)
 end
 
 function remap_states(s::ShiftedRemap, before::Markers, result::RemapResult)
     inner = RemapResult(_shift_in(s, result.markers), result.info)
-    [_shift_out(s, st) for st in remap_states(s.method, _shift_in(s, before), inner)]
+    [RemapStage(_shift_out(s, st.markers), st.label)
+     for st in remap_states(s.method, _shift_in(s, before), inner)]
 end
 
 function remap_frames(s::ShiftedRemap, before::Markers, result::RemapResult; kwargs...)
     inner = RemapResult(_shift_in(s, result.markers), result.info)
-    [_shift_out(s, st)
+    [RemapStage(_shift_out(s, st.markers), st.label)
      for st in remap_frames(s.method, _shift_in(s, before), inner; kwargs...)]
 end
 

@@ -200,6 +200,9 @@ spline-projection redistribution runs on 16 markers, every other construction on
 | canonical transport | 144 | `pass` | 0 of 5 | 0 | 2.38 (2.32–2.53) | 0.750 (0.72–0.86) |
 | sliced redistribution | 144 | `pass` | 0 of 5 | 0 | 2.37 (2.37–2.62) | 0.984 (0.95–1.06) |
 
-A single value is quoted with three significant digits, and with more where three would leave it
-within a tenth of a unit of its last digit from a rounding boundary; a range is quoted to the
-decimal of the second significant digit of its width.
+The numbers follow the [quoting rule](@ref projection-experiments) of the manual. A single value
+is quoted with three significant digits, and with more where three would leave it within a tenth
+of a unit of its last digit from a rounding boundary; it does not move at these digits with the
+positions moved by ``10^{-13}`` relative and on Julia 1.13 and 1.14, and a value that moves is
+quoted as its range over the seeds only. A range is quoted to the decimal of the second
+significant digit of its width.
