@@ -125,6 +125,8 @@
   `(; initial, markers, density, L, V, m, N)` as the other two examples, and an argument that
   `wave_case` or `StandardCase` refuses throws their `ArgumentError`. Tests:
   `test/projection_examples.jl`.
+- `KNOWN_ISSUES.md`: K43 (the positive density of W, and so the density of `wave_example`, is
+  `NaN` for `|v|` above about `1.34e154`).
 - Interactive Vue/SVG algorithm player for the four overview pages: `svg_player_json`
   (`src/common/svg.jl`) serialises stage states, overlays, targets, radii and normalised `#rrggbb`
   colours to strict UTF-8 JSON with input validation; `write_algorithm_player`

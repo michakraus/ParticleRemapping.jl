@@ -568,3 +568,16 @@
 - **kind:** missing test
 - **found:** 2026-11-29; "No test asserts a wall time" of the requirement *The tests, the quality
   files and the second Julia*
+
+### K43 · The positive density of W is `NaN` for `|v|` above about `1.34e154`
+
+- **location:** `src/standard.jl:113`
+- **problem:** `vv^2` overflows to `Inf` and `exp(-vv^2 / 1.4)` underflows to `0`, so `f₀` of
+  `electric_wave_density(…; variant = :positive)` is `Inf · 0 = NaN` for `|v|` above about
+  `1.34e154`, and the characteristic throws a `DomainError` in `sin` near `floatmax`; the
+  density of `wave_case` and of `wave_example` inherits both, far outside the boxes of every run.
+- **evidence:** on macOS with Julia 1.13.4, `wave_case().positive(1.0, v)` and
+  `wave_example().density(1.0, v)` both give `0.0` at `v = 1e150`, `NaN` at `v = 1e155`, `1e160`
+  and `1e300`, and throw `DomainError` at `v = 3e307` and `1e308`.
+- **kind:** found late
+- **found:** 2026-12-02; the docstring of `wave_example` (the critics of its pull request)

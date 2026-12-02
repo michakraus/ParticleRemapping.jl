@@ -99,8 +99,9 @@ remaps. `initial` holds the markers of the same run at `T = 0`, before the push,
 same way.
 
 The scalar `density(x, v) = positive(periodic_wrap(x − π, π), v)` is the positive density of
-the case (see [`case_density`](@ref)) on the shifted positions. It is defined at every real `x`
-and `v`, inside the box or not, and is periodic in `x` with the period `2π`. The represented
+the case (see [`case_density`](@ref)) on the shifted positions. It is defined outside the box
+too, and is periodic in `x` with the period `2π`; as the positive density of the case, it is
+`NaN` for `|v|` above about `1e154` and throws a `DomainError` near `floatmax`. The represented
 density of the case is not the example's: with it, the projection throws on `W(144, 5)` at each
 of the 5 seeds of the standard test set. The box is `L = 2π` and `V = Float64(V)`, the mass
 `m = 1.2` and `N` the number of markers.
