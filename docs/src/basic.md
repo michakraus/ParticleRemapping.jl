@@ -204,5 +204,7 @@ The numbers follow the [quoting rule](@ref projection-experiments) of the manual
 is quoted with three significant digits, and with more where three would leave it within a tenth
 of a unit of its last digit from a rounding boundary; it does not move at these digits with the
 positions moved by ``10^{-13}`` relative and on Julia 1.13 and 1.14, and a value that moves is
-quoted as its range over the seeds only. A range is quoted to the decimal of the second
-significant digit of its width.
+quoted as its range over the seeds only. The rule quotes as a range the numbers of a fit that
+ends on its budget and of the spline-projection redistribution where they move; the values at
+seed 0 of this page do not move at their digits, and so are quoted as single values. A range is
+quoted to the decimal of the second significant digit of its width.
