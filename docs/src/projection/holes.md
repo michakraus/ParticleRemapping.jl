@@ -46,7 +46,12 @@ test `test/projection/experiments/hole_filling.jl` checks each of them. A number
 ends on the stationarity test is quoted with its digits. A number of any other fit is quoted with
 its digits where, with the targets moved by ``10^{-13}`` relative and on Julia 1.13 and 1.14, it
 does not move at these digits and stays at least a tenth of a unit of its last digit from a
-rounding boundary; otherwise it is quoted as the range over these runs. The rows "seeded" start
+rounding boundary; otherwise it is quoted as the range over these runs. The weight-dependent
+fit at ``x_h = \pi`` from ``\theta = 0`` reaches a mirror-symmetric saddle, and whether it leaves
+the saddle depends on the rounding (item 2): its row gives the range over GeometricSolvers 0.1.0
+and 0.1.1 where it leaves the saddle, and the row "at the saddle" the numbers where it ends
+there. The row of control A at ``x_h = \pi`` gives the range over Linux (x86-64) and macOS
+(aarch64), where its fit ends at different points. The rows "seeded" start
 at ``\theta_0 = 10^{-3} \, \mathrm{randn}`` and give the range over the seeds 101 to 105
 (item 2).
 
@@ -55,9 +60,10 @@ at ``\theta_0 = 10^{-3} \, \mathrm{randn}`` and give the range over the seeds 10
 | before | 2.75 | 0.00 | | | 2.75 | 0.00 | | |
 | targets | 1.58 | 0.86 | | | 1.58 | 0.86 | | |
 | ``\theta = 0``, reweighting only | 1.84 | 0.51 | 1 | | 1.88 | 0.47 | 1 | |
-| weight-dependent | 1.43 | 0.90 | 0.258 | `MAXITERS` | 1.81 | 0.47 | 0.927 | `SUCCESS`, stationary (saddle) |
+| weight-dependent | 1.43 | 0.90 | 0.258 | `MAXITERS` | 1.40–1.42 | 0.93–1.06 | 0.317–0.330 | `MAXITERS` |
+| weight-dependent, at the saddle | | | | | 1.81 | 0.47 | 0.927 | `SUCCESS`, stationary |
 | weight-dependent, seeded | | | | | 1.35–1.45 | 0.97–1.06 | 0.285–0.333 | `MAXITERS` |
-| control A | 1.67 | 0.66 | 0.834–0.835 | `MAXITERS` | 1.58 | 0.90 | 0.694 | `MAXITERS` |
+| control A | 1.67 | 0.66 | 0.834–0.835 | `MAXITERS` | 1.57–1.65 | 0.81–0.90 | 0.694–0.704 | `MAXITERS` |
 | control A, seeded | | | | | 1.49–1.61 | 0.81–0.90 | 0.654–0.711 | `MAXITERS` |
 | control B | 1.84 | 0.62 | 0.699 | `MAXITERS` | 1.88 | 0.55 | 0.972 | `SUCCESS`, stationary |
 | control B, seeded | | | | | 1.51–1.98 | 0.62–0.78 | 0.749–0.937 | `MAXITERS` or `SUCCESS`, stationary |
@@ -74,9 +80,10 @@ and the residual after the correction is at most ``8.5 \cdot 10^{-14}``.
 |  | ``x_h = \pi/2``: charge | disk | fill | ``\max\lvert\ln\rvert`` | ``x_h = \pi``: charge | disk | fill | ``\max\lvert\ln\rvert`` |
 |:--|--:|--:|--:|--:|--:|--:|--:|--:|
 | ``\theta = 0`` | ``9.1 \cdot 10^{-3}`` | 1.84 | 0.51 | 0.014 | ``4.2 \cdot 10^{-3}`` | 1.91 | 0.47 | 0.008 |
-| weight-dependent | ``8.9 \cdot 10^{-2}`` | 1.48 | 0.78 | 0.175–0.176 | ``4.2 \cdot 10^{-3}`` | 1.84 | 0.47 | 0.008 |
+| weight-dependent | ``8.9 \cdot 10^{-2}`` | 1.48 | 0.78 | 0.175–0.176 | ``4.4 \cdot 10^{-2}``–``5.6 \cdot 10^{-2}`` | 1.37–1.48 | 0.74–0.82 | 0.136–0.165 |
+| weight-dependent, at the saddle | | | | | ``4.2 \cdot 10^{-3}`` | 1.84 | 0.47 | 0.008 |
 | weight-dependent, seeded | | | | | ``5.6 \cdot 10^{-2}``–``6.2 \cdot 10^{-2}`` | 1.32–1.41 | 0.74–0.78 | 0.153–0.168 |
-| control A | ``2.7 \cdot 10^{-2}`` | 1.66 | 0.70 | 0.057 | ``4.9 \cdot 10^{-2}`` | 1.59 | 0.55 | 0.107 |
+| control A | ``2.7 \cdot 10^{-2}`` | 1.66 | 0.70 | 0.057 | ``4.3 \cdot 10^{-2}``–``4.9 \cdot 10^{-2}`` | 1.58–1.68 | 0.55 | 0.095–0.108 |
 | control A, seeded | | | | | ``4.5 \cdot 10^{-2}``–``5.2 \cdot 10^{-2}`` | 1.50–1.74 | 0.50–0.55 | 0.102–0.116 |
 | control B | ``2.8 \cdot 10^{-2}`` | 1.83 | 0.47 | 0.061–0.062 | ``4.2 \cdot 10^{-3}`` | 1.86 | 0.47 | 0.008 |
 | control B, seeded | | | | | ``1.6 \cdot 10^{-2}``–``2.1 \cdot 10^{-2}`` | 1.45–1.96 | 0.46–0.78 | 0.047–0.071 |
@@ -91,18 +98,22 @@ The results are:
    and the fill ``0.90``. Control B leaves the empty disk at the value of the reweighting alone.
 2. At ``x_h = \pi``, a point with ``\partial_x W = 0``, the ``\pm v`` coupling of the [stage
    Jacobians](@ref projection-stage-jacobians) makes the fit of the weight-dependent map from
-   ``\theta = 0`` lead to a mirror-symmetric saddle of its objective, and the map leaves the hole
-   open (``1.81`` and ``0.47``). On a released Julia the fit ends there on the stationarity test
-   (`SUCCESS`); on a Julia with a prerelease tag it ends there on the stationarity test or on
-   `LINESEARCH_FAILED`, with the same numbers (`KNOWN_ISSUES.md`, K17). The
-   kicks and drifts fill the hole once the fit breaks the symmetry: from the starts
+   ``\theta = 0`` lead to a mirror-symmetric saddle of its objective, where the map leaves the
+   hole open (``1.81`` and ``0.47``, row "at the saddle"). Whether the fit leaves the saddle
+   depends on the rounding: with GeometricSolvers 0.1.0 and 0.1.1 it leaves it on Julia 1.13.4
+   in some runs and ends on `MAXITERS` with the hole filled (empty disk ``1.40`` to ``1.42``,
+   fill ``0.93`` to ``1.06``, after the 40 iterations, not at a minimum); in other runs, on the
+   same Julia, it ends on the saddle on the stationarity test (`SUCCESS`), and on a Julia with a
+   prerelease tag also on `LINESEARCH_FAILED`, with the same numbers (`KNOWN_ISSUES.md`, K17).
+   The kicks and drifts fill the hole once the fit breaks the symmetry: from the starts
    ``\theta_0 = 10^{-3} \, \mathrm{randn}`` of the seeds 101 to 105 (row "seeded", the range over
    the five seeds), the fit ends on `MAXITERS`, and after the 40 iterations, not at a minimum, the
    empty disk is ``1.35`` to ``1.45`` and the fill ``0.97`` to ``1.06``. No hole opens at
    ``-v``: the empty disk of the mirror ellipse around ``(\pi, -1.2)`` is ``0.76`` to ``0.87``.
    From ``\theta = 0`` the fit of control B ends on the stationarity test as well, with the empty
    disk of the reweighting alone (``1.88``), while control A leaves the saddle and ends on
-   `MAXITERS` with empty disk ``1.58``, fill ``0.90`` and objective ``0.694``; from the seeded
+   `MAXITERS` with empty disk ``1.57`` to ``1.65``, fill ``0.81`` to ``0.90`` and objective
+   ``0.694`` to ``0.704`` (the range over Linux and macOS); from the seeded
    starts their empty disks are ``1.49`` to ``1.61`` and ``1.51`` to ``1.98``, and their fills
    ``0.81`` to ``0.90`` and ``0.62`` to ``0.78``. Control A ends on `MAXITERS` for every seed,
    control B on the stationarity test for three of the five seeds and on `MAXITERS` for the other
@@ -118,12 +129,13 @@ The results are:
    ``0.18``, ``0.13`` and ``0.22``. By the [reweighting](@ref projection-final-reweighting), the
    velocities inherit errors of the same size.
 6. At ``x_h = \pi`` the non-separable map fills the hole from ``\theta = 0``, with the empty disk
-   ``1.51`` to ``1.52`` and the fill ``0.93`` to ``0.94``, where the kicks and drifts give
-   ``1.81`` and ``0.47`` at the saddle and ``1.35`` to ``1.45`` and ``0.97`` to ``1.06`` from the
-   seeded starts: at this point with ``\partial_x W = 0`` the ``\pm v`` coupling makes their fit
-   from ``\theta = 0`` lead to a mirror-symmetric saddle, and they fill the hole once the fit
-   breaks the symmetry. The non-separable stages do not have the ``\pm v`` coupling, and their
-   fit from ``\theta = 0`` ends on `LINESEARCH_FAILED` with the hole filled. Control C does not
+   ``1.51`` to ``1.52`` and the fill ``0.93`` to ``0.94``. The kicks and drifts give ``1.81`` and
+   ``0.47`` where their fit ends on the saddle, ``1.40`` to ``1.42`` and ``0.93`` to ``1.06`` where
+   it leaves the saddle, and ``1.35`` to ``1.45`` and ``0.97`` to ``1.06`` from the seeded starts:
+   at this point with ``\partial_x W = 0`` the ``\pm v`` coupling makes their fit from
+   ``\theta = 0`` lead to a mirror-symmetric saddle, and they fill the hole once the fit leaves
+   it. The non-separable stages do not have the ``\pm v`` coupling, and their fit from
+   ``\theta = 0`` ends on `LINESEARCH_FAILED` with the hole filled. Control C does not
    fill the hole (``2.04`` and ``0.54`` to ``0.55``), so the filling comes from the dependence of
    ``\phi_s`` on ``w``, as the proposition on [non-separable stages](@ref projection-nonseparable)
    states. At ``x_h = \pi/2`` the non-separable map fills the hole as well (``1.56`` and
@@ -141,8 +153,8 @@ The results are:
    columns of the hole: up to ``9 \%`` of ``\max_i \rho_i`` for the weight-dependent and the
    non-separable map. The charge-conserving reweighting removes it and changes the weights by up
    to ``16 \%``; the velocities ``p / (m w')`` change by the inverse factor, and the fill drops
-   to between ``0.70`` and ``0.78``. For these two maps the empty disk changes by less than
-   ``0.06`` with the correction. At ``\theta = 0`` the correction changes the weights by
+   to between ``0.70`` and ``0.82``. For these two maps the empty disk changes by less than
+   ``0.07`` with the correction. At ``\theta = 0`` the correction changes the weights by
    at most ``1.4 \%``.
 
 The figures below run the experiment with the weight-dependent map, the non-separable map and

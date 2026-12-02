@@ -22,24 +22,29 @@
 - **kind:** upstream
 - **found:** 2026-11-20
 
-### K17 · On a prerelease Julia or downgraded dependencies, the saddle fit of the hole-filling experiment does not always end stationary
+### K17 · The saddle fit of the hole-filling experiment leaves the saddle in some runs and ends there in others
 
 - **location:** `test/projection/experiments/hole_filling.jl` and
-  `scripts/projection/hole_filling.jl`, `accepted_codes`
+  `scripts/projection/hole_filling.jl`, `accepted_codes` and `quoted_numbers`
 - **problem:** the weight-dependent fit of the hole-filling experiment from `θ = 0` at `x_h = π`
-  ends on the mirror-symmetric saddle with `SUCCESS` and `stationary` on Julia 1.13.4 with latest
-  compatible dependencies. On nightly builds it ends there with `SUCCESS` and `stationary` on some
-  builds and after 2 iterations with `LINESEARCH_FAILED` on others, at the quoted numbers in both
-  cases; under `Downgrade` (`ForwardDiff v1.4.0`, `SimpleSplines v0.5.0`, `GeometricSolvers
-  v0.1.0`) it leaves the saddle and descends to `empty = 1.41`, `fill = 0.94`, `objective = 0.317`
-  (`MAXITERS`), matching the seeded runs; with
-  `LINESEARCH_FAILED` the stationarity ratio is `4.03e-5` against the bound `1e-8`. The outcome
-  changes from build to build on one CPU, so it is rounding at the saddle. The test and the script
-  check the numbers of this row on every Julia; on a Julia with a prerelease tag they accept
-  `SUCCESS, stationary` or `LINESEARCH_FAILED` as its return code, and they check the stationarity
-  ratio where the fit ends stationary. Reported as
+  reaches the mirror-symmetric saddle, and whether it leaves it changes from run to run on one
+  Julia with one set of dependencies. With GeometricSolvers 0.1.0, ForwardDiff 1.5.0 and
+  SimpleSolvers 0.14.4 on Julia 1.13.4, it leaves the saddle in the job "Julia 1" of CI run
+  46667238974 and ends on `MAXITERS` with `empty = 1.41`, `fill = 0.94`, `objective = 0.317`, and
+  it ends on the saddle with `SUCCESS` and `stationary` in the job "Julia min" of the same run; with
+  GeometricSolvers 0.1.1 it leaves the saddle in the job "Julia min" of CI run 46826643193
+  (`1.42`, `1.05`, `0.330`, `MAXITERS`). On a Julia with a prerelease tag it ends on the saddle
+  with `SUCCESS` and `stationary` on some builds and after 2 iterations with `LINESEARCH_FAILED`
+  on others, at the saddle numbers in both cases; with `LINESEARCH_FAILED` the stationarity ratio
+  is `4.03e-5` against the bound `1e-8`. Under `Downgrade` (`ForwardDiff v1.4.0`, `SimpleSplines
+  v0.5.0`, `GeometricSolvers v0.1.0`) it leaves the saddle. The outcome changes from build to
+  build and from job to job, so it is rounding at the saddle. The test and the script accept
+  `MAXITERS` with the numbers of the row "weight-dependent" or `SUCCESS, stationary` with the
+  numbers of the row "at the saddle", and on a Julia with a prerelease tag also
+  `LINESEARCH_FAILED` with the saddle numbers; they check the stationarity ratio where the fit
+  ends stationary. Reported as
   [JuliaGNI/GeometricSolvers.jl#124](https://github.com/JuliaGNI/GeometricSolvers.jl/issues/124);
-  the entry can go when GeometricSolvers keeps the saddle stationary there.
+  the entry can go when the outcome at the saddle no longer changes between runs.
 - **evidence:** CI run 45653025090, job "Julia nightly - ubuntu-latest", on commit `cad5bb8`:
   ```
   hole table, x_h = 3.1416, weight_dependent: 1.807122024142029 0.4678362573099415 0.9265457135502585 0.004241059149177599 1.844606460379962 0.4678362573099415 0.007980562889722034, LINESEARCH_FAILED
@@ -53,6 +58,12 @@
   45789972016 on commit `839eae5`:
   ```
   hole table, x_h = 3.1416, weight_dependent: 1.807122024143528 0.4678362573099415 0.9265457135502759 0.00424105914917651 1.8446064603808374 0.4678362573099415 0.00798056288963116, SUCCESS, stationary
+  ```
+  CI run 46667238974 on commit `c62d112`, Julia 1.13.4 and GeometricSolvers v0.1.0 in both
+  jobs, "Julia 1" and "Julia min":
+  ```
+  hole table, x_h = 3.1416, weight_dependent: 1.40997481989579 0.935672514619883 0.3174795820694085 0.04421246463238389 1.470031115876277 0.8187134502923976 0.13647915622576898, MAXITERS
+  hole table, x_h = 3.1416, weight_dependent: 1.8071220241426358 0.4678362573099415 0.9265457135502764 0.0042410591491773815 1.844606460380385 0.4678362573099415 0.007980562889671226, SUCCESS, stationary
   ```
 - **kind:** upstream
 - **found:** 2026-11-25
