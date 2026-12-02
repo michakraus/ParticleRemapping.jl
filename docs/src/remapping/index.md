@@ -107,6 +107,9 @@ page gives both in full, each with a worked example.
 
 ## Example
 
+The page *One example, every method* remaps the basic example of the standard test set with the
+[gauge rezoning](@ref basic-gauge) and with the [canonical transport](@ref basic-transport).
+
 ### Gauge rezoning
 
 The standard example of the gauge rezoning is [`gauge_rezoning_setup`](@ref): ``N = 6400``

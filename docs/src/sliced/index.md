@@ -93,7 +93,9 @@ The standard example is [`sliced_stages_example`](@ref): ``12 \times 10`` marker
 [long-time run](@ref sliced-long-time), pushed by 500 steps of the two-wave field to ``T = 25``
 and remapped by [`SlicedQuantileRemap`](@ref) with ``B_v = 5`` velocity and ``B_x = 12`` position
 slices (the other parameters at their defaults). The figure shows the markers before and after the
-remap, coloured and sized by weight; the positions are wrapped into ``[-\pi, \pi)``:
+remap, coloured and sized by weight; the positions are wrapped into ``[-\pi, \pi)``. The page
+[One example, every method](@ref basic-sliced) remaps the basic example of the standard test set
+with the sliced redistribution.
 
 ```@example sliced-overview
 using ParticleRemapping, CairoMakie

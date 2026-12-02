@@ -184,6 +184,17 @@
   the full run that the pages quote are in `docs/src/assets/standard/`, and
   `test/standard/results.jl` (group `slow`) checks every quoted number at its place on the page
   against them and runs the fast subset again against the committed summary.
+- The page *One example, every method* (`docs/src/basic.md`), in *Foundations* after the
+  standard experiments: the basic example `wave_case(; N = 144, T = 5)` of the standard test set
+  remapped by every construction of `STANDARD_METHODS` through `case_method`, each with a figure
+  before and after the remap and a video of its stages; the spline-projection redistribution
+  runs on `wave_case(; N = 16, T = 5)`, the largest size at which it passes on this rung. A table
+  gives the measures of each construction from the committed summary of the full run, and the
+  example section of each chapter's overview links to its section. `remap_states` and
+  `remap_frames` gain methods for `ShiftedRemap`: the states or the frames of its method on the
+  shifted markers, shifted back into `[−L/2, L/2)`, with the keywords of `remap_frames` passed
+  to the method. Tests: `test/standard.jl` and the testset *the basic page follows the committed
+  tables* of `test/standard/results.jl`.
 
 ### Fixed
 

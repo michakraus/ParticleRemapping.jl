@@ -114,7 +114,9 @@ projection, and the fit ends after its budget of ``20`` iterations, with the ret
 ``\theta = 0``, the return code of the fit, the number of iterations, and the relative changes of
 the total momentum and the total weight. The same example gives the figures `projection-remap.pdf`,
 `projection-stages.pdf` and the animation `projection-stages.mp4` of
-`scripts/projection/make_figures.jl`.
+`scripts/projection/make_figures.jl`. The page
+[One example, every method](@ref basic-projection) remaps the basic example of the standard test
+set with the kick–drift map.
 
 ```@example projection-index
 using ParticleRemapping, CairoMakie, Random

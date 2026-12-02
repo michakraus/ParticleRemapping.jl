@@ -15,6 +15,13 @@ The remap `method` of a construction on `[0, L)`, applied to markers on `[−L/2
 positions are shifted by `shift` into `[0, L)` before the remap and back into `[−L/2, L/2)`
 after it. The velocities and the weights are those of `method`. `remap` returns the `info` of
 `method`.
+
+[`remap_states`](@ref) and [`remap_frames`](@ref) shift the markers before the remap and the
+markers of its result into `[0, L)` as `remap` shifts them, take the states or the frames of
+`method` on them (the keywords of `remap_frames` go to `method` unchanged), and shift the
+positions of each back into `[−L/2, L/2)`; the velocities, the weights, the mass, the labels and
+the number of the states or the frames are those of `method`. They add no check of their own:
+markers that are not the input of the remap reach the check of `method`, where it has one.
 """
 struct ShiftedRemap{M <: AbstractRemap, T <: Real} <: AbstractRemap
     method::M
@@ -27,12 +34,30 @@ function ShiftedRemap(method::AbstractRemap, shift::Real, L::Real)
         method, promote(float(shift), float(L))...)
 end
 
+# The markers `mk` on `[−L/2, L/2)` shifted by `s.shift` into `[0, L)`, and the markers `mk` of
+# `s.method` on `[0, L)` shifted back into `[−L/2, L/2)`.
+function _shift_in(s::ShiftedRemap, mk::Markers)
+    Markers(mod.(mk.x .+ s.shift, s.L), mk.v, mk.w; m = mk.m)
+end
+function _shift_out(s::ShiftedRemap, mk::Markers)
+    Markers(periodic_wrap.(mk.x .- s.shift, s.L / 2), mk.v, mk.w; m = mk.m)
+end
+
 function remap(s::ShiftedRemap, mk::Markers)
-    r = remap(s.method, Markers(mod.(mk.x .+ s.shift, s.L), mk.v, mk.w; m = mk.m))
-    after = r.markers
-    RemapResult(
-        Markers(periodic_wrap.(after.x .- s.shift, s.L / 2), after.v, after.w;
-            m = after.m), r.info)
+    r = remap(s.method, _shift_in(s, mk))
+    RemapResult(_shift_out(s, r.markers), r.info)
+end
+
+function remap_states(s::ShiftedRemap, before::Markers, result::RemapResult)
+    inner = RemapResult(_shift_in(s, result.markers), result.info)
+    [RemapStage(_shift_out(s, st.markers), st.label)
+     for st in remap_states(s.method, _shift_in(s, before), inner)]
+end
+
+function remap_frames(s::ShiftedRemap, before::Markers, result::RemapResult; kwargs...)
+    inner = RemapResult(_shift_in(s, result.markers), result.info)
+    [RemapStage(_shift_out(s, st.markers), st.label)
+     for st in remap_frames(s.method, _shift_in(s, before), inner; kwargs...)]
 end
 
 """

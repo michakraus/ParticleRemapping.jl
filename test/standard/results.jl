@@ -7,6 +7,7 @@
 
 using ParticleRemapping
 using VlasovMethods
+using Printf
 using Test
 
 # The benchmark script, included into a module of its own: its `main` runs only as the program.
@@ -794,6 +795,195 @@ end
 @testset "the pages state conditions, not a ranking" begin
     for page in PAGES
         @test !occursin(r"\b(best|winner|outperforms?|superior)\b"i, TEXT[page])
+    end
+end
+
+# The page *One example, every method*: every construction of `STANDARD_METHODS` on the case
+# `wave_case(; N = 144, T = 5)`, the spline-projection redistribution on 16 markers, with the
+# summary line of each case from the committed tables.
+basic_size(key) = key === :spline ? 16 : 144
+function basic_line(key, variant = :positive; N = basic_size(key))
+    select_line("W$N/summary.csv", (; key, variant, N, T = 5.0, V = 3.0))
+end
+
+# A single value of the basic page: three significant digits, and more where three would leave
+# the value within a tenth of a unit of its last digit from a rounding boundary.
+function basic_quote(x)
+    x == 0 && return "0"
+    for digits in 3:8
+        q = @sprintf("%.*f", max(0, digits - 1 - floor(Int, log10(abs(x)))), x)
+        clear_of_boundary(x, q) && return q
+    end
+    error("no quote of $x clear of a rounding boundary")
+end
+
+# A range over the seeds of the basic page, with the decimals of `range_decimals`.
+function basic_range(lo, hi)
+    d = range_decimals(lo, hi, false)
+    @sprintf("%.*f", d, lo) * "–" * @sprintf("%.*f", d, hi)
+end
+
+# The row of the table of the measures for the construction `key`.
+function basic_row(key)
+    l = basic_line(key)
+    value(c) = parse(Float64, l[c])
+    quoted(c) = basic_quote(value(c)) * " (" *
+                basic_range(value(Symbol(c, :_min)), value(Symbol(c, :_max))) * ")"
+    row([KEY_NAMES[key], string(basic_size(key)), "`$(l[:class])`",
+        "$(l[:failing_seeds]) of $(l[:runs])", l[:outside], quoted(:max_v),
+        quoted(:rstd_after)])
+end
+
+# The sections of a page at its `##` headings, its text cut at `\r?\n`: the anchor of each
+# heading (`""` for a heading without one) and the lines below it.
+function page_sections(text)
+    sections = Pair{String, Vector{String}}[]
+    for l in split(text, r"\r?\n")
+        if startswith(l, "## ")
+            m = match(r"\(@id ([\w-]+)\)", l)
+            push!(sections, (m === nothing ? "" : String(m[1])) => String[])
+        elseif !isempty(sections)
+            push!(last(sections[end]), l)
+        end
+    end
+    sections
+end
+
+# The rows of the table in `lines`, after the line that aligns its columns.
+function table_lines(lines)
+    i = findfirst(startswith("|:--"), lines)
+    i === nothing && return String[]
+    stop = findnext(!startswith("| "), lines, i + 1)
+    lines[(i + 1):(stop === nothing ? end : stop - 1)]
+end
+
+# The overview of each chapter and the sections of the basic page that its example links to.
+const BASIC_OVERVIEWS = (
+    projection = "projection-index", nonseparable = "projection-index",
+    spline = "redistribution-overview", gauge = "remap-overview",
+    transport = "remap-overview", sliced = "sliced-overview")
+const BASIC_LINKS = ("projection/index.md" => ["basic-projection"],
+    "redistribution/index.md" => ["basic-spline"],
+    "remapping/index.md" => ["basic-gauge", "basic-transport"],
+    "sliced/index.md" => ["basic-sliced"])
+
+@testset "the basic page follows the committed tables" begin
+    page = read(joinpath(DOCS, "basic.md"), String)
+    lf = replace(page, "\r\n" => "\n")
+    crlf = replace(lf, "\n" => "\r\n")
+    @test !occursin('\r', lf) && count("\r\n", crlf) == count('\n', lf) > 0
+    @test page_sections(crlf) == page_sections(lf)
+    # T_b on the box V = 3 with the seeds 0 to 4, and the run of the tables
+    tb = only(unique(l[:T_b]
+    for l in select_lines("W144/tb.csv", (; V = 3.0, seeds = "0:4"))))
+    @test tb == "5.0"
+    run = run_of(TABLES["W144/summary.csv"].head)
+    # the spline-projection redistribution on the rung T_b: the sizes of the wave ladder where
+    # it passes, and its line at 144 markers
+    spline_class(n) = basic_line(:spline; N = n)[:class]
+    passing = filter(n -> spline_class(n) == "pass", collect(STANDARD_LADDERS.W.N))
+    @test maximum(passing) == basic_size(:spline)
+    l144 = basic_line(:spline; N = 144)
+    @test l144[:class] != "pass"
+    # the constructions with the represented density
+    represented = [basic_line(k, :represented) for k in (:projection, :nonseparable)]
+    @test all(l -> l[:class] == "throws", represented)
+    fails = only(unique("$(l[:failing_seeds]) of $(l[:runs])" for l in represented))
+    for text in (lf, crlf)
+        flat = squash(text)
+        sections = page_sections(text)
+        lines = split(text, r"\r?\n")
+        # the case and the rung T_b
+        @test occursin(
+            "``T_b = $(fmtnum(tb))`` is the latest rung of the wave ladder at which every " *
+            "construction except the spline-projection redistribution passes on the box " *
+            "``V = 3`` at each of the seeds 0 to 4", flat)
+        # each case of the page is bound once, to the size of its construction at T_b
+        cases = Dict{String, Tuple{Int, Float64}}()
+        for l in lines
+            m = match(r"^(\w+) = wave_case\(; N = (\d+), T = ([\d.]+)\)$", l)
+            m === nothing && continue
+            @test !haskey(cases, m[1])
+            cases[m[1]] = (parse(Int, m[2]), parse(Float64, m[3]))
+        end
+        # one section per construction, in the order of STANDARD_METHODS
+        anchors = [a for (a, _) in sections if startswith(a, "basic-")]
+        @test anchors == ["basic-$k" for k in STANDARD_METHODS]
+        for key in STANDARD_METHODS
+            i = findfirst(s -> first(s) == "basic-$key", sections)
+            i === nothing && continue
+            s = join(last(sections[i]), "\n")
+            @test count("case_method(:$key,", s) == 1
+            @test count("animate_stages(\"basic-$key.mp4\"", s) == 1
+            @test count(
+                "<video src=\"./basic-$key.mp4\" controls loop muted playsinline " *
+                "style=\"width:100%\"></video>",
+                s) == 1
+            @test occursin("(@ref $(BASIC_OVERVIEWS[key]))", s)
+            m = match(Regex("case_method\\(:$key, (\\w+)\\)"), s)
+            m === nothing && continue
+            c = m[1]
+            @test get(cases, c, nothing) == (basic_size(key), parse(Float64, tb))
+            @test occursin("remap(method, $c.markers)", s)
+            @test occursin("plot_remap($c.markers, result.markers;", s)
+            @test occursin("remap_frames(method, $c.markers, result)", s)
+        end
+        # every figure and video of the page draws the positions on [−π, π)
+        periods = [m[1] for m in eachmatch(r"period = (\([^)]*\))", text)]
+        @test length(periods) == 1 + 2 * length(STANDARD_METHODS)
+        @test all(==("(-π, π)"), periods)
+        # the spline-projection redistribution on 16 markers, and its line at 144
+        @test occursin(
+            "$(basic_size(:spline)) markers is the largest size of the wave ladder at which " *
+            "the construction passes on this rung. On `wave_case(; N = 144, T = 5)` it leaves " *
+            "$(l144[:outside]) markers outside the box at seed 0 and fails at " *
+            "$(l144[:failing_seeds]) of $(l144[:runs]) seeds.", flat)
+        # the density
+        @test occursin(
+            "With the represented density the kick–drift projection and the non-separable " *
+            "stages throw at $fails seeds.", flat)
+        # the table of the measures, row for row, and the run that it comes from
+        i = findfirst(s -> any(startswith("| construction |"), last(s)), sections)
+        @test i !== nothing
+        i === nothing && continue
+        @test table_lines(last(sections[i])) == [basic_row(k) for k in STANDARD_METHODS]
+        @test occursin(
+            "from the run of $(run.date), Julia $(run.julia), ParticleRemapping " *
+            "$(run.package) and VlasovMethods $(run.vlasov)",
+            flat)
+        @test !occursin(r"\b(best|winner|outperforms?|superior)\b"i, text)
+    end
+    # each quote of the table agrees with its column by the quoting rule of the manual
+    for key in STANDARD_METHODS, c in (:max_v, :rstd_after)
+
+        l = basic_line(key)
+        x, lo, hi = (parse(Float64, l[s]) for s in (c, Symbol(c, :_min), Symbol(c, :_max)))
+        @test quoted_ok(c, x, basic_quote(x))
+        qlo, qhi = split(basic_range(lo, hi), '–')
+        @test agrees(lo, qlo) && agrees(hi, qhi)
+    end
+    # `docs/make.jl` and the overviews with LF and with CRLF line ends
+    function lf_crlf(file)
+        lf = replace(read(file, String), "\r\n" => "\n")
+        (lf, replace(lf, "\n" => "\r\n"))
+    end
+    # the page follows the standard experiments in Foundations
+    for text in lf_crlf(joinpath(DOCS, "..", "make.jl"))
+        make = split(text, r"\r?\n")
+        i = findfirst(l -> occursin("\"Standard experiments\" => \"standard.md\"", l), make)
+        @test strip(make[i + 1]) == "\"One example, every method\" => \"basic.md\""
+        @test count(l -> occursin("\"basic.md\"", l), make) == 1
+    end
+    # each overview links to its sections once, between its example heading and its first
+    # example block, and to no other section of the page
+    for (overview, links) in BASIC_LINKS, text in lf_crlf(joinpath(DOCS, overview))
+
+        lines = split(text, r"\r?\n")
+        h = findfirst(l -> startswith(l, "## ") && occursin("Example", l), lines)
+        e = findnext(startswith("```@example"), lines, h)
+        region = join(lines[h:e], "\n")
+        @test [m[1] for m in eachmatch(r"@ref (basic-[\w-]+)\)", region)] == links
+        @test [m[1] for m in eachmatch(r"@ref (basic-[\w-]+)\)", text)] == links
     end
 end
 

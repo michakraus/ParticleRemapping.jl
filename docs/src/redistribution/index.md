@@ -90,7 +90,9 @@ markers at the cell centres of a lattice on ``[0, 2\pi) \times [-2.4, 2.4]``, we
 mass ``m = 1.5``, and clustered by 60 leapfrog steps of length ``0.05`` in the static force
 ``1.4 \sin(x - 0.5) + 0.8 \sin 2x``. [`SplineRedistribution`](@ref) with its defaults
 redistributes them by one implicit midpoint step. The figure shows the markers before and after
-the remap, coloured and sized by weight, with the relaxed targets as open circles:
+the remap, coloured and sized by weight, with the relaxed targets as open circles. The page
+[One example, every method](@ref basic-spline) remaps the basic example of the standard test set
+at 16 markers, the largest size at which the construction passes on it.
 
 ```@example rd-index
 using ParticleRemapping, CairoMakie

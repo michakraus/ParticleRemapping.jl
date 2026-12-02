@@ -19,7 +19,8 @@ const PAGES = [
         "Background" => "background.md",
         "Canonical structure of weighted markers" => "symplectic.md",
         "Symplectic redistribution" => "obstructions.md",
-        "Standard experiments" => "standard.md"
+        "Standard experiments" => "standard.md",
+        "One example, every method" => "basic.md"
     ],
     "Hamiltonian particle projection" => [
         "Overview" => "projection/index.md",
