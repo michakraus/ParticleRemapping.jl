@@ -117,6 +117,14 @@
   `test/projection_examples.jl`.
 - `KNOWN_ISSUES.md`: K21 (the remap of the clustered example sends its velocity tails far
   outside the box).
+- A third example of the projection chapter, `wave_example(; N = 144, T = 5.0, seed = 0,
+  V = 3.0)` (`src/projection_examples.jl`): the case `W(N, T)` of the standard test set
+  (`wave_case`) with its positions shifted from `[−π, π)` onto `[0, 2π)` by `mod(x + π, 2π)`, the
+  markers that `case_method(:projection, ·)` remaps, with the markers at `T = 0` as `initial` and
+  the positive density of the case on the shifted positions; it returns
+  `(; initial, markers, density, L, V, m, N)` as the other two examples, and an argument that
+  `wave_case` or `StandardCase` refuses throws their `ArgumentError`. Tests:
+  `test/projection_examples.jl`.
 - Interactive Vue/SVG algorithm player for the four overview pages: `svg_player_json`
   (`src/common/svg.jl`) serialises stage states, overlays, targets, radii and normalised `#rrggbb`
   colours to strict UTF-8 JSON with input validation; `write_algorithm_player`

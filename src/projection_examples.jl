@@ -1,7 +1,8 @@
-# The two examples of the projection chapter: a mildly deformed lattice with its exact density,
-# and the clustered markers of the spline chapter with the exact inverse of their clustering as
-# the density. The second needs `redistribution_example` and serves the projection, so it lives
-# here, after the four modules.
+# The three examples of the projection chapter: a mildly deformed lattice with its exact density,
+# the clustered markers of the spline chapter with the exact inverse of their clustering as the
+# density, and the case W(144, 5) of the standard test set on the box of the projection. The
+# second needs `redistribution_example` and the third `wave_case`, and both serve the
+# projection, so they live here, after the four modules and the standard test set.
 
 """
     lattice_example(; nL = 24, a = 0.2, b = 0.3) -> (; initial, markers, density, L, V, m, N)
@@ -85,4 +86,38 @@ function clustered_example(; nx0::Integer = 24, nv0::Integer = 24, V::Real = 3.5
         N = length(ex.markers))
 end
 
-export lattice_example, clustered_example
+"""
+    wave_example(; N = 144, T = 5.0, seed = 0, V = 3.0) -> (; initial, markers, density, L, V, m, N)
+
+The wave example of the projection: the case `W(N, T)` of the standard test set,
+[`wave_case`](@ref)`(; N, T, seed, V)`, shifted from `[−π, π)` onto the box `[0, 2π) × [−V, V]`
+of the projection. `markers` holds the `N` markers of the long run in the two-wave field after
+the time `T`, their positions shifted by `x ↦ mod(x + π, 2π)`, the shift of a
+[`ShiftedRemap`](@ref) with `L = 2π`, and their velocities, weights and mass unchanged; they are
+the markers that the method of [`case_method`](@ref)`(:projection, wave_case(; N, T, seed, V))`
+remaps. `initial` holds the markers of the same run at `T = 0`, before the push, shifted the
+same way.
+
+The scalar `density(x, v) = positive(periodic_wrap(x − π, π), v)` is the positive density of
+the case (see [`case_density`](@ref)) on the shifted positions. It is defined at every real `x`
+and `v`, inside the box or not, and is periodic in `x` with the period `2π`. The represented
+density of the case is not the example's: with it, the projection throws on `W(144, 5)` at each
+of the 5 seeds of the standard test set. The box is `L = 2π` and `V = Float64(V)`, the mass
+`m = 1.2` and `N` the number of markers.
+
+`wave_example` adds no check of its own: an argument that [`wave_case`](@ref) or
+[`StandardCase`](@ref) refuses throws their `ArgumentError`.
+"""
+function wave_example(; N::Integer = 144, T::Real = 5.0, seed::Integer = 0, V::Real = 3.0)
+    c = wave_case(; N, T, seed, V)
+    c0 = wave_case(; N, T = 0, seed, V)
+    L = c.L
+    # the shift of `ShiftedRemap(method, L / 2, L)` into [0, L), and the density shifted with it
+    shift(mk) = Markers(mod.(mk.x .+ L / 2, L), mk.v, mk.w; m = mk.m)
+    density(x, v) = c.positive(periodic_wrap(x - L / 2, L / 2), v)
+    markers = shift(c.markers)
+    (; initial = shift(c0.markers), markers, density, L, V = c.V, m = markers.m,
+        N = length(markers))
+end
+
+export lattice_example, clustered_example, wave_example

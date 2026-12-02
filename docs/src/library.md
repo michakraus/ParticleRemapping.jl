@@ -180,10 +180,12 @@ failure_class
 
 ## The examples of the projection chapter
 
-The two marker sets of the projection chapter, each with its exact density: a mildly deformed
-lattice, and the clustered markers of the spline-projection redistribution.
+The three marker sets of the projection chapter, each with its exact density: a mildly deformed
+lattice, the clustered markers of the spline-projection redistribution, and `wave_example`, the
+case `W(144, 5)` of the standard test set shifted onto the box `[0, 2π)` of the projection.
 
 ```@docs
 lattice_example
 clustered_example
+wave_example
 ```
