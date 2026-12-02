@@ -65,8 +65,9 @@ weight; open circles are the target points.
 2. **Targets.** Integrate the density-interpolation flow from ``g_h`` to ``\bar{g}``. It gives
    the target points ``y^*_a``, the target weights ``w^*_a`` and the target momenta
    ``p^*_a = m w^*_a v^*_a`` (panel 2, the arrows point from each marker to its target). The
-   targets move the markers toward the target marker density ``\bar{g} \propto f_h^{1/4}``
-   (`target_exponent = 0.25`), the parameter of the standard test set.
+   targets of the figures move the markers toward the target marker density
+   ``g \propto f_h^{1/4}`` in place of ``\bar{g}`` (`target_exponent = 0.25`), the parameter of
+   the standard test set.
 3. **Fit and map.** Fit ``\theta`` so that ``R_\theta`` moves each marker close to its target,
    and apply ``R_\theta``, the canonical map ``\psi``, at the old weights: each kick moves the
    markers in ``v`` only, each drift in ``x`` only (panels 3 to 6). The stages depend on the
