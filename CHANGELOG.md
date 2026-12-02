@@ -252,10 +252,15 @@
 - The evidence of K2, K3 and K4 is re-measured by `scripts/redistribution/failure_cases.jl` on
   the same machine and code: K3 returns after 44 s instead of 46 s (timing noise), with the
   momentum change 0.165.
-- The package depends on GeometricSolvers, which is not registered: `[sources]` takes it from
-  `https://github.com/JuliaGNI/GeometricSolvers.jl` at the commit `d41d379`. The Julia floor
-  rises from 1.12 to 1.13, the floor of GeometricSolvers, and the ForwardDiff floor from 1 to
-  1.4, the floor that GeometricSolvers needs.
+- The package depends on GeometricSolvers (`0.1` from the General registry, closing K15 of
+  `KNOWN_ISSUES.md`). The Julia floor rises from 1.12 to 1.13, the floor of GeometricSolvers, and
+  the ForwardDiff floor from 1 to 1.4, the floor that GeometricSolvers needs. Under registered
+  `GeometricSolvers 0.1.0` (which keeps a step leaving a stationary point whenever it lowers
+  `‖F‖`), the `control A` fit at `x_h = π` from `θ = 0` leaves the saddle and ends on `MAXITERS`
+  (`1.58`, `0.90`, `0.694`, charge residual `4.9e-2`, disk `1.59`, fill `0.55`, `dlnw = 0.107`);
+  `test/projection/experiments/hole_filling.jl`, `scripts/projection/hole_filling.jl`, and
+  `docs/src/projection/holes.md` are updated to match, and K17 records the `Downgrade` saddle
+  escape of `weight_dependent`.
 - The hole-filling experiment of the projection fits by GeometricSolvers' Gauss–Newton method with
   `DogLeg`: `hole_filling_experiment` takes `solver` (default `:gauss_newton`), `seed` for the
   start `1e-3 .* randn(Xoshiro(seed), n)` of every fit, and precomputed `targets`; each entry of

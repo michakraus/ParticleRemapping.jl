@@ -22,32 +22,17 @@
 - **kind:** upstream
 - **found:** 2026-11-20
 
-### K15 · The Downgrade job cannot resolve the unregistered GeometricSolvers
-
-- **location:** `Project.toml:25`
-- **problem:** the Downgrade job (`julia-actions/julia-downgrade-compat@v2`, mode `forcedeps`,
-  `julia_version: min`, projects `.` and `test`) resolves the lower bounds of `[compat]` from the
-  General registry, which does not hold GeometricSolvers, so it stops before any test runs; the
-  job is advisory, and the entry can go when GeometricSolvers is registered in General.
-- **evidence:** run 45206146166 of PR 5, job "Downgrade - ubuntu-latest", Julia 1.13.4:
-  ```
-  Info: Found source package: GeometricSolvers (url=https://github.com/JuliaGNI/GeometricSolvers.jl)
-  Info: Adding runtime dependency from direct path source ParticleRemapping: GeometricSolvers
-  Info: Running resolver on merged project with --min=@deps
-  ERROR: LoadError: unknown package UUID: 3a2b8526-dde5-4630-ad43-3d2dcd69f118
-  ```
-  The UUID is GeometricSolvers' (`Project.toml:10`).
-- **kind:** upstream
-- **found:** PR 5
-
-### K17 · On a prerelease Julia the saddle fit of the hole-filling experiment does not always end stationary
+### K17 · On a prerelease Julia or downgraded dependencies, the saddle fit of the hole-filling experiment does not always end stationary
 
 - **location:** `test/projection/experiments/hole_filling.jl` and
   `scripts/projection/hole_filling.jl`, `accepted_codes`
 - **problem:** the weight-dependent fit of the hole-filling experiment from `θ = 0` at `x_h = π`
-  ends on the mirror-symmetric saddle with `SUCCESS` and `stationary` on Julia 1.13.4. On the
-  nightly builds it ends there with `SUCCESS` and `stationary` on some builds and after 2
-  iterations with `LINESEARCH_FAILED` on others, at the quoted numbers in both cases; with
+  ends on the mirror-symmetric saddle with `SUCCESS` and `stationary` on Julia 1.13.4 with latest
+  compatible dependencies. On nightly builds it ends there with `SUCCESS` and `stationary` on some
+  builds and after 2 iterations with `LINESEARCH_FAILED` on others, at the quoted numbers in both
+  cases; under `Downgrade` (`ForwardDiff v1.4.0`, `SimpleSplines v0.5.0`, `GeometricSolvers
+  v0.1.0`) it leaves the saddle and descends to `empty = 1.41`, `fill = 0.94`, `objective = 0.317`
+  (`MAXITERS`), matching the seeded runs; with
   `LINESEARCH_FAILED` the stationarity ratio is `4.03e-5` against the bound `1e-8`. The outcome
   changes from build to build on one CPU, so it is rounding at the saddle. The test and the script
   check the numbers of this row on every Julia; on a Julia with a prerelease tag they accept
