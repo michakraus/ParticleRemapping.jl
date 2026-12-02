@@ -15,7 +15,7 @@ CurrentModule = ParticleRemapping.Projection
 | grid charge | not kept with the target weights; exact on the periodic cubic B-splines of the [charge-conserving reweighting](@ref projection-charge) ([hole filling](@ref projection-hole-filling), [push](@ref projection-push-test)) |
 | grid current | not kept: the map moves positions and momenta, and the charge-conserving reweighting leaves the momenta as the map made them ([charge-conserving reweighting](@ref projection-charge)); [example](@ref projection-example) |
 | represented density (consistency) | up to the fit residual and the projection error of ``f_h`` (consistency, below) |
-| equidistribution and hole filling | up to the fit residual and the resolution of the hats of the density-interpolation flow; at the hole of the experiment where ``\partial_x W = 0``, the fit of the kicks and drifts from ``\theta = 0`` ends on a mirror-symmetric saddle that leaves the hole open, and they fill it once the fit breaks the symmetry; the non-separable stages fill it from ``\theta = 0`` ([hole filling](@ref projection-hole-filling)) |
+| equidistribution and hole filling | up to the fit residual and the resolution of the hats of the density-interpolation flow; at the hole of the experiment where ``\partial_x W = 0``, the fit of the kicks and drifts from ``\theta = 0`` reaches a mirror-symmetric saddle that leaves the hole open, and they fill it once the fit leaves the saddle; the non-separable stages fill it from ``\theta = 0`` ([hole filling](@ref projection-hole-filling)) |
 | parameters computed from the state | the target points (density-interpolation flow), the target weights, the parameters ``\theta`` (least-squares fit) and the multipliers ``\lambda`` of the charge-conserving reweighting |
 | cost of one remap | linear in ``N`` for the projection, the flow, the map and the reweighting; the fit costs ``O(N n_\theta^2 + n_\theta^3)`` per Gauss–Newton iteration with ``n_\theta`` parameters, the QR factorisation of its ``(2dN + n_\theta) \times n_\theta`` Jacobian, and the Poisson problem of the flow ``O(M^3)`` on its ``M`` nodes ([the cost in 3d3v](@ref projection-cost-3d3v)) |
 | dimensions implemented in the package | the stages (kicks, drifts, non-separable stages) in any ``d``, tested for ``d = 1, 2``; the whole algorithm for ``d = 1`` ([what the package implements](@ref projection-implemented)) |
@@ -55,8 +55,10 @@ parameters as the spline basis has functions, independent of ``N``.
   ([stage Jacobians](@ref projection-stage-jacobians)). At ``x_h = \pi``, a point with
   ``\partial_x W = 0``, this coupling makes the fit of the hole-filling experiment from
   ``\theta = 0`` lead to a mirror-symmetric saddle of its objective, where the hole stays open
-  (fill ``0.47``). Once a seeded start breaks the symmetry, the kicks and drifts fill the hole
-  (fill ``0.97`` to ``1.06`` after the 40 iterations, not at a minimum); the non-separable
+  (fill ``0.47``). Once the fit leaves the saddle, the kicks and drifts fill the hole: from
+  ``\theta = 0`` where the rounding takes the fit off the saddle (fill ``0.93`` to ``1.06``), and
+  from a seeded start that breaks the symmetry (fill ``0.97`` to ``1.06``), each after the 40
+  iterations, not at a minimum; the non-separable
   stages fill it from ``\theta = 0`` (``0.93`` to ``0.94``)
   ([hole filling](@ref projection-hole-filling)).
 - **The map is symplectic for frozen parameters only.** The targets, ``\theta`` and the target
@@ -101,8 +103,10 @@ The entries of `KNOWN_ISSUES.md` of the package that concern this chapter:
 - **K16** — the weight-dependent fit of the hole-filling experiment does not converge; its rows,
   apart from the saddle at ``x_h = \pi``, are the values after the budget of 40 iterations
   ([hole filling](@ref projection-hole-filling)).
-- **K17** (upstream) — on a prerelease Julia the saddle fit of the hole-filling experiment ends
-  stationary on some builds and with `LINESEARCH_FAILED` on others, at the same numbers
+- **K17** (upstream) — the weight-dependent fit of the hole-filling experiment at ``x_h = \pi``
+  leaves the saddle in some runs and ends there in others, on one Julia and one
+  GeometricSolvers version; on a prerelease Julia it ends there stationary on some builds and
+  with `LINESEARCH_FAILED` on others, at the same numbers
   ([hole filling](@ref projection-hole-filling)).
 - **K18** — a target weight near the underflow threshold passes the weight check of `remap`, and
   the next remap throws `DomainError with NaN`

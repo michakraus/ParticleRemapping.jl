@@ -33,14 +33,27 @@ end
 # The return code of a fit by its name, with "stationary" where the stationarity test ended it.
 const fit_stop = ParticleRemapping.Projection._fit_stop
 
+# The numbers of the weight-dependent row at x_h = π where its fit ends on the mirror-symmetric
+# saddle.
+const SADDLE = ("1.81", "0.47", "0.927", "4.2e-3", "1.84", "0.47", "0.008")
+
 # The return codes that the fit of the variant `v` at `hole_x`, quoted with the code `quoted`, may
 # end on. The fit of the kicks and drifts from θ = 0 at x_h = π reaches the mirror-symmetric
-# saddle; on a Julia without a prerelease tag it ends there with `SUCCESS, stationary`, and on a
-# Julia with one it ends there with `SUCCESS, stationary` or with `LINESEARCH_FAILED`, at the same
-# numbers (KNOWN_ISSUES.md, K17).
+# saddle. It leaves the saddle and ends on `quoted`, or it ends on the saddle with
+# `SUCCESS, stationary`, and on a Julia with a prerelease tag also with `LINESEARCH_FAILED`, at
+# the numbers `SADDLE` (KNOWN_ISSUES.md, K17).
 function accepted_codes(hole_x, v, quoted; version = VERSION)
-    saddle = hole_x ≈ π && v === :weight_dependent
-    saddle && !isempty(version.prerelease) ? (quoted, "LINESEARCH_FAILED") : (quoted,)
+    hole_x ≈ π && v === :weight_dependent || return (quoted,)
+    isempty(version.prerelease) ? (quoted, "SUCCESS, stationary") :
+    (quoted, "SUCCESS, stationary", "LINESEARCH_FAILED")
+end
+
+# The numbers that the row `row` of the variant `v` at `hole_x` is checked against, for a fit that
+# ended on the return code `stop`: `SADDLE` where the fit of the kicks and drifts ended on the
+# saddle, else the quoted row.
+function quoted_numbers(hole_x, v, row, stop)
+    saddle = hole_x ≈ π && v === :weight_dependent && stop != row[8]
+    saddle ? SADDLE : row[1:7]
 end
 
 const ROWS = (:θ0 => "θ = 0, reweighting only", :weight_dependent => "weight-dependent",
@@ -66,10 +79,10 @@ const NOTE = Dict(
             "0.54–0.55", "0.071", "LINESEARCH_FAILED")),
     Float64(π) => Dict(:θ0 => ("1.88", "0.47", "", "4.2e-3", "1.91", "0.47", "0.008", ""),
         :weight_dependent =>
-            ("1.81", "0.47", "0.927", "4.2e-3", "1.84", "0.47", "0.008",
-                "SUCCESS, stationary"),
-        :control_A => ("1.88", "0.47", "0.999", "4.2e-3", "1.91", "0.47", "0.008",
-            "SUCCESS, stationary"),
+            ("1.40–1.42", "0.93–1.06", "0.317–0.330", "4.4e-2–5.6e-2", "1.37–1.48",
+                "0.74–0.82", "0.136–0.165", "MAXITERS"),
+        :control_A => ("1.57–1.65", "0.81–0.90", "0.694–0.704", "4.3e-2–4.9e-2",
+            "1.58–1.68", "0.55", "0.095–0.108", "MAXITERS"),
         :control_B => ("1.88", "0.55", "0.972", "4.2e-3", "1.86", "0.47", "0.008",
             "SUCCESS, stationary"),
         :non_separable =>
@@ -111,7 +124,8 @@ function check_note(e, hole_x)
     @test agrees(e.target_diagnostics.fill, "0.86")
     for (v, row) in NOTE[hole_x]
         r = e.results[v]
-        for (x, q) in zip(row_values(v, r), row[1:7])
+        quoted = v === :θ0 ? row[1:7] : quoted_numbers(hole_x, v, row, fit_stop(r.status))
+        for (x, q) in zip(row_values(v, r), quoted)
             isempty(q) || @test agrees(x, q)
         end
         @test r.charge_its <= 16

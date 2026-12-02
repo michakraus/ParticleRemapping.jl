@@ -141,15 +141,17 @@ The files of `test/projection/` are in the group `core` of `test/runtests.jl`; t
   It checks the set-up (2280 markers, 24 removed, 2304 and 3264 parameters), ``P`` and the total
   weight, the charge-conserving reweighting (at most 16 Newton iterations), every number of the
   two tables with the digits it is quoted with or, where it is quoted as a range, within that
-  range widened on each side by its width, the return code of every fit (on a Julia with a
-  prerelease tag, the saddle at ``x_h = \pi`` may end on `LINESEARCH_FAILED`), the sensitivities
+  range widened on each side by its width, the return code of every fit (the weight-dependent
+  fit at ``x_h = \pi`` may end on the saddle, with its numbers), the sensitivities
   of the non-separable map at the fitted ``\theta`` with the active iteration limit of 50, the
   result of `remap` against the experiment, and the relative error of the projected target
   weights in the four velocity bands. At ``x_h = \pi`` it checks that the fit of the kicks and
-  drifts from ``\theta = 0`` ends on the mirror-symmetric saddle (`SUCCESS`, stationary, and the
-  stationarity ratio ``\|J^{\mathsf{T}} F\| / (\|J\|_F \|F\|)`` of the fit below ``10^{-8}``;
-  on a Julia with a prerelease tag, 1.14.0-beta1 among them, `SUCCESS`, stationary, with that
-  ratio, or `LINESEARCH_FAILED`, `KNOWN_ISSUES.md`, K17), that the fit from the seeded start 101
+  drifts from ``\theta = 0`` either leaves the mirror-symmetric saddle and fills the hole
+  (`MAXITERS`, the empty disk below ``0.9`` of the reweighting alone and the fill above it plus
+  ``0.2``) or ends on the saddle with the hole open (`SUCCESS`, stationary, and the stationarity
+  ratio ``\|J^{\mathsf{T}} F\| / (\|J\|_F \|F\|)`` of the fit below ``10^{-8}``; on a Julia with a
+  prerelease tag also `LINESEARCH_FAILED`; the empty disk above ``0.9`` of the reweighting alone
+  and the fill below it plus ``0.1``; `KNOWN_ISSUES.md`, K17), that the fit from the seeded start 101
   fills the hole
   (`MAXITERS` after 40 iterations, the empty disk below ``1.55`` and below ``0.9`` of the
   reweighting alone, the fill above ``0.85``, the empty disk of the mirror ellipse at
@@ -221,8 +223,8 @@ markers* are the numbers of the table on
 [Hole filling](@ref projection-hole-filling) differ from
 the note in value: the note's fit is a damped least-squares method, and the tables give the
 Gauss–Newton fit with the return code of each row, and those on hole filling also the
-mirror-symmetric saddle that it reaches from ``\theta = 0`` at ``x_h = \pi`` and the ranges of the
-seeded fits there.
+mirror-symmetric saddle that it reaches from ``\theta = 0`` at ``x_h = \pi``, the fit that
+leaves it, and the ranges of the seeded fits there.
 The two experiment scripts hold the numbers of both experiments in their tables `NOTE_WEIGHTS`,
 `REMAP_TABLE` and `NOTE`, and the two experiment tests in `TABLES`, `WEIGHT_TABLE` and
 `REMAP_TABLE`; a measured number agrees with a quoted one when it lies within half a unit of the
