@@ -52,9 +52,11 @@ code implements the whole algorithm for ``d = 1``.
 
 ## The algorithm step by step
 
-The figures follow the steps on 100 markers of the ``10 \times 10`` lattice whose cells a mild
-smooth map moved ([`lattice_example`](@ref ParticleRemapping.lattice_example)`(; nL = 10)`),
-remapped by the kick–drift map with two stages on ``8 \times 9`` hat functions
+The figures follow the steps on the 144 markers of the long run in the two-wave field after
+``T = 5``, shifted onto ``[0, 2\pi)``
+([`wave_example`](@ref ParticleRemapping.wave_example)`()`, the case `W(144, 5)` of the
+[standard test set](@ref standard-test-set) and of the page *One example, every method*),
+remapped by the kick–drift map with two stages on ``16 \times 17`` hat functions
 ([`algorithm_svg`](@ref ParticleRemapping.algorithm_svg)). The markers are coloured and sized by
 weight; open circles are the target points.
 
@@ -63,7 +65,9 @@ weight; open circles are the target points.
 2. **Targets.** Integrate the density-interpolation flow from ``g_h`` to ``\bar{g}``. It gives
    the target points ``y^*_a``, the target weights ``w^*_a`` and the target momenta
    ``p^*_a = m w^*_a v^*_a`` (panel 2, the arrows point from each marker to its target). The
-   targets move the markers toward an even spacing.
+   targets of the figures move the markers toward the target marker density
+   ``g \propto f_h^{1/4}`` in place of ``\bar{g}`` (`target_exponent = 0.25`), the parameter of
+   the standard test set.
 3. **Fit and map.** Fit ``\theta`` so that ``R_\theta`` moves each marker close to its target,
    and apply ``R_\theta``, the canonical map ``\psi``, at the old weights: each kick moves the
    markers in ``v`` only, each drift in ``x`` only (panels 3 to 6). The stages depend on the

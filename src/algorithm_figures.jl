@@ -27,19 +27,19 @@ function _slice_of(bins, N)
 end
 
 function _projection_steps()
-    ex = lattice_example(; nL = 10)
-    hats = HatProjection(8, 9)
-    method = KickDriftRemap(; L = ex.L, V = ex.V, projection = hats,
-        nξ = 16, nv = 20, nw = 8, maxit = 20, solver = :gauss_newton,
-        density = (xs, vs) -> ex.density.(xs, vs))
+    # the kick–drift map of `case_method(:projection, wave_case())` on its shifted markers
+    ex = wave_example()
+    hats = HatProjection(16, 17)
+    method = KickDriftRemap(; L = ex.L, V = ex.V, projection = hats, maxit = 20,
+        density = (xs, vs) -> ex.density.(xs, vs), target_exponent = 0.25)
     mk = ex.markers
     r = remap(method, mk)
     S = remap_states(method, mk, r)
     tg = (r.info.targets.x, r.info.targets.v)
     grid = vcat(
-        _vlines(range(0, 2π; length = hats.nX + 1), -4, 4; color = "#b0b0b0",
+        _vlines(range(0, ex.L; length = hats.nX + 1), -ex.V, ex.V; color = "#b0b0b0",
             dash = true),
-        _hlines(range(-4, 4; length = hats.nV), 0, 2π; color = "#b0b0b0",
+        _hlines(range(-ex.V, ex.V; length = hats.nV), 0, ex.L; color = "#b0b0b0",
             dash = true))
     stages = [RemapStage(mk, "1. densities on hat functions"),
         RemapStage(mk, "2. targets of the interpolation flow"),
@@ -48,11 +48,12 @@ function _projection_steps()
         RemapStage(S[4].markers, "3. fitted map: kick 2"),
         RemapStage(S[5].markers, "3. fitted map: drift 2"),
         RemapStage(S[6].markers, "4. gauge step: target weights")]
-    overlays = [grid, _arrows(mk, tg...; period = 2π), [], [], [], [], []]
+    overlays = [grid, _arrows(mk, tg...; period = ex.L), [], [], [], [], []]
     targets = [nothing, tg, tg, tg, tg, tg, tg]
-    # the kicks and drifts leave the box |v| ≤ V; the window holds every stage
+    # the kicks and drifts can leave the box |v| ≤ V; the window holds every stage
     W = max(ex.V, 1.1 * maximum(maximum(abs, s.markers.v) for s in stages))
-    (; stages, overlays, targets, colors = nothing, window = (0, 2π, -W, W), columns = 4,
+    (; stages, overlays, targets, colors = nothing,
+        window = (0, ex.L, -W, W), columns = 4,
         animated = 1:7)
 end
 
@@ -171,9 +172,10 @@ The graphical introduction to the algorithm of the construction `key` on a small
 data for the Vue/SVG algorithm player (`player`, from [`svg_player_json`](@ref), written by
 [`write_algorithm_player`](@ref)). The keys and the examples:
 
-- `:projection`: the kick–drift map on the 100 markers of the mildly deformed
-  ``10 \\times 10`` lattice ([`lattice_example`](@ref)); hat grid, target points, the two kicks
-  and drifts, the gauge step;
+- `:projection`: the kick–drift map on the 144 markers of [`wave_example`](@ref)`()`, the case
+  `W(144, 5)` of the standard test set on `[0, 2π)`, with the parameters of
+  [`case_method`](@ref)`(:projection, ·)`; hat grid, target points, the two kicks and drifts,
+  the gauge step;
 - `:spline`: the spline-projection redistribution of [`redistribution_example`](@ref); spline
   grid, relaxed targets, KKT weights, the symplectic step, the gauge step;
 - `:gauge`: the gauge rezoning of [`eight_marker_example`](@ref); cells and rays, target speeds,

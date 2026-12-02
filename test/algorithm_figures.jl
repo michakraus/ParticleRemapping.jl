@@ -6,7 +6,7 @@ count_of(s, pattern) = length(collect(eachmatch(pattern, s)))
 
 # the number of markers, of panels and of animated player steps of each example
 const EXAMPLES = Dict(
-    :projection => (100, 7, 7),
+    :projection => (144, 7, 7),
     :spline => (16, 5, 4),
     :gauge => (8, 5, 5),
     :transport => (48, 4, 4),
@@ -89,42 +89,89 @@ end
             end
         end
     end
+    # the section of the SVG steps on the projection overview, on the page as checked out and
+    # on a copy with CRLF line ends
+    text = read(joinpath(root, "docs", "src", "projection", "index.md"), String)
+    for t in (text, replace(text, r"\r?\n" => "\r\n"))
+        lines = split(t, r"\r?\n")
+        i = findfirst(==("## The algorithm step by step"), lines)
+        @test i !== nothing
+        j = findnext(l -> occursin(r"^#{1,6} ", l), lines, i + 1)
+        @test j !== nothing
+        section = join(lines[i:(j - 1)], "\n")
+        @test occursin("wave_example", section)
+        @test count("16 \\times 17", section) == 1
+        @test count("target_exponent = 0.25", section) == 1
+        @test !occursin("lattice_example", section)
+        @test !occursin("8 \\times 9", section)
+    end
 end
 
 # the steps of the projection, which the three testsets below read
 const STEPS = ParticleRemapping._projection_steps()
 
-# the kicks and drifts of the projection leave the box |v| ≤ 4: the window holds every stage
+# the window holds every stage, and is the box |v| ≤ 3 of the example where the stages stay
+# inside it
 @testset "the window of the projection's steps" begin
     s = STEPS
+    @test s.window[1] == 0
+    @test s.window[2] ≈ 2π
     @test s.window[3] == -s.window[4]
-    @test s.window[4] >= 4
+    @test s.window[4] >= 3
     @test all(abs(v) < s.window[4] for st in s.stages for v in st.markers.v)
+    @test all(0 <= x <= 2π for st in s.stages for x in st.markers.x)
     vmax = maximum(abs(v) for st in s.stages for v in st.markers.v)
-    @test s.window[4] ≈ max(4, 1.1 * vmax)
+    @test s.window[4] ≈ max(3, 1.1 * vmax)
 end
 
-# the hat grid in panel 1, an arrow from each marker to its target in panel 2, no hole outline
+# the hat grid of the 16 × 17 hats on the box in panel 1, an arrow from each marker to its
+# target in panel 2, nothing in the panels of the fitted map and of the gauge step
 @testset "the overlays of the projection's steps" begin
     s = STEPS
-    @test length(s.overlays[1]) == 9 + 9
-    @test all(o -> o.kind === :line, s.overlays[1])
-    @test length(s.overlays[2]) == 100
-    @test all(o -> o.kind === :arrow, s.overlays[2])
+    lines = s.overlays[1]
+    @test length(lines) == 17 + 17
+    @test all(o -> o.kind === :line && o.dash === true, lines)
+    inx = filter(o -> o.x1 == o.x2, lines)
+    inv = filter(o -> o.v1 == o.v2, lines)
+    @test length(inx) == 17 && length(inv) == 17
+    @test all(o -> o.v1 == -3 && o.v2 == 3, inx)
+    @test [o.x1 for o in inx] ≈ range(0, 2π; length = 17)
+    @test all(o -> o.x1 == 0 && o.x2 ≈ 2π, inv)
+    @test [o.v1 for o in inv] ≈ range(-3, 3; length = 17)
+    arrows = s.overlays[2]
+    @test length(arrows) == 144
+    @test all(o -> o.kind === :arrow, arrows)
+    # from each marker to its target, the shorter way round in x
+    mk, (tx, tv) = s.stages[1].markers, s.targets[2]
+    @test [o.x1 for o in arrows] == mk.x
+    @test [o.v1 for o in arrows] == mk.v
+    @test [o.v2 for o in arrows] == tv
+    @test all(abs(o.x2 - o.x1) <= π for o in arrows)
+    @test maximum(abs, periodic_wrap.([o.x2 for o in arrows] .- tx, π)) <=
+          8eps(Float64) * 2π
     @test all(isempty, s.overlays[3:7])
 end
 
-# the last stage is the remap of the deformed 10 × 10 lattice by the method of the steps
+# the steps show the remap of `case_method(:projection, ·)` on the basic case W(144, 5), on the
+# markers shifted by π into [0, 2π), with the return code and the iterations of the committed
+# cost row; a fit that ends on its iteration budget stops at a point that moves under rounding,
+# between Julia versions and platforms, so only its class is compared, as in
+# `test/standard/results.jl`
 @testset "the method of the projection's steps" begin
     s = STEPS
-    ex = lattice_example(; nL = 10)
-    method = KickDriftRemap(;
-        L = ex.L, V = ex.V, projection = HatProjection(8, 9), nξ = 16,
-        nv = 20, nw = 8, maxit = 20, solver = :gauss_newton,
-        density = (xs, vs) -> ex.density.(xs, vs))
-    r = remap(method, ex.markers)
-    @test s.stages[1].markers.x == ex.markers.x
-    @test isapprox(s.stages[7].markers.x, r.markers.x; rtol = 1e-10)
-    @test isapprox(s.stages[7].markers.v, r.markers.v; rtol = 1e-10)
-    @test isapprox(s.stages[7].markers.w, r.markers.w; rtol = 1e-10)
+    case = wave_case()
+    r = remap(case_method(:projection, case), case.markers)
+    ex = wave_example()
+    s1, s7 = s.stages[1].markers, s.stages[7].markers
+    @test s1.x == ex.markers.x
+    @test s1.v == ex.markers.v
+    @test s1.w == ex.markers.w
+    # a shift by π and its inverse at L = 2π: a few ulps of 2π after a periodic wrap
+    dx = periodic_wrap.(periodic_wrap.(s7.x .- π, π) .- r.markers.x, π)
+    @test maximum(abs, dx) <= 8eps(Float64) * 2π
+    @test isapprox(s7.v, r.markers.v; rtol = 1e-10)
+    @test isapprox(s7.w, r.markers.w; rtol = 1e-10)
+    @test string(r.info.status.code) == "MAXITERS"
+    @test r.info.iterations == 20
+    @test maximum(abs, s7.v) <= 3
 end

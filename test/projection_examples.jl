@@ -218,7 +218,94 @@ end
     @test clustered_example(; nx0 = 10, nv0 = 10, V = vmax).V == vmax
 end
 
-# the method of the SVG steps of the projection
+# the markers of a W case shifted from [−π, π) into [0, 2π), as `ShiftedRemap` shifts them
+shifted_x(c) = mod.(c.markers.x .+ π, 2π)
+
+@testset "wave_example: the default example against its case" begin
+    ex = wave_example()
+    c = wave_case()
+    @test ex.markers.x == shifted_x(c)
+    @test all(x -> 0 <= x < 2π, ex.markers.x)
+    @test ex.markers.x != c.markers.x
+    @test ex.markers.v == c.markers.v
+    @test ex.markers.w == c.markers.w
+    @test ex.m == ex.markers.m == ex.initial.m == 1.2
+    @test ex.N == 144 == length(ex.markers) == length(ex.initial)
+    @test ex.L == 2π
+    @test ex.V === 3.0
+end
+
+@testset "wave_example: the initial markers" begin
+    ex = wave_example()
+    c0 = wave_case(; T = 0.0)
+    @test ex.initial.x == shifted_x(c0)
+    @test ex.initial.v == c0.markers.v
+    @test ex.initial.w == c0.markers.w
+    @test all(x -> 0 <= x < 2π, ex.initial.x)
+    # the run moves the markers: the example starts away from its initial lattice
+    @test ex.initial.x != ex.markers.x
+    @test ex.initial.v != ex.markers.v
+    e0 = wave_example(; T = 0.0)
+    @test e0.markers.x == e0.initial.x
+    @test e0.markers.v == e0.initial.v
+    @test e0.markers.w == e0.initial.w
+end
+
+@testset "wave_example: the density" begin
+    ex = wave_example()
+    c = wave_case()
+    rng = Xoshiro(1)
+    drawn = [(2π * rand(rng), -3 + 6 * rand(rng)) for _ in 1:200]
+    points = [collect(zip(ex.markers.x, ex.markers.v)); drawn]
+    back(x) = periodic_wrap(x - π, π)
+    @test all(ex.density(x, v) == c.positive(back(x), v) for (x, v) in points)
+    # the positive density, not the represented one: they differ in the tails of the box
+    @test any(abs(v) >= 2.5 && ex.density(x, v) != c.represented(back(x), v)
+    for (x, v) in points)
+    @test count(((x, v),) -> abs(v) >= 2.5, drawn) > 0
+    # periodic in x with the period 2π, up to the rounding of x + 2π − π
+    @test all(isapprox(ex.density(x + 2π, v), ex.density(x, v); rtol = 1e-12)
+    for (x, v) in drawn)
+    # a scalar of one point, defined outside the box too
+    @test ex.density(1.0, 0.5) isa Float64
+    @test isfinite(ex.density(1.0, 4.0)) && isfinite(ex.density(-7.0, -5.0))
+end
+
+@testset "wave_example: other sizes, rungs, seeds and boxes" begin
+    for kw in ((; N = 16), (; N = 1), (; T = 2.5), (; seed = 1), (; V = 3.5), (; V = 4))
+        ex = wave_example(; kw...)
+        c = wave_case(; kw...)
+        c0 = wave_case(; kw..., T = 0.0)
+        @test ex.markers.x == shifted_x(c)
+        @test ex.markers.v == c.markers.v
+        @test ex.markers.w == c.markers.w
+        @test ex.initial.x == shifted_x(c0)
+        @test ex.initial.v == c0.markers.v
+        @test ex.N == length(c.markers) == length(ex.markers)
+        @test ex.V === Float64(get(kw, :V, 3.0))
+        @test ex.L == 2π
+        xs, vs = ex.markers.x, ex.markers.v
+        @test ex.density.(xs, vs) == c.positive.(periodic_wrap.(xs .- π, π), vs)
+    end
+    @test wave_example(; N = 16).N == 16
+    @test wave_example(; N = 1).N == 1
+end
+
+@testset "wave_example: the refusals come from the case" begin
+    @test_throws r"^ArgumentError: wave_case needs N = n\^2 with n >= 1" wave_example(;
+        N = 10)
+    @test_throws r"^ArgumentError: wave_case needs T >= 0 on the step grid" wave_example(;
+        T = 0.03)
+    @test_throws r"^ArgumentError: wave_case needs a seed >= 0" wave_example(; seed = -1)
+    @test_throws r"^ArgumentError: StandardCase needs every \|v\| <= V" wave_example(;
+        V = 1.0)
+    @test_throws r"^ArgumentError: StandardCase needs a finite L > 0 and V > 0" wave_example(;
+        V = Inf)
+    @test_throws r"^ArgumentError: StandardCase needs a finite L > 0 and V > 0" wave_example(;
+        V = NaN)
+end
+
+# the kick–drift method on the 10 × 10 lattice
 function steps_method(ex)
     KickDriftRemap(; L = ex.L, V = ex.V,
         projection = HatProjection(8, 9), nξ = 16, nv = 20, nw = 8, maxit = 20,
