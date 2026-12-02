@@ -4,11 +4,12 @@
 # DogLeg. Each number of the tables of the documentation is checked with the digits it is quoted
 # with, a number quoted as a range within that range widened by its width, and the return code of
 # each fit by its name; the values of each fitted row are printed. At x_h = π the fit of the kicks
-# and drifts from θ = 0 ends on a mirror-symmetric saddle, and a fit from a seeded start fills the
-# hole. Cases that must fail: the controls B and C (one area-preserving map of (x, v)) fitted from
-# θ = 0 do not shrink the hole beyond the reweighting alone; the kicks and drifts at the saddle do
-# not fill the hole at x_h = π; the target weights alone miss the grid charge; the sensitivities
-# without the terms of the shift and the boost miss the derivatives.
+# and drifts from θ = 0 reaches a mirror-symmetric saddle, and either leaves it and fills the hole
+# or ends there; a fit from a seeded start fills the hole. Cases that must fail: the controls B and
+# C (one area-preserving map of (x, v)) fitted from θ = 0 do not shrink the hole beyond the
+# reweighting alone; the kicks and drifts at the saddle do not fill the hole at x_h = π; the target
+# weights alone miss the grid charge; the sensitivities without the terms of the shift and the
+# boost miss the derivatives.
 
 using ForwardDiff
 using LinearAlgebra
@@ -56,14 +57,27 @@ end
 # The return code of a fit by its name, with "stationary" where the stationarity test ended it.
 const fit_stop = ParticleRemapping.Projection._fit_stop
 
+# The numbers of the weight-dependent row at x_h = π where its fit ends on the mirror-symmetric
+# saddle.
+const SADDLE = ("1.81", "0.47", "0.927", "4.2e-3", "1.84", "0.47", "0.008")
+
 # The return codes that the fit of the variant `v` at `hole_x`, quoted with the code `quoted`, may
 # end on with the Julia `version`. The fit of the kicks and drifts from θ = 0 at x_h = π reaches
-# the mirror-symmetric saddle; on a Julia without a prerelease tag it ends there with
-# `SUCCESS, stationary`, and on a Julia with one it ends there with `SUCCESS, stationary` or with
-# `LINESEARCH_FAILED`, at the same numbers (KNOWN_ISSUES.md, K17).
+# the mirror-symmetric saddle. It leaves the saddle and ends on `quoted`, or it ends on the saddle
+# with `SUCCESS, stationary`, and on a Julia with a prerelease tag also with `LINESEARCH_FAILED`,
+# at the numbers `SADDLE` (KNOWN_ISSUES.md, K17).
 function accepted_codes(hole_x, v, quoted; version = VERSION)
-    saddle = hole_x ≈ π && v === :weight_dependent
-    saddle && !isempty(version.prerelease) ? (quoted, "LINESEARCH_FAILED") : (quoted,)
+    hole_x ≈ π && v === :weight_dependent || return (quoted,)
+    isempty(version.prerelease) ? (quoted, "SUCCESS, stationary") :
+    (quoted, "SUCCESS, stationary", "LINESEARCH_FAILED")
+end
+
+# The numbers that the row `row` of the variant `v` at `hole_x` is checked against, for a fit that
+# ended on the return code `stop`: `SADDLE` where the fit of the kicks and drifts ended on the
+# saddle, else the quoted row.
+function quoted_numbers(hole_x, v, row, stop)
+    saddle = hole_x ≈ π && v === :weight_dependent && stop != row[8]
+    saddle ? SADDLE : row[1:7]
 end
 
 # The experiment with `verbose = true`, and what it prints.
@@ -101,10 +115,10 @@ const TABLES = Dict(
                 "0.54–0.55", "0.071", "LINESEARCH_FAILED"))),
     Float64(π) => (before = ("2.75", "0.00"), targets = ("1.58", "0.86"),
         rows = Dict(:θ0 => ("1.88", "0.47", "", "4.2e-3", "1.91", "0.47", "0.008", ""),
-            :weight_dependent => ("1.81", "0.47", "0.927", "4.2e-3", "1.84", "0.47",
-                "0.008", "SUCCESS, stationary"),
-            :control_A => ("1.58", "0.90", "0.694", "4.9e-2", "1.59", "0.55", "0.107",
-                "MAXITERS"),
+            :weight_dependent => ("1.40–1.42", "0.93–1.06", "0.317–0.330",
+                "4.4e-2–5.6e-2", "1.37–1.48", "0.74–0.82", "0.136–0.165", "MAXITERS"),
+            :control_A => ("1.57–1.65", "0.81–0.90", "0.694–0.704", "4.3e-2–4.9e-2",
+                "1.58–1.68", "0.55", "0.095–0.108", "MAXITERS"),
             :control_B => ("1.88", "0.55", "0.972", "4.2e-3", "1.86", "0.47", "0.008",
                 "SUCCESS, stationary"),
             :non_separable =>
@@ -126,14 +140,19 @@ const SEEDED_CONTROLS = Dict(
             "0.46–0.78", "0.047–0.071"),
         ("MAXITERS", "SUCCESS, stationary")))
 
-@testset "the return codes that the test accepts" begin
-    s = "SUCCESS, stationary"
-    @test accepted_codes(Float64(π), :weight_dependent, s; version = v"1.13.4") == (s,)
-    @test accepted_codes(Float64(π), :weight_dependent, s; version = v"1.15.0-DEV.1003") ==
-          (s, "LINESEARCH_FAILED")
-    @test accepted_codes(Float64(π), :control_A, s; version = v"1.15.0-DEV.1003") == (s,)
-    @test accepted_codes(π / 2, :weight_dependent, "MAXITERS";
-        version = v"1.15.0-DEV.1003") == ("MAXITERS",)
+@testset "the return codes and the numbers that the test accepts" begin
+    m, s = "MAXITERS", "SUCCESS, stationary"
+    @test accepted_codes(Float64(π), :weight_dependent, m; version = v"1.13.4") == (m, s)
+    @test accepted_codes(Float64(π), :weight_dependent, m; version = v"1.15.0-DEV.1003") ==
+          (m, s, "LINESEARCH_FAILED")
+    @test accepted_codes(Float64(π), :control_A, m; version = v"1.15.0-DEV.1003") == (m,)
+    @test accepted_codes(π / 2, :weight_dependent, m; version = v"1.15.0-DEV.1003") == (m,)
+    row = TABLES[Float64(π)].rows[:weight_dependent]
+    @test quoted_numbers(Float64(π), :weight_dependent, row, m) == row[1:7]
+    @test quoted_numbers(Float64(π), :weight_dependent, row, s) == SADDLE
+    @test quoted_numbers(Float64(π), :weight_dependent, row, "LINESEARCH_FAILED") == SADDLE
+    row = TABLES[π / 2].rows[:weight_dependent]
+    @test quoted_numbers(π / 2, :weight_dependent, row, s) == row[1:7]
 end
 
 @testset "Hole filling, x_h = $(round(hole_x; digits = 4))" for hole_x in (π / 2, Float64(π))
@@ -182,13 +201,14 @@ end
                         r.diagnostics_charge.empty, r.diagnostics_charge.fill, r.dlnw)),
                     " "),
                 ", ", fit_stop(r.status))
-            @test agrees(r.diagnostics.empty, row[1])
-            @test agrees(r.diagnostics.fill, row[2])
-            v === :θ0 || @test agrees(r.ratio, row[3])
-            @test agrees(r.charge_res, row[4])
-            @test agrees(r.diagnostics_charge.empty, row[5])
-            @test agrees(r.diagnostics_charge.fill, row[6])
-            @test agrees(r.dlnw, row[7])
+            q = v === :θ0 ? row : quoted_numbers(hole_x, v, row, fit_stop(r.status))
+            @test agrees(r.diagnostics.empty, q[1])
+            @test agrees(r.diagnostics.fill, q[2])
+            v === :θ0 || @test agrees(r.ratio, q[3])
+            @test agrees(r.charge_res, q[4])
+            @test agrees(r.diagnostics_charge.empty, q[5])
+            @test agrees(r.diagnostics_charge.fill, q[6])
+            @test agrees(r.dlnw, q[7])
             if v !== :θ0
                 codes = accepted_codes(hole_x, v, row[8])
                 @test fit_stop(r.status) in codes
@@ -223,17 +243,23 @@ end
             @test near(:non_separable) < 0.9 * near(:θ0)
             @test fill(:non_separable) > fill(:control_C) + 0.2
         else
-            # the fit of the kicks and drifts from θ = 0 ends on the mirror-symmetric saddle of
-            # the objective, where the ±v coupling keeps the hole open
+            # the fit of the kicks and drifts from θ = 0 reaches the mirror-symmetric saddle of
+            # the objective, where the ±v coupling keeps the hole open; where the fit leaves the
+            # saddle, the kicks and drifts fill the hole
             r = res[:weight_dependent]
             @test fit_stop(r.status) in
-                  accepted_codes(hole_x, :weight_dependent, "SUCCESS, stationary")
+                  accepted_codes(hole_x, :weight_dependent, "MAXITERS")
             r.status.stationary && @test stationarity_ratio(e, :weight_dependent) < 1e-8
-            @test near(:weight_dependent) > 0.9 * near(:θ0)
+            if fit_stop(r.status) == "MAXITERS"
+                @test near(:weight_dependent) < 0.9 * near(:θ0)
+                @test fill(:weight_dependent) > fill(:θ0) + 0.2
+            else
+                @test near(:weight_dependent) > 0.9 * near(:θ0)
+                @test fill(:weight_dependent) < fill(:θ0) + 0.1
+            end
             # the non-separable stages do not have the ±v coupling
             @test near(:non_separable) < 0.9 * near(:θ0)
             @test fill(:non_separable) > fill(:control_C) + 0.2
-            @test fill(:non_separable) > fill(:weight_dependent) + 0.2
         end
     end
 

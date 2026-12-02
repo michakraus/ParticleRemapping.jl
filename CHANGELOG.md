@@ -259,8 +259,32 @@
   `‖F‖`), the `control A` fit at `x_h = π` from `θ = 0` leaves the saddle and ends on `MAXITERS`
   (`1.58`, `0.90`, `0.694`, charge residual `4.9e-2`, disk `1.59`, fill `0.55`, `dlnw = 0.107`);
   `test/projection/experiments/hole_filling.jl`, `scripts/projection/hole_filling.jl`, and
-  `docs/src/projection/holes.md` are updated to match, and K17 records the `Downgrade` saddle
-  escape of `weight_dependent`.
+  `docs/src/projection/holes.md` are updated to match. The `weight_dependent` fit at `x_h = π`
+  does not stay on the saddle on Julia 1.13.4 with these dependencies: it leaves it in some CI
+  jobs and under `Downgrade`, and ends there in others (K17).
+- The hole-filling experiment records both outcomes of the `weight_dependent` fit from `θ = 0` at
+  `x_h = π`. With GeometricSolvers 0.1.0 and 0.1.1 on Julia 1.13.4 the fit leaves the saddle in
+  some runs and ends on `MAXITERS` with the hole filled (CI runs 46667238974 and 46826643193:
+  empty disk 1.41 and 1.42, fill 0.94 and 1.05, objective 0.317 and 0.330), and it ends on the
+  saddle in others (the job "Julia min" of run 46667238974, and Julia 1.14.0-beta2). The row
+  "weight-dependent" at `x_h = π` of the tables of the manual page *Hole filling*, of the test and
+  of `scripts/projection/hole_filling.jl` now gives the escape, each number as the range over
+  both GeometricSolvers versions (empty disk 1.40–1.42, fill 0.93–1.06, objective 0.317–0.330),
+  and the saddle numbers stay in a new row "at the saddle" of the manual and in the constant
+  `SADDLE` of the test and the script. The row of control A at `x_h = π` is
+  quoted as the range over Linux and macOS: with GeometricSolvers 0.1.1 on Julia 1.13.4 its fit
+  ends on `MAXITERS` at 1.58, 0.90, 0.694 on Linux and at 1.65, 0.82, 0.704 on macOS (aarch64),
+  so the row gives 1.57–1.65, 0.81–0.90, 0.694–0.704, and after the charge-conserving
+  reweighting 4.3e-2–4.9e-2, 1.58–1.68, 0.55 and 0.095–0.108. The test and the script accept
+  `MAXITERS` with the first row, or `SUCCESS, stationary` (on a Julia with a prerelease tag also
+  `LINESEARCH_FAILED`) with the second, on every Julia (`accepted_codes`, `quoted_numbers`). The
+  test checks that the fit that leaves the saddle fills the hole (empty disk below 0.9 times and
+  fill above that of `θ = 0` plus 0.2), and that the fit on the saddle leaves it open (empty disk
+  above 0.9 times and fill below that of `θ = 0` plus 0.1). It no longer compares the fill of the
+  non-separable map with that of the weight-dependent map at `x_h = π`: with the escape the
+  weight-dependent fill (0.93–1.06) is not below the non-separable one (0.93–0.94). The manual
+  (*Hole filling*, *Construction*, *Properties, limitations and higher dimensions*, the
+  verification page) states both outcomes, and K17 of `KNOWN_ISSUES.md` records them.
 - The hole-filling experiment of the projection fits by GeometricSolvers' Gauss–Newton method with
   `DogLeg`: `hole_filling_experiment` takes `solver` (default `:gauss_newton`), `seed` for the
   start `1e-3 .* randn(Xoshiro(seed), n)` of every fit, and precomputed `targets`; each entry of

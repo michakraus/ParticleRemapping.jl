@@ -310,9 +310,10 @@ At a point where ``\partial_x W = 0`` and ``W`` is even in ``v``, the drifts the
 marker density unchanged, and a kick that compresses the markers at ``+v`` expands them at
 ``-v`` by the same amount. This holds for the Jacobians of the stages at the point, with the
 weights the values of ``W``; it does not bound the composed stages over the extent of a hole. In
-the [experiment](@ref projection-hole-filling), the fit from ``\theta = 0`` at such a point ends
-on a mirror-symmetric saddle of its objective, where the hole stays open; a fit from a seeded
-start that breaks the symmetry fills the hole, and no hole opens at ``-v``. A stage Hamiltonian
+the [experiment](@ref projection-hole-filling), the fit from ``\theta = 0`` at such a point
+reaches a mirror-symmetric saddle of its objective, where the hole stays open; a fit that leaves
+the saddle, from ``\theta = 0`` by rounding or from a seeded start that breaks the symmetry, fills
+the hole, and no hole opens at ``-v``. A stage Hamiltonian
 that depends on ``x`` and ``p`` together does not have this coupling, at the price of an implicit
 integrator ([Non-separable stages](@ref projection-nonseparable)).
 
