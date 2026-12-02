@@ -414,6 +414,19 @@
   they and `moser_flow_history` read the markers from `problem.markers`;
   `scripts/projection/make_figures.jl` draws the overview and construction figures from
   `lattice_example()`.
+- The main example of the projection chapter is `wave_example()`, the case `W(144, 5)` of the
+  standard test set on `[0, 2π)`, in place of the deformed lattice, remapped by the method of the
+  algorithm steps (the kick–drift map on `HatProjection(16, 17)`, `maxit = 20`, the exact density
+  and `target_exponent = 0.25`): the fit ends `MAXITERS` at `F/F0 = 0.0718`, and no marker leaves
+  `|v| ≤ 3`. The construction page (at the default exponent), the algorithm page, the steps of the
+  non-separable page, the home page, the README and `scripts/projection/make_figures.jl` run
+  `wave_example()` on `HatProjection(16, 17)` too; the algorithm page runs the lumped projection
+  with `target_exponent = 0.25` and states the `DomainError` of zero target weights at the default
+  exponent. `scripts/projection/example.jl` and `test/projection/example.jl` check the new quoted
+  numbers; the test also reads the overview with CRLF line ends and checks that the other pages
+  run `wave_example()`, and
+  `test/projection/remap.jl` checks the examples of the manual on `wave_example()`. K21 no longer
+  compares the clustered example with the lattice.
 - `algorithm_svg(key)` now returns `(; key, panels, player)` with JSON player data in place of the
   SMIL `animation` field; the four overview pages (`projection`, `redistribution`, `remapping`,
   `sliced`) import their generated `algorithm-<key>.json` in `<script setup>` and embed

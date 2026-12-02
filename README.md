@@ -30,11 +30,12 @@ using ParticleRemapping
 mk = Markers([0.3, 1.2, 2.0], [0.5, -1.0, 2.0], [0.2, 0.5, 0.3]; m = 2.0)
 momentum(mk), total_momentum(mk), kinetic_energy(mk)
 
-# the Hamiltonian particle projection with non-separable stages on the mildly deformed lattice
-prob = lattice_example()
+# the Hamiltonian particle projection with non-separable stages on the 144 markers of the long
+# run in the two-wave field
+prob = wave_example()
 method = NonSeparableRemap(; L = prob.L, V = prob.V, nξ = 6, nv = 7, nℓ = 3,
-    projection = HatProjection(12, 13), maxit = 5,
-    density = (xs, vs) -> prob.density.(xs, vs))
+    projection = HatProjection(16, 17), maxit = 5,
+    density = (xs, vs) -> prob.density.(xs, vs), target_exponent = 0.25)
 r = remap(method, prob.markers)
 conservation_report(prob.markers, r.markers)
 

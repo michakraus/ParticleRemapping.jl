@@ -93,9 +93,9 @@ reach the marker counts of the run with its defaults (K2).
 | markers, ``f_h`` and ``g_h`` | C | `plot_lumped_projection` | [construction](@ref projection-construction) | — | `projection-projection.pdf` | yes in (a); (b), (c) are fields |
 | markers, targets and displacements | C | `plot_target_flow` | [construction](@ref projection-construction) | — | `projection-target-flow.pdf` | yes |
 | the density-interpolation flow | C | [`animate_stages`](@ref) | [construction](@ref projection-construction) | named | `projection-moser-targets.mp4` | yes |
-| deformed lattice with the lumped projection | C | [`plot_remap`](@ref) | [algorithm](@ref projection-algorithm) | — | — | yes |
-| kick–drift stages on the deformed lattice, charge-conserving | C | [`plot_stages`](@ref) | [algorithm](@ref projection-algorithm) | — | — | yes |
-| non-separable stages on the deformed lattice, charge-conserving | C | [`plot_stages`](@ref) | [non-separable stages](@ref projection-nonseparable) | — | — | yes |
+| wave example with the lumped projection, ``g \propto f_h^{1/4}`` | C | [`plot_remap`](@ref) | [algorithm](@ref projection-algorithm) | — | — | yes |
+| kick–drift stages on the wave example, charge-conserving | C | [`plot_stages`](@ref) | [algorithm](@ref projection-algorithm) | — | — | yes |
+| non-separable stages on the wave example, charge-conserving | C | [`plot_stages`](@ref) | [non-separable stages](@ref projection-nonseparable) | — | — | yes |
 | hole filling, ``x_h = \pi/2`` and ``x_h = \pi`` | E | `plot_hole_filling` | [hole filling](@ref projection-hole-filling) | `fig:hole-pi2`, `fig:hole-pi` | `projection-hole-pi2.pdf`, `projection-hole-pi.pdf` | yes |
 | the charge correction | E | `plot_charge_correction` | [hole filling](@ref projection-hole-filling) | `fig:charge` | `projection-charge.pdf` | no: the colour marks the run |
 | target flow near the hole, ``x_h = \pi`` | E | `plot_target_flow` | [hole filling](@ref projection-hole-filling) | — | — | yes |
