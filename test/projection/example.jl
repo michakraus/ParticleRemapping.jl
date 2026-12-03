@@ -62,10 +62,10 @@ const QUOTED_MAIN = (
     code = "MAXITERS",
     iterations = "20",
     K0 = "0.577",
-    objective_ratio = "0.0718",
-    dK = "0.0707",
+    objective_ratio = "0.0596",
+    dK = "0.0742",
     outside = "0",
-    max_v = "2.22"
+    max_v = "2.37"
 )
 
 const QUOTED_CLUSTERED = (
@@ -169,7 +169,8 @@ const QUOTED_CLUSTERED = (
                 QUOTED_MAIN.dK, QUOTED_MAIN.outside, QUOTED_MAIN.max_v)
                 @test occursin(doc_token(q), main_sec)
             end
-            for s in ("lattice_example", "``0.220``", "``4.5``")
+            @test occursin("``c f / g^*_h``", main_sec)
+            for s in ("lattice_example", "``0.220``", "``4.5``", "``c f``")
                 @test !occursin(s, main_sec)
             end
             # the section ends before the next heading

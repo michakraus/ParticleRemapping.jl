@@ -159,21 +159,24 @@ end
 
 The target points and target weights of the markers `(x_k, v_k, w_k)` on `[0, L) × [−V, V]`: the
 lifted target positions and the target velocities of [`moser_targets`](@ref), and the target
-weights `w*_k = c f(x*_k, v*_k)` with `c = Σ_j w_j / Σ_j f(x*_j, v*_j)`, so that the total weight
-is exact. With `density = nothing`, `f` is the lumped projection `f_h` of the represented density;
-otherwise `density(xs, vs)` returns the values of `f` at the vectors of target points.
+weights of [`projection_target_weights`](@ref), normalised so that the total weight is exact. With
+`density = nothing`, `f` is the lumped projection `f_h` of the represented density; otherwise
+`density(xs, vs)` returns the values of `f` at the vectors of target points.
 
-The density-interpolation flow moves the markers to the target marker density `g ∝ f_h^a`,
+The density-interpolation flow moves the markers to the target marker density `g*_h ∝ f_h^a`,
 `a = target_exponent`, with `f_h = lumped_projection(hp, x ./ L, v ./ V, w)` the lumped
 projection of the markers' own weights (also where `density` is given), scaled so that
-`Σ_α g_α ∫Λ_α = N`. `a = 0`, the default, is the equidistribution on the box. For `a > 0` the
-target vanishes at the zero nodes of `f_h`, so it does not tend to the equidistribution on the box
-as `a → 0`.
+`Σ_α g*_{h,α} ∫Λ_α = N`. `a = 0`, the default, is the equidistribution on the box, with target
+weights `w*_k = c f(x*_k, v*_k)`. For `a > 0` the target vanishes at the zero nodes of `f_h`, so
+it does not tend to the equidistribution on the box as `a → 0`, and the target weights divide by
+the hat-interpolated target marker density, `w*_k = c f(x*_k, v*_k) / g*_h(x*_k / L, v*_k / V)`,
+so that the target ensemble represents `f` under `g*_h`.
 
 An `ArgumentError` refuses a `target_exponent` that is negative or not finite, and a marker with
-a non-finite position or velocity; a total `Σ_α f_{h,α}^a ∫Λ_α` that is not finite and positive
-throws a `DomainError`, and so does a denominator of the flow that is not positive
-([`moser_targets`](@ref)).
+a non-finite position or velocity; a total `Σ_α f_{h,α}^a ∫Λ_α` that is not finite and positive,
+a denominator of the flow that is not positive ([`moser_targets`](@ref)), or a target marker
+density or weight total that is not finite and positive ([`projection_target_weights`](@ref))
+throws a `DomainError`.
 """
 function projection_targets(
         hp::HatProjection, x, v, w; L, V, steps = 40, density = nothing,
@@ -193,18 +196,35 @@ function projection_targets(
     end
     s_t, r_t = moser_targets(hp, s, r; steps, target)
     xt, vt = L .* s_t, V .* r_t
-    (; x = xt, v = vt, w = projection_target_weights(hp, x, v, w, xt, vt; L, V, density))
+    (; x = xt, v = vt,
+        w = projection_target_weights(hp, x, v, w, xt, vt; L, V, density, target))
 end
 
 """
-    projection_target_weights(hp::HatProjection, x, v, w, xt, vt; L, V, density = nothing)
+    projection_target_weights(hp::HatProjection, x, v, w, xt, vt; L, V, density = nothing,
+        target = nothing)
 
-The target weights `w*_k = c f(x*_k, v*_k)`, `c = Σ_j w_j / Σ_j f(x*_j, v*_j)`, at the target
-points `(xt, vt)` of the markers `(x, v, w)`: `f` is the lumped projection `f_h` of the markers
-(`density = nothing`, on the hats `hp`) or `density(xt, vt)`.
+The target weights at the target points `(xt, vt)` of the markers `(x, v, w)`: `f` is the lumped
+projection `f_h` of the markers (`density = nothing`, on the hats `hp`) or `density(xt, vt)`.
+With `target = nothing` (the uniform target), the weights are `w*_k = c f(x*_k, v*_k)` with
+`c = Σ_j w_j / Σ_j f(x*_j, v*_j)`. With `target` an `nX × nV` matrix of nodal values of the
+target marker density `g*_h` on `hp`, the weights are
+`w*_k = c f(x*_k, v*_k) / g*_h(x*_k / L, v*_k / V)` with
+`c = Σ_j w_j / Σ_j (f(x*_j, v*_j) / g*_h(x*_j / L, v*_j / V))`, so that the total weight is exact.
+
+A `target` of another size throws a `DimensionMismatch`, and one with a negative or non-finite node
+throws an `ArgumentError`. A hat-interpolated target marker density at a target point, or total of
+the unnormalised weights `f / g*_h`, that is not finite and positive throws a `DomainError`.
 """
 function projection_target_weights(
-        hp::HatProjection, x, v, w, xt, vt; L, V, density = nothing)
+        hp::HatProjection, x, v, w, xt, vt; L, V, density = nothing, target = nothing)
+    if target !== nothing
+        size(target) == (hp.nX, hp.nV) ||
+            throw(DimensionMismatch(
+                "the target must have the size $((hp.nX, hp.nV)) of the hats, got $(size(target))"))
+        all(a -> isfinite(a) && a >= 0, target) ||
+            throw(ArgumentError("the target must have finite non-negative nodes"))
+    end
     if density === nothing
         fh = lumped_projection(hp, x ./ L, v ./ V, w)
         fval = [hat_interpolate(hp, fh, xt[k] / L, vt[k] / V) / (L * V)
@@ -212,5 +232,14 @@ function projection_target_weights(
     else
         fval = density(xt, vt)
     end
-    (sum(w) / sum(fval)) .* fval
+    target === nothing && return (sum(w) / sum(fval)) .* fval
+    gval = [hat_interpolate(hp, target, xt[k] / L, vt[k] / V) for k in eachindex(xt)]
+    bad = findfirst(g -> !(isfinite(g) && g > 0), gval)
+    bad === nothing || throw(DomainError(gval[bad],
+        "the target marker density at the target points must be finite and positive"))
+    raw_w = fval ./ gval
+    total = sum(raw_w)
+    isfinite(total) && total > 0 || throw(DomainError(total,
+        "the total of the target weights must be finite and positive"))
+    (sum(w) / total) .* raw_w
 end
