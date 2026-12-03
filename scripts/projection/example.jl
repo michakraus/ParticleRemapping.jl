@@ -11,7 +11,7 @@
 #
 #   julia --startup-file=no --project=scripts scripts/projection/example.jl
 #
-# Runtime: about 50 seconds.
+# Runtime: about one minute.
 
 using ParticleRemapping
 using Printf

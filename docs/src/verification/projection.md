@@ -107,10 +107,11 @@ The files of `test/projection/` are in the group `core` of `test/runtests.jl`; t
   [`wave_example`](@ref ParticleRemapping.wave_example) (the home page's non-separable map, the
   algorithm page's lumped projection and the overview's kick–drift map, all on ``16 \times 17``
   hats with `target_exponent = 0.25`), and the `DomainError` of zero target weights of the lumped
-  projection at the default exponent on these markers; the keyword `target_exponent` of both types, whose
-  targets are those of [`projection_targets`](@ref ParticleRemapping.Projection.projection_targets)
-  with the same exponent, stored in the float type of ``L``, with the refusal of a negative or
-  non-finite value, before or after that conversion, and of a positive value that rounds to 0.
+  projection at the default exponent on these markers; the keyword `target_exponent` of both types,
+  whose targets are those of
+  [`projection_targets`](@ref ParticleRemapping.Projection.projection_targets) with the same
+  exponent, stored in the float type of ``L``, with the refusal of a negative or non-finite value,
+  before or after that conversion, and of a positive value that rounds to 0.
   Case that must fail: the target weights alone miss the grid charge.
 - **`test/projection/frames.jl`**: the states and the frames of the remaps on small runs
   ([`remap_states`](@ref ParticleRemapping.remap_states),
@@ -184,7 +185,7 @@ The files of `test/projection/` are in the group `core` of `test/runtests.jl`; t
 
 ## Scripts
 
-- **`scripts/projection/example.jl`** (about 50 seconds): remaps the wave example
+- **`scripts/projection/example.jl`** (about one minute): remaps the wave example
   ([`wave_example`](@ref ParticleRemapping.wave_example), the kick–drift map on ``16 \times 17``
   hats with `target_exponent = 0.25`) and the clustered markers of the
   [overview](@ref projection-example), prints every quoted number and T1

@@ -396,37 +396,33 @@
   example, every method* and of the standard tables; the hat grid is drawn from the hats and the
   box of the example, there is no hole outline, and the velocity window `max(V, 1.1 max |v|)`
   holds every stage.
-- The projection chapter, the home page and the README now use the mildly deformed lattice
-  (`lattice_example()`) as the main example instead of the hole problem, with the clustered markers
-  (`clustered_example()`) added as a second example on the projection overview (`K21` cited there
-  and listed in `docs/src/projection/limitations.md`); `scripts/projection/example.jl` and
-  `test/projection/example.jl` (group `core`) print and check every quoted number of both examples
-  (with the clustered ranges measured over the unperturbed run, ten perturbed runs on Julia 1.13
-  and 1.14, and the x86_64 CI runners, and the test's `agrees` checking each quoted range widened
-  on both sides by `max(hi - lo, quoted_unit(hi))` as in
-  `test/projection/experiments/hole_filling.jl`), and `test/projection/remap.jl` checks the updated
-  manual examples. The target-flow and hole-stage panels and the *Target weights after a push*
-  section move to `docs/src/projection/holes.md` (`docs/src/projection/checks.md` is now
-  *Structural statements*), and the 2D-2V hole-between-the-axes example moves from
-  `docs/src/sliced/limitations.md` to `docs/src/sliced/holes.md`, with all links and
-  `docs/src/figures.md` updated. `plot_lumped_projection` and `plot_target_flow` (docstrings and
-  `ParticleRemappingMakieExt`) draw the hole outline only where `problem` has a `hole` field, and
-  they and `moser_flow_history` read the markers from `problem.markers`;
-  `scripts/projection/make_figures.jl` draws the overview and construction figures from
-  `lattice_example()`.
+- The hole examples move out of the non-hole pages: the target-flow and hole-stage panels and the
+  *Target weights after a push* section move to `docs/src/projection/holes.md`
+  (`docs/src/projection/checks.md` is now *Structural statements*), and the 2D-2V
+  hole-between-the-axes example moves from `docs/src/sliced/limitations.md` to
+  `docs/src/sliced/holes.md`, with all links and `docs/src/figures.md` updated. The clustered
+  markers (`clustered_example()`) are added as a second example on the projection overview (`K21`
+  cited there and listed in `docs/src/projection/limitations.md`); `scripts/projection/example.jl`
+  and `test/projection/example.jl` (group `core`) print and check every quoted number of both
+  overview examples (with the clustered ranges measured over the unperturbed run, ten perturbed
+  runs on Julia 1.13 and 1.14, and the x86_64 CI runners, and the test's `agrees` checking each
+  quoted range widened on both sides by `max(hi - lo, quoted_unit(hi))` as in
+  `test/projection/experiments/hole_filling.jl`). `plot_lumped_projection` and `plot_target_flow`
+  (docstrings and `ParticleRemappingMakieExt`) draw the hole outline only where `problem` has a
+  `hole` field, and they and `moser_flow_history` read the markers from `problem.markers`.
 - The main example of the projection chapter is `wave_example()`, the case `W(144, 5)` of the
-  standard test set on `[0, 2π)`, in place of the deformed lattice, remapped by the method of the
+  standard test set on `[0, 2π)`, instead of the hole problem, remapped by the method of the
   algorithm steps (the kick–drift map on `HatProjection(16, 17)`, `maxit = 20`, the exact density
   and `target_exponent = 0.25`): the fit ends `MAXITERS` at `F/F0 = 0.0718`, and no marker leaves
   `|v| ≤ 3`. The construction page (at the default exponent), the algorithm page, the steps of the
   non-separable page, the home page, the README and `scripts/projection/make_figures.jl` run
   `wave_example()` on `HatProjection(16, 17)` too; the algorithm page runs the lumped projection
   with `target_exponent = 0.25` and states the `DomainError` of zero target weights at the default
-  exponent. `scripts/projection/example.jl` and `test/projection/example.jl` check the new quoted
+  exponent. `scripts/projection/example.jl` and `test/projection/example.jl` check the quoted
   numbers; the test also reads the overview with CRLF line ends and checks that the other pages
-  run `wave_example()`, and
-  `test/projection/remap.jl` checks the examples of the manual on `wave_example()`. K21 no longer
-  compares the clustered example with the lattice.
+  run `wave_example()`, and `test/projection/remap.jl` checks the examples of the manual on
+  `wave_example()`. K21 keeps the clustered example only; K44 and K45 record the unchecked page
+  parameters and home-remap exponent in `test/projection/{example,remap}.jl`.
 - `algorithm_svg(key)` now returns `(; key, panels, player)` with JSON player data in place of the
   SMIL `animation` field; the four overview pages (`projection`, `redistribution`, `remapping`,
   `sliced`) import their generated `algorithm-<key>.json` in `<script setup>` and embed

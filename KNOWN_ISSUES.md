@@ -342,6 +342,36 @@
 - **found:** 2026-11-30; the target density `g ∝ f_h^a`, which is not real for a negative node of
   `f_h` at a non-integer `a`
 
+### K44 · The page tests of `test/projection/example.jl` do not check the overview's method and window or the exponent of three other pages
+
+- **location:** `test/projection/example.jl:154`
+- **problem:** the page testsets of `test/projection/example.jl` do not check the overview's own
+  method and stage window (`HatProjection(16, 17)`, `target_exponent = 0.25`, `-ex.V, ex.V`) in
+  `docs/src/projection/index.md` or `target_exponent = 0.25` in
+  `docs/src/projection/nonseparable.md`, `docs/src/index.md` and `README.md`.
+- **evidence:** dropping `target_exponent = 0.25` from `docs/src/projection/nonseparable.md`,
+  `docs/src/index.md` or `docs/src/projection/index.md`, setting the overview's code block to
+  `HatProjection(12, 13)`, or setting its `plot_stages` window back to `(0, 2π, -6, 6)` all
+  survive `test/projection/example.jl` (doubted mutants D2–D6; the base had the same gap for the
+  overview).
+- **kind:** missing test
+- **found:** 2026-12-02; the scenarios *the overview quotes the numbers of the main example* and
+  *the other pages run the wave example* of the requirement *The main example of the projection
+  chapter*
+
+### K45 · The manual examples testset of `test/projection/remap.jl` does not separate `target_exponent = 0.25` from `0` for the home-page remap
+
+- **location:** `test/projection/remap.jl:164`
+- **problem:** the testset "the examples of the manual" of `test/projection/remap.jl` asserts only
+  `MAXITERS` after the budget of 5 iterations for the home page's `NonSeparableRemap`, so dropping
+  `target_exponent = 0.25` from that call still passes.
+- **evidence:** mutating `projection = hw, maxit = 5, density, target_exponent = 0.25),` to
+  `projection = hw, maxit = 5, density),` at `test/projection/remap.jl:164` survives
+  `test/projection/remap.jl` (doubted mutant D7).
+- **kind:** missing test
+- **found:** 2026-12-02; the scenario *the examples of the manual* of the requirement *The records
+  of the main example*
+
 ## SlicedRedistribution
 
 ### K5 · The long-time sliced remap is canonical only for frozen multipliers
