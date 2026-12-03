@@ -220,6 +220,20 @@
   `standard_frames` and `animate_standard`, unchecked second-decimal label rounding in
   `test/standard.jl`, and `X2` omitted from the Inventory sentence of `docs/src/figures.md`).
   Tests: `test/standard.jl`.
+- Animations for the remaining manual experiments: `lift_frames` and `position_plane_frames`
+  (`src/sliced/frames.jl`), `mean_field_step_frames` (`src/projection/structure.jl`),
+  `animate_mean_field_step` (`ext/ParticleRemappingMakieExt/projection.jl`), the `xlabel` keyword
+  of `animate_stages` (`ext/ParticleRemappingMakieExt/common.jl`), and a `states` stage vector
+  returned by `factorisation_pullback_experiment`, `pseudo_time_flow_experiment`,
+  `autonomous_map_experiment`, `composition_defect_experiment` and `rotated_frame_lift_probe`
+  (`src/sliced/experiments.jl`). Eight manual pages (`redistribution/setup.md`,
+  `redistribution/holes.md`, `sliced/suites.md`, `sliced/long-time.md`, `sliced/holes.md`,
+  `sliced/failures.md`, `obstructions.md` and `background.md`) record 14 new MP4 animations
+  (and embed `redistribution-stages.mp4` on `redistribution/setup.md`), listed in
+  `docs/src/figures.md` (with a new *Foundations* inventory table), and the four new functions are
+  listed on their library pages. `KNOWN_ISSUES.md` records K53 (the `empty_cells` count in
+  `docs/src/background.md` counts markers with `|v| >= 4` outside its grid). Tests:
+  `test/sliced/frames.jl`, `test/sliced/experiments.jl` and `test/projection/structure.jl`.
 
 ### Fixed
 
