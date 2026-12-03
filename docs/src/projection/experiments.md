@@ -55,6 +55,9 @@ catch e
 end
 ```
 
+Because both maps throw before the fit with the represented density, there is no animation for
+the represented checkerboard.
+
 With the positive density ``1/4``, both maps move markers into the empty quadrants:
 
 | map | class | markers outside the box | weight in ``Q_2 \cup Q_4`` | empty cells of 64 | relative std | ``F/F_0`` |
@@ -77,15 +80,41 @@ fills cells but leaves empty cells between the filaments. The target weights are
 positive density, so every marker keeps the weight ``1/400``.
 
 ```@example projection-standard
-kick_drift = remap(case_method(:projection, board), board.markers).markers
-plot_remap(board.markers, kick_drift; period = (-1, 1),
+m_kd = case_method(:projection, board)
+r_kd = remap(m_kd, board.markers)
+plot_remap(board.markers, r_kd.markers; period = (-1, 1),
     titles = ("(a) before", "(b) after the kick–drift map, positive density"))
 ```
 
+The animation follows the kick and drift stages and the gauge step of the kick–drift map on the
+checkerboard with the positive density.
+
 ```@example projection-standard
-nonseparable = remap(case_method(:nonseparable, board), board.markers).markers
-plot_remap(board.markers, nonseparable; period = (-1, 1),
+animate_standard("checkerboard-kick-drift.mp4", board, m_kd, r_kd)
+nothing # hide
+```
+
+```@raw html
+<video src="./checkerboard-kick-drift.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
+```@example projection-standard
+m_ns = case_method(:nonseparable, board)
+r_ns = remap(m_ns, board.markers)
+plot_remap(board.markers, r_ns.markers; period = (-1, 1),
     titles = ("(a) before", "(b) after the non-separable map, positive density"))
+```
+
+The animation follows the non-separable stages and the gauge step on the checkerboard with the
+positive density.
+
+```@example projection-standard
+animate_standard("checkerboard-non-separable.mp4", board, m_ns, r_ns)
+nothing # hide
+```
+
+```@raw html
+<video src="./checkerboard-non-separable.mp4" controls loop muted playsinline style="width:100%"></video>
 ```
 
 ## The long run
@@ -114,10 +143,41 @@ largest speed of 4.34–5.33 over the five seeds after the kick–drift map, and
 
 ```@example projection-standard
 long = wave_case(; N = 900, T = 25)
-long_kick_drift = remap(case_method(:projection, long), long.markers).markers
-plot_remap(long.markers, long_kick_drift; period = (-π, π),
+m_long_kd = case_method(:projection, long)
+r_long_kd = remap(m_long_kd, long.markers)
+plot_remap(long.markers, r_long_kd.markers; period = (-π, π),
     titles = ("(a) after 500 steps", "(b) after the kick–drift map, positive density"))
 ```
+
+The animation follows the long run to ``T = 25`` and then the kick–drift map with the positive
+density.
+
+```@example projection-standard
+run900 = electric_wave_simulation(electric_wave_markers(); record_every = 10)
+animate_standard("long-run-kick-drift.mp4", long, m_long_kd, r_long_kd; run = run900)
+nothing # hide
+```
+
+```@raw html
+<video src="./long-run-kick-drift.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
+The animation follows the long run to ``T = 25`` and then the non-separable map with the positive
+density.
+
+```@example projection-standard
+m_long_ns = case_method(:nonseparable, long)
+r_long_ns = remap(m_long_ns, long.markers)
+animate_standard("long-run-non-separable.mp4", long, m_long_ns, r_long_ns; run = run900)
+nothing # hide
+```
+
+```@raw html
+<video src="./long-run-non-separable.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
+Both maps throw before the fit on the long run with the represented density, so there is no
+animation for those two rows.
 
 ## Remaps during the run
 
@@ -144,4 +204,6 @@ h = standard_remap_history(:projection; variant = :positive)
 h.error   # "DomainError with 0.0: …" on Julia 1.13, "DomainError with NaN: …" on 1.14
 ```
 
-The run takes about two minutes, so the manual does not repeat it.
+The run takes about two minutes, so the manual does not repeat it. Because both maps fail at
+the second or third remap and the manual does not run the remap histories, there is no animation
+for the repeated remaps.

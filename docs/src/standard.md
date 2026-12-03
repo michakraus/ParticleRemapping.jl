@@ -79,6 +79,20 @@ plot_remap(hole_case(; k = 2).markers, wave_case(; N = 900, T = 25).markers;
     titles = ("(a) the checkerboard", "(b) the long run at T = 25"))
 ```
 
+The animation follows the long run without remaps to ``T = 25``, with the empty cells and ten
+times the relative standard deviation of the cell counts below.
+
+```@example standard
+run = electric_wave_simulation(electric_wave_markers(); record_every = 10)
+h_plain = cell_count_history(run.snapshots, run.times)
+animate_long_time_run("standard-long-run.mp4", run, h_plain)
+nothing # hide
+```
+
+```@raw html
+<video src="./standard-long-run.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
 ## [The constructions and their parameters](@id standard-parameters)
 
 [`standard_method`](@ref) gives the method of each construction, keyed by

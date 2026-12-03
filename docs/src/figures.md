@@ -19,6 +19,7 @@ and lists every figure and animation of the manual and of the notes.
 | G1 | the steps of the algorithm on a small example: one SVG panel per step, with the overlays of the step (grids, slices, rays, targets, arrows) | `algorithm_svg(key).panels` ([`algorithm_svg`](@ref)) |
 | G2 | the interactive Vue/SVG player (`AlgorithmPlayer`) through the steps of G1, fed from JSON | `algorithm_svg(key).player`, [`write_algorithm_player`](@ref) |
 | X1 | the markers before and after the remap of each [standard experiment](@ref standard-experiments), and the cell counts of the run with repeated remaps | [`plot_remap`](@ref), `plot_cell_count_history` |
+| X2 | the animations of the [standard experiments](@ref standard-experiments): the remap stages (preceded by the run on the long run) and the runs with repeated remaps | [`animate_standard`](@ref) of [`standard_frames`](@ref), `animate_long_time_run` |
 
 Between two states, the animation changes the positions, the momenta ``p = m w v`` and the
 weights linearly ([`interpolate_stages`](@ref)), unless the construction follows a path of its own,
@@ -67,6 +68,18 @@ runs for the gauge rezoning, the canonical transport and the sliced redistributi
 projection fails at its second or third remap, and the spline-projection redistribution does not
 reach the marker counts of the run with its defaults (K2).
 
+Every standard experiment that completes within the manual build budget also has X2 on its page
+*Numerical experiments* (and `standard-long-run.mp4` on the
+[standard experiments](@ref standard-experiments) page); constructions that throw, and the
+144-marker spline-projection redistribution whose 40 pseudo-time Newton solves exceed the budget,
+have no animation and state why on their page.
+
+### Standard experiments
+
+| picture | kind | function | page | note | file | weight-coded |
+|:--|:--|:--|:--|:--|:--|:--|
+| the long run to ``T = 25`` without remaps | L | `animate_long_time_run` | [standard experiments](@ref standard-experiments) | — | `standard-long-run.mp4` (manual only) | yes |
+
 ### One example, every method
 
 | picture | kind | function | page | note | file | weight-coded |
@@ -107,6 +120,10 @@ reach the marker counts of the run with its defaults (K2).
 | a mean-field step and the image of a hole | D | `plot_mean_field_step` | [obstructions](@ref obstructions) | `fig:structure` | `projection-mean-field.pdf` | no: the markers carry no weights |
 | the fold of the implicit weight | D | `plot_implicit_weight_fold` | [non-separable stages](@ref projection-nonseparable) | `fig:structure` | `projection-fold.pdf` | — (a curve) |
 | the coupling of ``+v`` and ``-v`` | D | `plot_pm_v_coupling` | [non-separable stages](@ref projection-nonseparable) | `fig:structure` | `projection-pm-v.pdf` | — (curves) |
+| checkerboard, kick–drift map, animated | E | [`animate_standard`](@ref) | [experiments](@ref projection-experiments) | — | `checkerboard-kick-drift.mp4` (manual only) | yes |
+| checkerboard, non-separable map, animated | E | [`animate_standard`](@ref) | [experiments](@ref projection-experiments) | — | `checkerboard-non-separable.mp4` (manual only) | yes |
+| long run, kick–drift map, animated | E | [`animate_standard`](@ref) | [experiments](@ref projection-experiments) | — | `long-run-kick-drift.mp4` (manual only) | yes |
+| long run, non-separable map, animated | E | [`animate_standard`](@ref) | [experiments](@ref projection-experiments) | — | `long-run-non-separable.mp4` (manual only) | yes |
 
 ### Spline-projection redistribution
 
@@ -125,6 +142,7 @@ reach the marker counts of the run with its defaults (K2).
 | 900 targets leaving the box (K2) | E | `plot_target_relaxation` | [verification set-up](@ref rd-setup) | Fig. 8 | `redistribution-relaxation-900.pdf` | no: points without weights |
 | the lattice and the clustered set-up | E | [`plot_remap`](@ref) | [verification set-up](@ref rd-setup) | — | — | yes |
 | the stages of a single symplectic Euler step | E | [`plot_stages`](@ref) | [verification set-up](@ref rd-setup) | — | — | yes |
+| long run on 16 markers, animated | E | [`animate_standard`](@ref) | [experiments](@ref rd-experiments) | — | `long-run-spline-16.mp4` (manual only) | yes |
 
 ### Gauge rezoning and canonical transport
 
@@ -151,6 +169,15 @@ reach the marker counts of the run with its defaults (K2).
 | five markers, animated | W | `animate_matching_example` | [algorithm](@ref remap-five-example) | named | `remapping-ex4-matching.mp4` | size; the colour identifies the marker |
 | gauge orbits | D | `plot_gauge_orbits` | [canonical structure](@ref gauge-step) | — | `remapping-gauge-orbits.pdf` | yes |
 | the velocity–momentum sheet | D | `plot_velocity_momentum_sheet` | library | — | `remapping-sheet.pdf` | no: curves |
+| checkerboard, gauge rezoning, animated | E | [`animate_standard`](@ref) | [experiments](@ref remap-experiments) | — | `checkerboard-gauge.mp4` (manual only) | yes |
+| checkerboard, transport (positive density), animated | E | [`animate_standard`](@ref) | [experiments](@ref remap-experiments) | — | `checkerboard-transport-positive.mp4` (manual only) | yes |
+| checkerboard, transport (represented density), animated | E | [`animate_standard`](@ref) | [experiments](@ref remap-experiments) | — | `checkerboard-transport-represented.mp4` (manual only) | yes |
+| long run, gauge rezoning, animated | E | [`animate_standard`](@ref) | [experiments](@ref remap-experiments) | — | `long-run-gauge.mp4` (manual only) | yes |
+| long run, transport (positive density), animated | E | [`animate_standard`](@ref) | [experiments](@ref remap-experiments) | — | `long-run-transport-positive.mp4` (manual only) | yes |
+| long run, transport (represented density), animated | E | [`animate_standard`](@ref) | [experiments](@ref remap-experiments) | — | `long-run-transport-represented.mp4` (manual only) | yes |
+| repeated remaps, gauge rezoning, animated | L | [`animate_standard`](@ref) | [experiments](@ref remap-experiments) | — | `remap-history-gauge.mp4` (manual only) | yes |
+| repeated remaps, transport (positive density), animated | L | [`animate_standard`](@ref) | [experiments](@ref remap-experiments) | — | `remap-history-transport-positive.mp4` (manual only) | yes |
+| repeated remaps, transport (represented density), animated | L | [`animate_standard`](@ref) | [experiments](@ref remap-experiments) | — | `remap-history-transport-represented.mp4` (manual only) | yes |
 
 ### Sliced redistribution
 
@@ -167,3 +194,6 @@ reach the marker counts of the run with its defaults (K2).
 | empty cells and spread of the counts over time | L | `plot_cell_count_history` | [long-time run](@ref sliced-long-time-page) | `fig:history` | `cell-count-history.pdf` | — (curves) |
 | the long runs with and without remaps | L | `animate_long_time_run` | [long-time run](@ref sliced-long-time-page) | named | `long-time-run.mp4`, `long-time-run-no-remap.mp4` | yes |
 | per-axis lifts on a hole between the axes | D | table of an `@example` | [hole filling](@ref sliced-hole-between-axes) | numbers | — | — |
+| checkerboard, sliced remap, animated | E | [`animate_standard`](@ref) | [experiments](@ref sliced-experiments) | — | `checkerboard-sliced.mp4` (manual only) | yes |
+| long run, sliced remap, animated | E | [`animate_standard`](@ref) | [experiments](@ref sliced-experiments) | — | `long-run-sliced.mp4` (manual only) | yes |
+| repeated remaps, sliced remap, animated | L | [`animate_standard`](@ref) | [experiments](@ref sliced-experiments) | — | `remap-history-sliced.mp4` (manual only) | yes |
