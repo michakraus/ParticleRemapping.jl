@@ -177,14 +177,14 @@ end
 function ParticleRemapping.animate_stages(path, frames::AbstractVector{<:RemapStage};
         framerate = 20, targets = nothing,
         target_frames = something(findfirst(f -> f.label != frames[1].label, frames), 1):length(frames),
-        window = nothing, period = nothing, decorate! = nothing, ylabel = L"v",
+        window = nothing, period = nothing, decorate! = nothing, xlabel = L"x", ylabel = L"v",
         colorscale = identity, size = (720, 480))
     s = _weight_scale([f.markers.w for f in frames]; colorscale)
     N = length(frames[1].markers)
     k = Observable(1)
     mk = lift(i -> frames[i].markers, k)
     fig = Figure(; size)
-    ax = Axis(fig[1, 1]; xlabel = L"x", ylabel,
+    ax = Axis(fig[1, 1]; xlabel, ylabel,
         title = lift(i -> _richtitle(frames[i].label), k))
     decorate! === nothing || decorate!(ax, 1)
     targets === nothing ||

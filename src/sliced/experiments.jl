@@ -23,7 +23,9 @@ of `Σ dq̄ ∧ dp̄` is compared with that of `Σ dq ∧ dp` (the presymplectic
   leaf `w = const`, not across leaves (a control that must fail across `dw`).
 
 Returns the largest entries `err_full`, `err_no_recoil`, `err_on_leaf` (variations of `x`, `v`
-only) and `err_across_dw` (all variations).
+only), `err_across_dw` (all variations), and `states`, a vector of [`RemapStage`](@ref
+ParticleRemapping.RemapStage)s for the `full` map: `"before"`, `"sliced lift, old weights"`, and
+`"new weights"`.
 """
 function factorisation_pullback_experiment(; seed::Integer = 101, N::Integer = 8,
         m::Real = 1.35)
@@ -55,10 +57,18 @@ function factorisation_pullback_experiment(; seed::Integer = 101, N::Integer = 8
     J_bad = ForwardDiff.jacobian(u -> reweighted(u; recoil = false), z)
     J_leaf = ForwardDiff.jacobian(leaf_only, z)
     J_xv = J_leaf[:, 1:(2N)]
+    qbar, pbar = split_quantile_ot_lift(x0, w0 .* m .* v0, bins, taus; β_mean = 0.5,
+        β_intra = 0.7)
+    raw_w = [w0[a] * (1.0 + 0.3 * cos(qbar[a]) * exp(-v0[a]^2 / 4)) for a in 1:N]
+    wbar = (sum(w0) / sum(raw_w)) .* raw_w
+    states = [RemapStage(Markers(x0, v0, w0; m = m), "before"),
+        RemapStage(Markers(qbar, pbar ./ (m .* w0), w0; m = m), "sliced lift, old weights"),
+        RemapStage(Markers(qbar, pbar ./ (m .* wbar), wbar; m = m), "new weights")]
     (err_full = _canonical_defect(J_full, Ω_xvw),
         err_no_recoil = _canonical_defect(J_bad, Ω_xvw),
         err_on_leaf = _canonical_defect(J_xv, Ω_xvw[1:(2N), 1:(2N)]),
-        err_across_dw = _canonical_defect(J_leaf, Ω_xvw))
+        err_across_dw = _canonical_defect(J_leaf, Ω_xvw),
+        states = states)
 end
 
 """
@@ -69,7 +79,9 @@ The pseudo-time flow with a weight rate (suite 2). One implicit-midpoint step `�
 generator `G(q, p) = (1/4) Σ_{a,b} exp(−(q_a − q_b)²/2) (p_a − p_b)²` (fixed-point iteration,
 `iterations` sweeps) moves `(q, p)`; the weights change as `w̄_a = w_a exp(Δτ · rate · cos q̄_a)`.
 With the recoil the velocities are `v̄ = p̄ / (m w̄)`; without it `v̄ = p̄ / (m w)`. Returns the
-symplecticity defects `err_recoil` and `err_no_recoil` of `(q, p) ↦ (q̄, m w̄ v̄)`.
+symplecticity defects `err_recoil` and `err_no_recoil` of `(q, p) ↦ (q̄, m w̄ v̄)`, and `states`,
+the [`RemapStage`](@ref ParticleRemapping.RemapStage)s `"before"`, `"flow step, old weights"`, and
+`"new weights"` for the map with recoil.
 """
 function pseudo_time_flow_experiment(; seed::Integer = 202, N::Integer = 6, m::Real = 1.1,
         Δτ::Real = 0.12, iterations::Integer = 25, rate::Real = 0.25)
@@ -77,8 +89,7 @@ function pseudo_time_flow_experiment(; seed::Integer = 202, N::Integer = 6, m::R
     x0 = randn(rng, N)
     v0 = randn(rng, N)
     w0 = 0.8 .+ 0.4 .* rand(rng, N)
-    function flow_step(z::AbstractVector{T}; recoil::Bool) where {T}
-        q, p = z[1:N], z[(N + 1):(2N)]
+    function midpoint_step(q::AbstractVector{T}, p::AbstractVector{T}) where {T}
         dτ = T(Δτ)
         qn, pn = copy(q), copy(p)
         for _ in 1:iterations
@@ -95,18 +106,29 @@ function pseudo_time_flow_experiment(; seed::Integer = 202, N::Integer = 6, m::R
             qn = q .+ dτ .* dG_dp
             pn = p .- dτ .* dG_dq
         end
-        wbar = [T(w0[a]) * exp(dτ * T(rate) * cos(qn[a])) for a in 1:N]
+        qn, pn
+    end
+    function flow_step(z::AbstractVector{T}; recoil::Bool) where {T}
+        q, p = z[1:N], z[(N + 1):(2N)]
+        qn, pn = midpoint_step(q, p)
+        wbar = [T(w0[a]) * exp(T(Δτ) * T(rate) * cos(qn[a])) for a in 1:N]
         vbar = [pn[a] / (T(m) * (recoil ? wbar[a] : T(w0[a]))) for a in 1:N]
         vcat(qn, wbar .* T(m) .* vbar)
     end
     z0 = vcat(x0, w0 .* m .* v0)
     Ω = canonical_J(N)
+    qn, pn = midpoint_step(x0, w0 .* m .* v0)
+    wbar = [w0[a] * exp(Δτ * rate * cos(qn[a])) for a in 1:N]
+    states = [RemapStage(Markers(x0, v0, w0; m = m), "before"),
+        RemapStage(Markers(qn, pn ./ (m .* w0), w0; m = m), "flow step, old weights"),
+        RemapStage(Markers(qn, pn ./ (m .* wbar), wbar; m = m), "new weights")]
     (
         err_recoil = _canonical_defect(
             ForwardDiff.jacobian(z -> flow_step(z; recoil = true), z0),
             Ω),
         err_no_recoil = _canonical_defect(
-            ForwardDiff.jacobian(z -> flow_step(z; recoil = false), z0), Ω))
+            ForwardDiff.jacobian(z -> flow_step(z; recoil = false), z0), Ω),
+        states = states)
 end
 
 # The final reweighting of the autonomous map: pilot weights w_ref μ_env, a kernel ratio at the
@@ -146,7 +168,9 @@ multipliers `μ ∝ 0.3 + exp(−q̄²/4 − (p̄/Lp)²/2)` (`err_badmu`).
 In `d = 2`, `N2` markers in 2D-2V: the [`per_axis_sliced_lift`](@ref) with the fixed index slices
 `1:6`, `7:12` ordered by each position component, the squeeze of each axis with one set of
 multipliers from `|v|²`, and weights `∝ μ (1 + 0.15 cos(q̄₁ + q̄₂))`: `err_symp_2d` and the
-momentum error `err_pvec_2d`.
+momentum error `err_pvec_2d`. Also returns `plan`, `μ_env` and `states`, the four
+[`RemapStage`](@ref ParticleRemapping.RemapStage)s of the `d = 1` map (`"before"`,
+`"Ψ_p ∘ Ψ_q: sliced lifts"`, `"T_μ: weight squeeze"`, `"new weights"`).
 """
 function autonomous_map_experiment(; seed::Integer = 303, N::Integer = 16, m::Real = 1.25,
         Lx::Real = Float64(π), Vmax::Real = 2.0, B_v::Integer = 4, B_x::Integer = 4,
@@ -187,6 +211,14 @@ function autonomous_map_experiment(; seed::Integer = 303, N::Integer = 16, m::Re
     J_1d = ForwardDiff.jacobian(map_1d, z0)
     J_nocot = ForwardDiff.jacobian(z -> map_1d(z; with_cotangent = false), z0)
     J_badmu = ForwardDiff.jacobian(z -> map_1d(z; state_mu = true), z0)
+    st1 = apply_sliced_lift(plan, q0, w0 .* m .* v0)
+    qbar1, pbar1 = canonical_weight_squeeze(st1.q̂, st1.p̂, mu_env, plan.q_anc)
+    wbar1 = _limited_ratio_weights(qbar1, pbar1, q0, v0, w0, wref .* mu_env, m, 0.25)
+    states = [RemapStage(Markers(q0, v0, w0; m = m), "before"),
+        RemapStage(Markers(st1.q̂, st1.p̂ ./ (m .* w0), w0; m = m),
+            "Ψ_p ∘ Ψ_q: sliced lifts"),
+        RemapStage(Markers(qbar1, pbar1 ./ (m .* w0), w0; m = m), "T_μ: weight squeeze"),
+        RemapStage(Markers(qbar1, pbar1 ./ (m .* wbar1), wbar1; m = m), "new weights")]
 
     X0 = randn(rng, 2, N2)
     V0 = randn(rng, 2, N2)
@@ -222,7 +254,7 @@ function autonomous_map_experiment(; seed::Integer = 303, N::Integer = 16, m::Re
         err_symp_2d = _canonical_defect(J_2d, canonical_J(2N2)),
         err_pvec_2d = max(abs(psum(zbar2, (2N2 + 1):(3N2)) - psum(z2, (2N2 + 1):(3N2))),
             abs(psum(zbar2, (3N2 + 1):(4N2)) - psum(z2, (3N2 + 1):(4N2)))),
-        plan, μ_env = mu_env)
+        plan, μ_env = mu_env, states = states)
 end
 
 """
@@ -238,7 +270,9 @@ canonical shear `q̄ = q`, `p̄_a = p_a − cos q_a` with state-dependent weight
 - `err_const_w`: the defect with constant weights `w̄ = 1` (zero),
 - `err_extended` and `err_extended_wrong_sign`: the defects of the flow on the extended space
   `(q, p, w̄, θ)` with the form `Σ dq ∧ dp + Σ dw̄ ∧ dθ` and `θ̇ = −∂H/∂w̄` (zero) or
-  `θ̇ = +∂H/∂w̄` (a control that must fail).
+  `θ̇ = +∂H/∂w̄` (a control that must fail),
+- `states`: the [`RemapStage`](@ref ParticleRemapping.RemapStage)s `"before"`,
+  `"shear, new weights"`, and `"free flow"`.
 """
 function composition_defect_experiment(; m::Real = 1.4, Δt::Real = 0.7,
         z0::AbstractVector = [0.6, -0.3, 0.9, -0.5])
@@ -277,13 +311,22 @@ function composition_defect_experiment(; m::Real = 1.4, Δt::Real = 0.7,
     end
     y0 = [z0[1], z0[2], 1.3, 0.8, z0[3], z0[4], 0.2, -0.4]
     Ω4 = canonical_J(4)
+    q0, p0 = z0[1:2], z0[3:4]
+    w0 = ones(eltype(q0), 2)
+    pbar0 = shear(z0)
+    wbar0 = wbar_rule(q0, pbar0)
+    vbar0 = pbar0 ./ (m .* wbar0)
+    states = [RemapStage(Markers(q0, p0 ./ m, w0; m = m), "before"),
+        RemapStage(Markers(q0, vbar0, wbar0; m = m), "shear, new weights"),
+        RemapStage(Markers(q0 .+ Δt .* vbar0, vbar0, wbar0; m = m), "free flow")]
     (defect = maximum(abs, defect), err_formula = maximum(abs, defect - formula),
         err_const_w = _canonical_defect(J_cst, Ω),
         err_extended = _canonical_defect(
             ForwardDiff.jacobian(y -> extended(y; sign = -1), y0),
             Ω4),
         err_extended_wrong_sign = _canonical_defect(
-            ForwardDiff.jacobian(y -> extended(y; sign = 1), y0), Ω4))
+            ForwardDiff.jacobian(y -> extended(y; sign = 1), y0), Ω4),
+        states = states)
 end
 
 """
@@ -486,7 +529,7 @@ end
 
 # One lift in each of the rotated frames (Q, P) = (c q s + s p / s_q, −s q s_q + c p / s_q) with
 # the scale s_q = √(P0 / Lx); `step!(Q, P)` returns the lifted (Q, P) or `nothing` to stop.
-function _rotated_frame_passes(step, q0, p0, scale_q, passes, angles)
+function _rotated_frame_passes(step, q0, p0, scale_q, passes, angles; on_step = nothing)
     q, p = copy(q0), copy(p0)
     for pass in 1:passes, (k, θ) in pairs(angles)
 
@@ -497,6 +540,7 @@ function _rotated_frame_passes(step, q0, p0, scale_q, passes, angles)
         Qr2, Pr2 = out
         q = (c .* Qr2 .- s .* Pr2) ./ scale_q
         p = (s .* Qr2 .+ c .* Pr2) .* scale_q
+        on_step === nothing || on_step(q, p, pass, k)
     end
     q, p, nothing
 end
@@ -560,8 +604,9 @@ end
 The convex quantile lift of all markers in one slice, `Q̃_a = Q̄ + (1 − β)(Q_a − Q̄) +
 (β u₀ / N) Σ_b (Q_a − Q_b)/√((Q_a − Q_b)² + (ε u₀)²)` with its cotangent lift, applied in six
 rotated frames per pass to the checkerboard markers of the probe. Returns the quadrant counts of
-`(q, p / (m w))` before and after: the lift is symplectic but moves almost no marker into the
-empty quadrants.
+`(q, p / (m w))` before and after, and `states`, the [`RemapStage`](@ref
+ParticleRemapping.RemapStage)s `"before"` and `"pass <k>, frame <j>"` after each sub-step at the
+input weights `w`: the lift is symplectic but moves almost no marker into the empty quadrants.
 """
 function rotated_frame_lift_probe(; seed::Integer = 42, N::Integer = 400,
         passes::Integer = 4, β::Real = 0.25, ε::Real = 0.08)
@@ -596,9 +641,15 @@ function rotated_frame_lift_probe(; seed::Integer = 42, N::Integer = 400,
         Qnew, dPhi \ P
     end
     angles = [0.0, pi / 4, pi / 2, 3pi / 4, pi / 6, 2pi / 3]
-    q, p, _ = _rotated_frame_passes(step, q0, w0 .* m .* v0, sqrt(P0 / 1.0), passes, angles)
+    states = [RemapStage(Markers(q0, v0, w0; m = m), "before")]
+    q, p, _ = _rotated_frame_passes(
+        step, q0, w0 .* m .* v0, sqrt(P0 / 1.0), passes, angles;
+        on_step = (qs, ps, pass, k) -> push!(states,
+            RemapStage(
+                Markers(copy(qs), ps ./ (m .* w0), w0; m = m), "pass $pass, frame $k")))
     (quadrants_before = phase_quadrant_counts(q0, v0),
-        quadrants_after = phase_quadrant_counts(q, p ./ (m .* w0)))
+        quadrants_after = phase_quadrant_counts(q, p ./ (m .* w0)),
+        states = states)
 end
 
 """

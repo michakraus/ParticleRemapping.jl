@@ -99,3 +99,60 @@ function ParticleRemapping.remap_frames(
     end
     append!(frames, fill(states[5], hold))
 end
+
+"""
+    lift_frames(plan::SlicedLiftPlan, before::Markers; frames_per_stage = 30, hold = 8)
+        -> Vector{RemapStage}
+
+The frames of the two sliced lifts `Ψ_q` and `Ψ_p` of a frozen `plan` acting on the 1D-1V markers
+`before` at their weights `before.w` and mass `before.m`, without wrapping the positions into a
+box: `hold` copies of `"before"`, `frames_per_stage` frames of `Ψ_q` with `β_mean_q` and
+`β_intra_q` scaled by `s ∈ (0, 1]` (`"Ψ_q: lift in velocity slices"`), `hold` copies of the `Ψ_q`
+state, `frames_per_stage` frames of `Ψ_p` from the `Ψ_q` state scaled the same way
+(`"Ψ_p: lift in position slices"`), and `hold` copies of the `Ψ_p` state. Throws an
+`ArgumentError` for non-1D-1V markers.
+"""
+function lift_frames(plan::SlicedLiftPlan, before::Markers;
+        frames_per_stage::Integer = 30, hold::Integer = 8)
+    before.x isa AbstractVector || throw(ArgumentError(
+        "lift_frames needs 1D-1V markers; x has size $(size(before.x))"))
+    m, w = before.m, before.w
+    p0 = momentum(before)
+    plans = [plan]
+    state(q, p) = Markers(q, p ./ (m .* w), w; m = m)
+    steps = frames_per_stage > 0 ? range(0, 1; length = frames_per_stage + 1)[2:end] :
+            Float64[]
+    frames = fill(RemapStage(before, _STAGE_LABELS[1]), hold)
+    q1, p1 = _scaled_lift_q(plans, before.x, p0, 1.0)
+    for s in steps
+        q, p = _scaled_lift_q(plans, before.x, p0, s)
+        push!(frames, RemapStage(state(q, p), _STAGE_LABELS[2]))
+    end
+    append!(frames, fill(RemapStage(state(q1, p1), _STAGE_LABELS[2]), hold))
+    q2, p2 = _scaled_lift_p(plans, q1, p1, 1.0)
+    for s in steps
+        q, p = _scaled_lift_p(plans, q1, p1, s)
+        push!(frames, RemapStage(state(q, p), _STAGE_LABELS[3]))
+    end
+    append!(frames, fill(RemapStage(state(q2, p2), _STAGE_LABELS[3]), hold))
+end
+
+"""
+    position_plane_frames(frames) -> Vector{RemapStage}
+
+Map each [`RemapStage`](@ref ParticleRemapping.RemapStage) of `2 × N` markers in `frames` to a
+1D-1V stage with `x = mk.x[1, :]` and `v = mk.x[2, :]`, keeping the weights, mass and label, for
+plotting or animating the position plane `(x₁, x₂)`. Throws an `ArgumentError` if any frame does
+not hold `2 × N` positions.
+"""
+function position_plane_frames(frames::AbstractVector{<:RemapStage})
+    isempty(frames) && return RemapStage[]
+    for f in frames
+        mk = f.markers
+        mk.x isa AbstractMatrix && size(mk.x, 1) == 2 || throw(ArgumentError(
+            "position_plane_frames needs 2 × N markers; got size $(size(mk.x))"))
+    end
+    [RemapStage(
+         Markers(f.markers.x[1, :], f.markers.x[2, :], f.markers.w; m = f.markers.m),
+         f.label) for f in frames]
+end

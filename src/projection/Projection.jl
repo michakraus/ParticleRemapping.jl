@@ -36,7 +36,7 @@ include("plotting.jl")
 export mean_field_example, mean_field_hamiltonian, mean_field_single_hamiltonian,
        ensemble_gradient, ensemble_symplectic_euler, ensemble_implicit_midpoint,
        particle_symplectic_euler, particle_implicit_midpoint, shoelace_area, inside_polygon,
-       mean_field_step_example
+       mean_field_step_example, mean_field_step_frames
 export canonical_bracket, effective_divergence, frozen_weight_divergence,
        compressibility_bracket
 export implicit_weight_map, fold_determinant, maxwellian_fold_peak, maxwellian_fold_roots
@@ -81,6 +81,6 @@ export experiment_remap, moser_flow_history, dlra_push_frames
 export plot_mean_field_step, plot_implicit_weight_fold, plot_pm_v_coupling,
        plot_hole_filling,
        plot_charge_correction, plot_dlra_weights, plot_lumped_projection, plot_target_flow,
-       plot_hole_outline!, plot_hole_stages, animate_dlra
+       plot_hole_outline!, plot_hole_stages, animate_dlra, animate_mean_field_step
 
 end

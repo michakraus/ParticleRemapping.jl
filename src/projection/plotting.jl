@@ -115,3 +115,13 @@ density, so the markers are drawn in one light colour and the image of the hole 
 both visible over the heat map. Needs a Makie backend.
 """
 function animate_dlra end
+
+"""
+    animate_mean_field_step(path, frames; framerate = 20, size = (520, 480))
+
+Writes an animation of the frames from [`mean_field_step_frames`](@ref) to `path` (an `.mp4` file)
+and returns `path`: the hole boundary as a shaded polygon with a dashed outline, the markers in one
+colour (they carry no weights), equal-aspect `(ξ, η)` axes covering all frames, and the frame label
+as the title. Needs a Makie backend.
+"""
+function animate_mean_field_step end

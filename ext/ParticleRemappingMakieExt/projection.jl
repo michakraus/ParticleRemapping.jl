@@ -232,3 +232,27 @@ function _Pr.animate_dlra(path, frames, grid; framerate = 20, V = 4.0, size = (6
     end
     path
 end
+
+function _Pr.animate_mean_field_step(path, frames; framerate = 20, size = (520, 480))
+    xmin, xmax = extrema(first(z)
+    for f in frames for z in Iterators.flatten((f.points, f.boundary)))
+    ymin, ymax = extrema(last(z)
+    for f in frames for z in Iterators.flatten((f.points, f.boundary)))
+    pad_x = 0.05 * max(xmax - xmin, 1e-6)
+    pad_y = 0.05 * max(ymax - ymin, 1e-6)
+    k = Observable(1)
+    fig = Figure(; size)
+    ax = Axis(fig[1, 1]; aspect = DataAspect(), xlabel = L"\xi", ylabel = L"\eta",
+        title = lift(i -> frames[i].label, k))
+    poly!(
+        ax, lift(i -> Point2f.(first.(frames[i].boundary), last.(frames[i].boundary)), k);
+        color = (_OUTLINE_COLOR, 0.15), strokecolor = _OUTLINE_COLOR, strokewidth = 1,
+        linestyle = :dash)
+    scatter!(ax, lift(i -> Point2f.(first.(frames[i].points), last.(frames[i].points)), k);
+        markersize = 5, color = _SERIES[1])
+    limits!(ax, xmin - pad_x, xmax + pad_x, ymin - pad_y, ymax + pad_y)
+    record(fig, path, eachindex(frames); framerate) do i
+        k[] = i
+    end
+    path
+end
