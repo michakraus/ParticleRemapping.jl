@@ -74,6 +74,12 @@ Every standard experiment that completes within the manual build budget also has
 144-marker spline-projection redistribution whose 40 pseudo-time Newton solves exceed the budget,
 have no animation and state why on their page.
 
+### Foundations
+
+| picture | kind | function | page | note | file | weight-coded |
+|:--|:--|:--|:--|:--|:--|:--|
+| clustering of 40 × 40 markers under a leapfrog push, animated | E | [`animate_stages`](@ref) | [background](background.md) | — | `background-clustering.mp4` (manual only) | yes |
+
 ### Standard experiments
 
 | picture | kind | function | page | note | file | weight-coded |
@@ -118,6 +124,7 @@ have no animation and state why on their page.
 | target weights after a push | E | `plot_dlra_weights` | [hole filling](@ref projection-push-test) | `fig:dlra` | `projection-dlra.pdf` | yes in (a), (b); (c) is a signed field, (d), (e) are series |
 | the low-rank density along the push | E | `animate_dlra` | [hole filling](@ref projection-push-test) | named | `projection-dlra.mp4` | no: the density is the point |
 | a mean-field step and the image of a hole | D | `plot_mean_field_step` | [obstructions](@ref obstructions) | `fig:structure` | `projection-mean-field.pdf` | no: the markers carry no weights |
+| a mean-field step and the moving hole, animated | D | `animate_mean_field_step` | [obstructions](@ref obstructions) | — | `mean-field-step.mp4` (manual only) | no: the markers carry no weights |
 | the fold of the implicit weight | D | `plot_implicit_weight_fold` | [non-separable stages](@ref projection-nonseparable) | `fig:structure` | `projection-fold.pdf` | — (a curve) |
 | the coupling of ``+v`` and ``-v`` | D | `plot_pm_v_coupling` | [non-separable stages](@ref projection-nonseparable) | `fig:structure` | `projection-pm-v.pdf` | — (curves) |
 | checkerboard, kick–drift map, animated | E | [`animate_standard`](@ref) | [experiments](@ref projection-experiments) | — | `checkerboard-kick-drift.mp4` (manual only) | yes |
@@ -142,6 +149,9 @@ have no animation and state why on their page.
 | 900 targets leaving the box (K2) | E | `plot_target_relaxation` | [verification set-up](@ref rd-setup) | Fig. 8 | `redistribution-relaxation-900.pdf` | no: points without weights |
 | the lattice and the clustered set-up | E | [`plot_remap`](@ref) | [verification set-up](@ref rd-setup) | — | — | yes |
 | the stages of a single symplectic Euler step | E | [`plot_stages`](@ref) | [verification set-up](@ref rd-setup) | — | — | yes |
+| single symplectic Euler step on the verification set-up, animated | E | [`animate_stages`](@ref) | [verification set-up](@ref rd-setup) | — | `redistribution-setup-symplectic-euler.mp4` (manual only) | yes |
+| 900 targets leaving the box (K2), animated | E | `animate_target_relaxation` | [verification set-up](@ref rd-setup) | — | `redistribution-setup-relaxation-900.mp4` (manual only) | no: points without weights |
+| hole-filling remap on 244 markers (K3), animated | E | [`animate_stages`](@ref) | [hole filling](@ref rd-holes) | — | `redistribution-hole.mp4` (manual only) | yes |
 | long run on 16 markers, animated | E | [`animate_standard`](@ref) | [experiments](@ref rd-experiments) | — | `long-run-spline-16.mp4` (manual only) | yes |
 
 ### Gauge rezoning and canonical transport
@@ -197,3 +207,12 @@ have no animation and state why on their page.
 | checkerboard, sliced remap, animated | E | [`animate_standard`](@ref) | [experiments](@ref sliced-experiments) | — | `checkerboard-sliced.mp4` (manual only) | yes |
 | long run, sliced remap, animated | E | [`animate_standard`](@ref) | [experiments](@ref sliced-experiments) | — | `long-run-sliced.mp4` (manual only) | yes |
 | repeated remaps, sliced remap, animated | L | [`animate_standard`](@ref) | [experiments](@ref sliced-experiments) | — | `remap-history-sliced.mp4` (manual only) | yes |
+| suite 1: factorisation on ``(x, v, w)``, animated | D | [`animate_stages`](@ref) | [structural suites](@ref sliced-factorisation-suite) | — | `sliced-suite-1.mp4` (manual only) | yes |
+| suite 2: pseudo-time flow with recoil, animated | D | [`animate_stages`](@ref) | [structural suites](@ref sliced-flow-suite) | — | `sliced-suite-2.mp4` (manual only) | yes |
+| suite 3: autonomous map in 1D, animated | D | [`animate_stages`](@ref) | [structural suites](@ref sliced-autonomous-suite) | — | `sliced-suite-3.mp4` (manual only) | yes |
+| suite 4: composition with a free-flow step, animated | D | [`animate_stages`](@ref) | [structural suites](@ref sliced-composition-suite) | — | `sliced-suite-4.mp4` (manual only) | yes |
+| single remap after the long run, coloured by slice, animated | E | `animate_sliced_stages` | [long-time run](@ref sliced-long-time) | — | `long-time-remap.mp4` (manual only) | no: the slices are the point |
+| sliced lifts on the checkerboard, animated | E | [`animate_stages`](@ref) | [hole filling](@ref sliced-checkerboard) | — | `sliced-checkerboard-lifts.mp4` (manual only) | no: equal weights |
+| per-axis remap on a 2D-2V hole between the axes, animated | D | [`animate_stages`](@ref) | [hole filling](@ref sliced-hole-between-axes) | — | `sliced-hole-between-axes.mp4` (manual only) | yes |
+| rotated-frame quantile lift probe, animated | D | [`animate_stages`](@ref) | [constructions that fail](@ref sliced-failure-marginal) | — | `sliced-rotated-frame-lift.mp4` (manual only) | yes |
+| reweighting the lifted checkerboard at fixed momenta, animated | D | [`animate_stages`](@ref) | [constructions that fail](@ref sliced-failure-reweighting) | — | `sliced-reweighting-control.mp4` (manual only) | yes |

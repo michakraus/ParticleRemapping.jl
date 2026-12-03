@@ -29,6 +29,7 @@ ensemble_implicit_midpoint
 particle_symplectic_euler
 particle_implicit_midpoint
 mean_field_step_example
+mean_field_step_frames
 shoelace_area
 inside_polygon
 canonical_bracket
@@ -151,4 +152,5 @@ plot_target_flow
 plot_hole_outline!
 plot_hole_stages
 animate_dlra
+animate_mean_field_step
 ```

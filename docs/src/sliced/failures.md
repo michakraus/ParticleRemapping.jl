@@ -32,6 +32,22 @@ acts on each marker's own coordinate. *Port*, two controls:
 The slices remove this: within a slice of small velocity range the positions are spread over the
 whole interval whatever their correlation with the velocity.
 
+The animation follows the rotated-frame lift probe on the checkerboard through its four passes of
+six rotated frames.
+
+```@example sliced-failures
+using ParticleRemapping, CairoMakie
+set_theme!(remap_theme())
+probe = rotated_frame_lift_probe()
+animate_stages("sliced-rotated-frame-lift.mp4",
+    interpolate_stages(probe.states; frames_per_stage = 8, hold = 2))
+nothing # hide
+```
+
+```@raw html
+<video src="./sliced-rotated-frame-lift.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
 ## [A repulsion with a confining wall](@id sliced-failure-wall)
 
 A repulsive spread is the cotangent lift of ``\Phi(Q) = Q - \alpha \nabla U(Q)``
@@ -75,6 +91,22 @@ the region they were moved into.
 
 This is why the [weight squeeze](@ref sliced-squeeze-structure) exists: it scales the momenta by
 the same factor ``\mu_a`` as the weights, so the velocity of a slot stays where the lifts put it.
+
+The animation follows the reweighting control on the lifted checkerboard from the state after the
+sliced lifts to the reweighted state at fixed momenta.
+
+```@example sliced-failures
+ex = checkerboard_experiment()
+ctrl = checkerboard_reweighting_control()
+animate_stages("sliced-reweighting-control.mp4",
+    interpolate_stages([RemapStage(ex.sliced, "after the sliced lifts"),
+        RemapStage(ctrl.markers, "reweighted at fixed momenta")]))
+nothing # hide
+```
+
+```@raw html
+<video src="./sliced-reweighting-control.mp4" controls loop muted playsinline style="width:100%"></video>
+```
 
 ## [Stiff relaxation and narrow mollifiers](@id sliced-failure-stiff)
 

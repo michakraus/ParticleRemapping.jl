@@ -699,3 +699,18 @@
 - **kind:** docs
 - **found:** 2026-12-03; the requirement that `docs/src/figures.md` adds lines only with zero
   deleted lines against its parent branch
+
+## Manual
+
+### K53 · The empty-cell count of the clustering example counts markers outside its grid
+
+- **location:** `docs/src/background.md:98`
+- **problem:** `empty_cells` subtracts from `16^2` the number of distinct cells over all markers,
+  including markers with `|v| >= 4` outside the `[0, 2π) × [-4, 4]` grid, so those markers count
+  as extra occupied cells and the panel titles read `0`, `-8` and `-12` empty cells at
+  `t = 0, 10, 40`, while every one of the 256 cells of the grid holds a marker at all three times.
+- **evidence:** running the `background.md` push on Julia 1.13.4 with `empty_cells` restricted to
+  `-4 <= v < 4` gives `0` empty grid cells at `t = 0.0, 10.0, 40.0`, while `empty_cells` gives
+  `0`, `-8` and `-12`, with `0`, `30` and `26` markers at `|v| >= 4` (largest `|v|` `4.14`).
+- **kind:** docs
+- **found:** 2026-12-03

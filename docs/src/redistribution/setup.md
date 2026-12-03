@@ -48,6 +48,13 @@ are those of the [overview](@ref redistribution-overview): the total weight and 
 are kept to round-off, and the kinetic energy changes by ``0.1323`` of ``1.0812``, because no
 constraint of the construction holds it.
 
+The animation of the [overview](@ref redistribution-overview) follows this default remap through
+its relaxed targets, implicit midpoint step in pseudo-time and gauge step.
+
+```@raw html
+<video src="./redistribution-stages.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
 ## [Schemes and substeps](@id rd-experiments-schemes)
 
 The same markers with the two schemes, in one step and in substeps
@@ -86,6 +93,19 @@ plot_stages(remap_states(se, mk, rse); targets = (rse.info.targets_x, rse.info.t
 Panel (c) shows the end point of the step at the old weights; in (d) some markers sit away from
 their targets (open circles) after the gauge step.
 
+The animation follows the single symplectic Euler step on the verification markers in pseudo-time
+and then the gauge step, with the relaxed targets as open circles.
+
+```@example rd-experiments
+animate_stages("redistribution-setup-symplectic-euler.mp4", remap_frames(se, mk, rse);
+    targets = (rse.info.targets_x, rse.info.targets_v), period = (0, ex.Lx))
+nothing # hide
+```
+
+```@raw html
+<video src="./redistribution-setup-symplectic-euler.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
 ## [Outside the verification set-up](@id rd-experiments-failures)
 
 ### More markers: the relaxation leaves the velocity box (K2)
@@ -107,6 +127,19 @@ fig
 
 The dashed lines bound the velocity box. `remap(SplineRedistribution(), markers)` on these
 markers stops in the KKT solve with `ArgumentError: matrix contains Infs or NaNs`.
+
+The animation follows the de-clustering relaxation of the 900 markers step by step as targets
+leave the velocity box.
+
+```@example rd-experiments
+animate_target_relaxation("redistribution-setup-relaxation-900.mp4", r9.history;
+    Lx = method.Lx)
+nothing # hide
+```
+
+```@raw html
+<video src="./redistribution-setup-relaxation-900.mp4" controls loop muted playsinline style="width:100%"></video>
+```
 
 ## Summary
 

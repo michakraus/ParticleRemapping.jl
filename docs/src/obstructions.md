@@ -162,11 +162,24 @@ and ``2``, maps them to points ``0.14`` apart, so no single map exists
 ```@example obstructions
 using ParticleRemapping, CairoMakie, Random
 Random.seed!(20261119)
-plot_mean_field_step(mean_field_step_example(mean_field_example()))
+ex = mean_field_example()
+plot_mean_field_step(mean_field_step_example(ex))
 ```
 
 The markers and the hole (shaded) before and after one implicit-midpoint step: the image of the
 hole contains no marker.
+
+The animation follows the same implicit-midpoint step along the frozen single-marker Hamiltonian,
+showing the markers and the moving hole boundary.
+
+```@example obstructions
+animate_mean_field_step("mean-field-step.mp4", mean_field_step_frames(ex))
+nothing # hide
+```
+
+```@raw html
+<video src="./mean-field-step.mp4" controls loop muted playsinline style="width:100%"></video>
+```
 
 ### [Uncoupled maps](@id uncoupled-maps)
 

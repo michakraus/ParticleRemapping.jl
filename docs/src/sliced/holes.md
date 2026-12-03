@@ -32,7 +32,22 @@ markers have equal weights, so the figure colours each marker by the quadrant it
 ```@example sliced-experiments
 using ParticleRemapping, CairoMakie
 set_theme!(remap_theme())
-plot_checkerboard_filling(checkerboard_experiment())
+ex = checkerboard_experiment()
+plot_checkerboard_filling(ex)
+```
+
+The animation follows the velocity-slice lift and the position-slice lift of the checkerboard
+experiment on the frozen plan, with the quadrant axes dashed.
+
+```@example sliced-experiments
+animate_stages("sliced-checkerboard-lifts.mp4", lift_frames(ex.plan, ex.before);
+    decorate! = (ax, _) -> (hlines!(ax, [0.0]; color = :gray25, linestyle = :dash);
+        vlines!(ax, [0.0]; color = :gray25, linestyle = :dash)))
+nothing # hide
+```
+
+```@raw html
+<video src="./sliced-checkerboard-lifts.mp4" controls loop muted playsinline style="width:100%"></video>
 ```
 
 ## [A hole between the axes](@id sliced-hole-between-axes)
@@ -54,7 +69,8 @@ N, h = 360, 180
 method = SlicedQuantileRemap(; B_v = 6, B_x = 36)
 x = hcat(π .* rand(rng, 2, h), -π .* rand(rng, 2, h))
 v = 2 .* rand(rng, 2, N) .- 1
-r = remap(method, Markers(x, v, fill(1 / N, N)))
+before = Markers(x, v, fill(1 / N, N))
+r = remap(method, before)
 x1 = vcat(π .* rand(rng, h), -π .* rand(rng, h))
 v1 = vcat(rand(rng, h), -rand(rng, h))
 r1 = remap(SlicedQuantileRemap(; B_v = 6, B_x = 36, Vmax = 1.0),
@@ -73,3 +89,19 @@ more even, but not by the lifts: the multipliers come from the density ratio in 
 coordinates, which is small in the empty quadrants, and the squeeze moves the markers of those
 slots far from their anchors and across the periodic box (K6). `test/sliced/peraxis.jl` checks
 the counts after the lifts.
+
+The animation follows the 2D-2V remap of the hole between the axes in the ``(x_1, x_2)`` position
+plane through the velocity lift, position lift, weight squeeze and gauge step.
+
+```@example sliced-hole-between-axes
+using CairoMakie
+set_theme!(remap_theme())
+animate_stages("sliced-hole-between-axes.mp4",
+    position_plane_frames(remap_frames(method, before, r));
+    xlabel = L"x_1", ylabel = L"x_2", window = (-π, π, -π, π))
+nothing # hide
+```
+
+```@raw html
+<video src="./sliced-hole-between-axes.mp4" controls loop muted playsinline style="width:100%"></video>
+```

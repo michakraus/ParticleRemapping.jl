@@ -35,6 +35,21 @@ The first row is the full-space form of the [condition](@ref symplecticity-condi
 with a weight rule that depends on ``v`` and ``w``; the last two rows show the leaf form: a
 canonical map that reads ``w`` is symplectic on each leaf and not across leaves.
 
+The animation follows the full map of suite 1 from the initial markers through the sliced lift at
+the old weights to the reweighted state.
+
+```@example sliced-suites
+using ParticleRemapping, CairoMakie
+set_theme!(remap_theme())
+ex1 = factorisation_pullback_experiment()
+animate_stages("sliced-suite-1.mp4", interpolate_stages(ex1.states))
+nothing # hide
+```
+
+```@raw html
+<video src="./sliced-suite-1.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
 ## [Suite 2: pseudo-time flow](@id sliced-flow-suite)
 
 [`pseudo_time_flow_experiment`](@ref): six markers (``m = 1.1``), one implicit-midpoint step
@@ -50,6 +65,19 @@ sweeps), weights ``\bar{w}_a = w_a \exp(0.25 \, \Delta\tau \cos\bar{x}_a)``.
 
 The implicit midpoint rule is symplectic for any Hamiltonian [HairerLubichWanner:2006](@cite) once
 its fixed-point equation is solved; the last row shows that the check sees an unconverged step.
+
+The animation follows the pseudo-time flow step with recoil of suite 2 from the initial markers
+through the flow step at the old weights to the new weights.
+
+```@example sliced-suites
+ex2 = pseudo_time_flow_experiment()
+animate_stages("sliced-suite-2.mp4", interpolate_stages(ex2.states))
+nothing # hide
+```
+
+```@raw html
+<video src="./sliced-suite-2.mp4" controls loop muted playsinline style="width:100%"></video>
+```
 
 ## [Suite 3: the autonomous map in one and two dimensions](@id sliced-autonomous-suite)
 
@@ -73,6 +101,19 @@ The first control drops ``(\nabla^2 S)^{-1}``: the positions follow the quantile
 momenta stay. The second lets the multipliers of the squeeze depend on the squeezed state; the
 squeeze is then not the linear cotangent lift of the [proposition](@ref sliced-squeeze-structure).
 
+The animation follows the one-dimensional autonomous map of suite 3 from the initial markers
+through the sliced lifts, the weight squeeze and the new weights.
+
+```@example sliced-suites
+ex3 = autonomous_map_experiment()
+animate_stages("sliced-suite-3.mp4", interpolate_stages(ex3.states))
+nothing # hide
+```
+
+```@raw html
+<video src="./sliced-suite-3.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
 ## [Suite 4: composition with a later flow step](@id sliced-composition-suite)
 
 [`composition_defect_experiment`](@ref): two markers (``m = 1.4``), the canonical shear
@@ -90,3 +131,16 @@ free flow for ``t = 0.7`` at frozen weights.
 
 This checks the [composition defect](@ref sliced-composition-defect) with
 ``A_a = -t \, \bar{p}_a^2 / (2 m \bar{w}_a^2)``.
+
+The animation follows the composed map of suite 4 from the initial markers through the canonical
+shear with state-dependent weights to the free-flow step.
+
+```@example sliced-suites
+ex4 = composition_defect_experiment()
+animate_stages("sliced-suite-4.mp4", interpolate_stages(ex4.states))
+nothing # hide
+```
+
+```@raw html
+<video src="./sliced-suite-4.mp4" controls loop muted playsinline style="width:100%"></video>
+```
