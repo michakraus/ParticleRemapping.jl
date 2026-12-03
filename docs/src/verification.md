@@ -235,6 +235,13 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   reach the check of the projection, and the spline-projection redistribution takes them.
   `scripts/standard/standard_experiments.jl` prints and checks the outcomes of the repeated
   remaps of the projection maps that the projection page quotes.
+  The testsets *standard_frames on standard cases*, *standard_frames on a standard remap history*
+  and *standard experiment videos on the manual pages* check [`standard_frames`](@ref) on
+  checkerboards (`:sliced`, `:transport`, `:gauge`), long runs with prepended simulation snapshots
+  (`:sliced`, `:spline` on 16 markers), its `run` validation guards, remap histories including
+  out-of-box wrapping and failed runs, and the 18 `<video>` embeds, `no animation` statements,
+  and the `X2` row and 18 video entries in `docs/src/figures.md` across the five standard pages
+  on both LF and CRLF line ends.
 - **`test/quality/aqua.jl`** and **`test/quality/explicit_imports.jl`**: `Aqua.test_all`, and
   that no module relies on an implicit import.
 

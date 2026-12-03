@@ -122,6 +122,8 @@ checkerboard_density
 electric_wave_density
 standard_wave_markers
 standard_remap_history
+standard_frames
+animate_standard
 ```
 
 ## The standard test set
