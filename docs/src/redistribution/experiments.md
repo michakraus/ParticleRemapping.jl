@@ -39,6 +39,9 @@ failure(case) =
 (checkerboard = failure(hole_case(; k = 2)), long_run = failure(wave_case(; N = 900, T = 25)))
 ```
 
+Because the construction throws in the KKT solve on `hole_case(; k = 2)` and
+`wave_case(; N = 900, T = 25)`, there is no animation for the full-size experiments.
+
 ## The sizes 16 and 144
 
 At every other size the relaxation step is scaled to ``0.006 \cdot 16 / N``. The long run at
@@ -66,9 +69,24 @@ point is not the step that the parameters describe, as in [K3](@ref rd-holes).
 
 ```@example rd-standard
 small = wave_case(; N = 16, T = 25)
-small_after = remap(case_method(:spline, small), small.markers).markers
-plot_remap(small.markers, small_after; period = (-π, π),
+m_small = case_method(:spline, small)
+r_small = remap(m_small, small.markers)
+plot_remap(small.markers, r_small.markers; period = (-π, π),
     titles = ("(a) 16 markers at T = 25", "(b) after the redistribution"))
+```
+
+The animation follows the 16 markers through the run to ``T = 25`` and then through the
+pseudo-time spline step and the gauge step; the intermediate spline step reaches large
+velocities (``|v|`` up to about 72), so the markers before the remap lie in a narrow band.
+
+```@example rd-standard
+run16 = electric_wave_simulation(electric_wave_markers(; Nx = 4, Nv = 4); record_every = 10)
+animate_standard("long-run-spline-16.mp4", small, m_small, r_small; run = run16)
+nothing # hide
+```
+
+```@raw html
+<video src="./long-run-spline-16.mp4" controls loop muted playsinline style="width:100%"></video>
 ```
 
 ```@example rd-standard
@@ -78,4 +96,8 @@ plot_remap(medium.markers, medium_after; period = (-π, π),
     titles = ("(a) 144 markers at T = 25", "(b) after the redistribution"))
 ```
 
-The run with repeated remaps needs the full long run, so the construction has no result there.
+For `wave_case(; N = 144, T = 25)` the 40 pseudo-time Newton solves of `remap_frames` exceed the
+one-minute budget of a manual build, so this row keeps its static figure and has no animation.
+
+The run with repeated remaps needs the full long run, so the construction has no result there
+and there is no animation for the repeated remaps.

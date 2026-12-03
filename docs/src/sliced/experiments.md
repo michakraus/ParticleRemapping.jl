@@ -43,9 +43,22 @@ are kept to round-off.
 using ParticleRemapping, CairoMakie
 set_theme!(remap_theme())
 board = hole_case(; k = 2)
-after = remap(case_method(:sliced, board), board.markers).markers
-plot_remap(board.markers, after; period = (-1, 1),
+m_board = case_method(:sliced, board)
+r_board = remap(m_board, board.markers)
+plot_remap(board.markers, r_board.markers; period = (-1, 1),
     titles = ("(a) before", "(b) after the sliced remap"))
+```
+
+The animation follows the velocity lift, the position lift, the weight squeeze and the gauge step
+on the checkerboard.
+
+```@example sliced-standard
+animate_standard("checkerboard-sliced.mp4", board, m_board, r_board)
+nothing # hide
+```
+
+```@raw html
+<video src="./checkerboard-sliced.mp4" controls loop muted playsinline style="width:100%"></video>
 ```
 
 ## The long run
@@ -68,9 +81,22 @@ evens the counts on the box and on the window, and leaves 9 cells of the box emp
 
 ```@example sliced-standard
 long = wave_case(; N = 900, T = 25)
-long_after = remap(case_method(:sliced, long), long.markers).markers
-plot_remap(long.markers, long_after; period = (-π, π),
+m_long = case_method(:sliced, long)
+r_long = remap(m_long, long.markers)
+plot_remap(long.markers, r_long.markers; period = (-π, π),
     titles = ("(a) after 500 steps", "(b) after the sliced remap"))
+```
+
+The animation follows the long run to ``T = 25`` and then the sliced remap.
+
+```@example sliced-standard
+run900 = electric_wave_simulation(electric_wave_markers(); record_every = 10)
+animate_standard("long-run-sliced.mp4", long, m_long, r_long; run = run900)
+nothing # hide
+```
+
+```@raw html
+<video src="./long-run-sliced.mp4" controls loop muted playsinline style="width:100%"></video>
 ```
 
 ## Remaps during the run
@@ -78,10 +104,22 @@ plot_remap(long.markers, long_after; period = (-π, π),
 With a remap after every 100 steps, no cell is empty right after a remap, and at most two cells
 empty again between two remaps; the mean relative standard deviation of the cell counts for
 ``t \ge 5`` falls from ``0.587`` to ``0.365``. The
-[long-time page](@ref sliced-long-time-page) shows the run as an animation.
+[long-time page](@ref sliced-long-time-page) also shows the run beside the unremapped run and
+compares parameter variants.
 
 ```@example sliced-standard
 h = standard_remap_history(:sliced)
 plot_cell_count_history([h.h_plain, h.h_remap]; labels = ["no remap", "sliced remap"],
     remap_times = h.remapped.remap_times)
+```
+
+The animation follows the repeated sliced remaps during the run, with the cell counts below.
+
+```@example sliced-standard
+animate_standard("remap-history-sliced.mp4", h)
+nothing # hide
+```
+
+```@raw html
+<video src="./remap-history-sliced.mp4" controls loop muted playsinline style="width:100%"></video>
 ```

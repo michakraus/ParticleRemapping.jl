@@ -4,9 +4,9 @@
 using .Remapping: CurrentQuantileMatching, DensityTarget, GaugeRezoning
 using .Projection: HatProjection, KickDriftRemap, NonSeparableRemap
 using .Redistribution: SplineRedistribution
-using .SlicedRedistribution: SlicedQuantileRemap, cell_count_history, checkerboard_markers,
-                             electric_wave_markers, electric_wave_simulation, periodic_wrap,
-                             phase_cell_statistics
+using .SlicedRedistribution: SlicedQuantileRemap, _into_box, cell_count_history,
+                             checkerboard_markers, electric_wave_markers,
+                             electric_wave_simulation, periodic_wrap, phase_cell_statistics
 
 """
     ShiftedRemap(method, shift, L)
@@ -245,7 +245,8 @@ function standard_remap_history(key::Symbol; variant::Symbol = :represented,
 end
 
 export ShiftedRemap, STANDARD_METHODS, checkerboard_density, electric_wave_density,
-       standard_method, standard_wave_markers, standard_remap_history
+       standard_method, standard_wave_markers, standard_remap_history,
+       standard_frames, animate_standard
 
 # the standard test set: the cases, the measures, the reference and the driver
 include("standard/cases.jl")
@@ -254,3 +255,84 @@ include("standard/reference.jl")
 include("standard/driver.jl")
 include("standard/pic.jl")
 include("standard/failure_map.jl")
+
+# The markers of `mk` with every position mapped into `[−Lx, Lx)`.
+_box_markers(mk::Markers, Lx::Real) = Markers(_into_box.(mk.x, Lx), mk.v, mk.w; m = mk.m)
+
+function _box_stages(stages::AbstractVector{<:RemapStage}, Lx::Real)
+    [RemapStage(_box_markers(st.markers, Lx), st.label) for st in stages]
+end
+
+"""
+    standard_frames(case::StandardCase, method::AbstractRemap, result::RemapResult;
+                    run = nothing) -> Vector{RemapStage}
+    standard_frames(h::NamedTuple) -> Vector{RemapStage}
+
+The animation frames of a standard experiment, as [`RemapStage`](@ref) values with every
+position mapped into `[−L/2, L/2)` (`L = case.L` for a case, `2π` for a remap history);
+positions already in `[−L/2, L/2)` are kept unchanged and positions outside are wrapped
+periodically.
+
+The three-argument method calls [`remap_frames`](@ref)`(method, case.markers, result)` with no
+extra keywords so that each construction keeps its own defaults. When `run` is given (a result
+of [`electric_wave_simulation`](@ref) with `record_every > 0`), its snapshots are prepended
+ahead of the remap frames with labels `"t = <time>"`. An `ArgumentError` refuses a `run` whose
+`snapshots` and `times` differ in length, whose `snapshots` is empty, or that holds a snapshot
+with a marker count other than `length(case.markers)`.
+
+The one-argument method takes a result `h` of [`standard_remap_history`](@ref) and returns the
+snapshots of `h.remapped`, labelled `"t = <time>, after a remap"` at times in
+`h.remapped.remap_times` and `"t = <time>"` otherwise. When `h.remapped === nothing`, it throws
+an `ArgumentError` naming `h.key`.
+"""
+function standard_frames(case::StandardCase, method::AbstractRemap, result::RemapResult;
+        run = nothing)
+    Lx = case.L / 2
+    if run !== nothing
+        ns, nt = length(run.snapshots), length(run.times)
+        ns == nt || throw(ArgumentError(
+            "run.snapshots ($ns) and run.times ($nt) must have the same length"))
+        !isempty(run.snapshots) || throw(ArgumentError("run.snapshots must not be empty"))
+        N = length(case.markers)
+        for mk in run.snapshots
+            length(mk) == N || throw(ArgumentError(
+                "every snapshot in run.snapshots must hold $N markers, got $(length(mk))"))
+        end
+    end
+    remap_fr = _box_stages(remap_frames(method, case.markers, result), Lx)
+    run === nothing && return remap_fr
+    snaps = [RemapStage(_box_markers(mk, Lx), "t = $(round(t; digits = 2))")
+             for (mk, t) in zip(run.snapshots, run.times)]
+    vcat(snaps, remap_fr)
+end
+
+function standard_frames(h::NamedTuple)
+    h.remapped === nothing && throw(ArgumentError(
+        "no frames: the construction :$(h.key) failed on the remap history"))
+    Lx = Float64(π)
+    remap_times = h.remapped.remap_times
+    [RemapStage(_box_markers(mk, Lx),
+         t in remap_times ? "t = $(round(t; digits = 2)), after a remap" :
+         "t = $(round(t; digits = 2))")
+     for (mk, t) in zip(h.remapped.snapshots, h.remapped.times)]
+end
+
+"""
+    animate_standard(path, case::StandardCase, method::AbstractRemap, result::RemapResult;
+                     run = nothing, kwargs...)
+    animate_standard(path, h::NamedTuple; kwargs...)
+
+Write an MP4 animation of a standard experiment to `path` and return `path`. Needs a Makie
+backend.
+
+The four-argument method renders [`standard_frames`](@ref)`(case, method, result; run)` with
+[`animate_stages`](@ref) on the periodic box `(-case.L / 2, case.L / 2)`, forwarding `kwargs`
+to `animate_stages` (default `framerate = 20`).
+
+The two-argument method renders [`standard_frames`](@ref)`(h)` of a
+[`standard_remap_history`](@ref) result alongside its cell-count history panel and remap time
+markers, choosing `vlim = ceil(2 * max_v) / 2` from the largest `|v|` across all frames (or
+`1.0` when every velocity is zero) and forwarding `kwargs` (default `framerate = 10`,
+`Lx = π`).
+"""
+function animate_standard end

@@ -152,3 +152,211 @@ end
     # the method of each remap comes from standard_method, which refuses an unknown key
     @test_throws ArgumentError standard_method(:unknown, :checkerboard)
 end
+
+# Two marker sets on `[−L/2, L/2)` agree within 8 ulp: periodic distance for `x`, relative
+# tolerance for `v` and `w`, and equal mass.
+function markers_near(a::Markers, b::Markers, L::Real)
+    length(a) == length(b) &&
+        maximum(circle_distance.(a.x, b.x, L)) <= 8 * eps(Float64(L)) &&
+        isapprox(a.v, b.v; rtol = 8 * eps(Float64)) &&
+        isapprox(a.w, b.w; rtol = 8 * eps(Float64)) &&
+        a.m == b.m
+end
+
+@testset "standard_frames on standard cases" begin
+    board = hole_case(; k = 2)
+    # the sliced checkerboard: 160 frames of 400 markers in [-1, 1)
+    m_sl = case_method(:sliced, board)
+    r_sl = remap(m_sl, board.markers)
+    fr_sl = standard_frames(board, m_sl, r_sl)
+    @test length(fr_sl) == 160
+    @test all(f -> length(f.markers) == 400, fr_sl)
+    @test all(f -> all(x -> -1 <= x < 1, f.markers.x), fr_sl)
+    @test markers_near(fr_sl[1].markers, board.markers, board.L)
+    @test markers_near(fr_sl[end].markers, r_sl.markers, board.L)
+
+    # canonical transport and gauge rezoning on the checkerboard
+    m_tr = case_method(:transport, board; variant = :positive)
+    r_tr = remap(m_tr, board.markers)
+    # control: raw transport frames step outside [-1, 1) onto [0, 2)
+    @test any(f -> any(x -> !(-1 <= x < 1), f.markers.x),
+        remap_frames(m_tr, board.markers, r_tr))
+    fr_tr = standard_frames(board, m_tr, r_tr)
+    @test length(fr_tr) == 84
+    @test all(f -> length(f.markers) == 400, fr_tr)
+    @test all(f -> all(x -> -1 <= x < 1, f.markers.x), fr_tr)
+    @test markers_near(fr_tr[1].markers, board.markers, board.L)
+    @test markers_near(fr_tr[end].markers, r_tr.markers, board.L)
+
+    m_g = case_method(:gauge, board)
+    r_g = remap(m_g, board.markers)
+    fr_g = standard_frames(board, m_g, r_g)
+    @test length(fr_g) > 16
+    @test all(f -> length(f.markers) == 400, fr_g)
+    @test all(f -> all(x -> -1 <= x < 1, f.markers.x), fr_g)
+    @test markers_near(fr_g[1].markers, board.markers, board.L)
+    @test markers_near(fr_g[end].markers, r_g.markers, board.L)
+
+    # sliced long run with run snapshots prepended: 51 + 160 = 211 frames
+    long = wave_case(; N = 900, T = 25)
+    init900 = electric_wave_markers()
+    run900 = electric_wave_simulation(init900; record_every = 10)
+    m_long = case_method(:sliced, long)
+    r_long = remap(m_long, long.markers)
+    fr_long = standard_frames(long, m_long, r_long; run = run900)
+    @test length(fr_long) == 211
+    @test all(f -> length(f.markers) == 900, fr_long)
+    @test all(f -> all(x -> -π <= x < π, f.markers.x), fr_long)
+    @test fr_long[1].label == "t = 0.0"
+    @test fr_long[2].label == "t = 0.5"
+    @test fr_long[51].label == "t = 25.0"
+    @test markers_near(fr_long[1].markers, init900, long.L)
+    @test markers_near(fr_long[51].markers, long.markers, long.L)
+    @test markers_near(fr_long[end].markers, r_long.markers, long.L)
+    # shifted snapshot positions in `run` are boxed into [-π, π)
+    s1 = run900.snapshots[1]
+    run_shifted = (; snapshots = [Markers(s1.x .+ 2π, s1.v, s1.w; m = s1.m)], times = [0.0])
+    fr_run_sh = standard_frames(long, m_long, r_long; run = run_shifted)
+    @test all(x -> -π <= x < π, fr_run_sh[1].markers.x)
+    @test markers_near(fr_run_sh[1].markers, init900, long.L)
+
+    # spline N = 16 long run with run snapshots prepended: 51 + 102 = 153 frames
+    small = wave_case(; N = 16, T = 25)
+    init16 = electric_wave_markers(; Nx = 4, Nv = 4)
+    run16 = electric_wave_simulation(init16; record_every = 10)
+    m_sp = case_method(:spline, small)
+    r_sp = remap(m_sp, small.markers)
+    fr_sp = standard_frames(small, m_sp, r_sp; run = run16)
+    @test length(fr_sp) == 153
+    @test all(f -> length(f.markers) == 16, fr_sp)
+    @test all(f -> all(x -> -π <= x < π, f.markers.x), fr_sp)
+    @test fr_sp[1].label == "t = 0.0"
+    @test fr_sp[51].label == "t = 25.0"
+    @test markers_near(fr_sp[1].markers, init16, small.L)
+    @test markers_near(fr_sp[51].markers, small.markers, small.L)
+    @test markers_near(fr_sp[end].markers, r_sp.markers, small.L)
+
+    # guards on `run`, checked in order: length mismatch, empty snapshots, marker count
+    @test_throws r"^ArgumentError: run\.snapshots \(2\) and run\.times \(1\) must have the same length$" standard_frames(
+        long, m_long, r_long;
+        run = (; snapshots = run900.snapshots[1:2], times = run900.times[1:1]))
+    @test_throws r"^ArgumentError: run\.snapshots \(0\) and run\.times \(1\) must have the same length$" standard_frames(
+        long, m_long, r_long; run = (; snapshots = Markers[], times = [0.0]))
+    @test_throws r"^ArgumentError: run\.snapshots must not be empty$" standard_frames(
+        long, m_long, r_long; run = (; snapshots = Markers[], times = Float64[]))
+    @test_throws r"^ArgumentError: every snapshot in run\.snapshots must hold 900 markers, got 16$" standard_frames(
+        long, m_long, r_long; run = (; snapshots = [small.markers], times = [0.0]))
+    @test_throws r"^ArgumentError: every snapshot in run\.snapshots must hold 900 markers, got 16$" standard_frames(
+        long, m_long, r_long;
+        run = (; snapshots = [long.markers, small.markers], times = [0.0, 0.5]))
+end
+
+@testset "standard_frames on a standard remap history" begin
+    init900 = electric_wave_markers()
+    h = standard_remap_history(:sliced)
+    # control: plain and remapped runs diverge
+    @test !markers_near(h.plain.markers, h.remapped.markers, 2π)
+    fr = standard_frames(h)
+    @test length(fr) == 51
+    @test all(f -> length(f.markers) == 900, fr)
+    @test all(f -> all(x -> -π <= x < π, f.markers.x), fr)
+    @test markers_near(fr[1].markers, init900, 2π)
+    @test markers_near(fr[end].markers, h.remapped.markers, 2π)
+    @test fr[1].label == "t = 0.0"
+    @test fr[2].label == "t = 0.5"
+    @test fr[end].label == "t = 25.0"
+    @test [f.label for f in fr if endswith(f.label, ", after a remap")] ==
+          ["t = 5.0, after a remap", "t = 10.0, after a remap",
+        "t = 15.0, after a remap", "t = 20.0, after a remap"]
+
+    # a copy whose first snapshot lies outside [-π, π) is wrapped into [-π, π)
+    s1 = h.remapped.snapshots[1]
+    shifted_snaps = [Markers(s1.x .+ 2π, s1.v, s1.w; m = s1.m); h.remapped.snapshots[2:end]]
+    h_shifted = (; h..., remapped = (; h.remapped..., snapshots = shifted_snaps))
+    fr_sh = standard_frames(h_shifted)
+    @test all(f -> all(x -> -π <= x < π, f.markers.x), fr_sh)
+    @test markers_near(fr_sh[1].markers, init900, 2π)
+
+    # a failed remap history throws with its construction key
+    h_fail = standard_remap_history(:projection; variant = :represented)
+    @test h_fail.remapped === nothing
+    @test_throws r"^ArgumentError: no frames: the construction :projection failed on the remap history$" standard_frames(
+        h_fail)
+end
+
+# The video tags and `no animation` flag of a manual page, cut at `\r?\n`.
+function page_video_info(text::AbstractString)
+    lines = split(text, r"\r?\n")
+    video_lines = [strip(l) for l in lines if occursin("<video", l)]
+    has_no_animation = any(l -> occursin("no animation", l), lines)
+    (; video_lines, has_no_animation)
+end
+
+# The X2 row count and listed backticked video names in `docs/src/figures.md`, cut at `\r?\n`.
+function figures_x2_info(text::AbstractString, names)
+    lines = split(text, r"\r?\n")
+    x2_rows = count(l -> occursin("| X2 |", l), lines)
+    present = [any(l -> occursin("`$n`", l), lines) for n in names]
+    (; x2_rows, present)
+end
+
+@testset "standard experiment videos on the manual pages" begin
+    docs = joinpath(pkgdir(ParticleRemapping), "docs", "src")
+    expected_videos = (
+        "standard.md" => ["standard-long-run.mp4"],
+        "projection/experiments.md" => [
+            "checkerboard-kick-drift.mp4",
+            "checkerboard-non-separable.mp4",
+            "long-run-kick-drift.mp4",
+            "long-run-non-separable.mp4"
+        ],
+        "redistribution/experiments.md" => ["long-run-spline-16.mp4"],
+        "remapping/experiments.md" => [
+            "checkerboard-gauge.mp4",
+            "checkerboard-transport-positive.mp4",
+            "checkerboard-transport-represented.mp4",
+            "long-run-gauge.mp4",
+            "long-run-transport-positive.mp4",
+            "long-run-transport-represented.mp4",
+            "remap-history-gauge.mp4",
+            "remap-history-transport-positive.mp4",
+            "remap-history-transport-represented.mp4"
+        ],
+        "sliced/experiments.md" => [
+            "checkerboard-sliced.mp4",
+            "long-run-sliced.mp4",
+            "remap-history-sliced.mp4"
+        ]
+    )
+    no_anim_pages = Set(["projection/experiments.md", "redistribution/experiments.md"])
+    all_names = reduce(vcat, last.(expected_videos))
+    @test length(all_names) == 18
+
+    function lf_crlf(path)
+        lf = replace(read(path, String), "\r\n" => "\n")
+        crlf = replace(lf, "\n" => "\r\n")
+        @test !occursin('\r', lf) && count("\r\n", crlf) == count('\n', lf) > 0
+        (lf, crlf)
+    end
+
+    for (page, names) in expected_videos
+        lf, crlf = lf_crlf(joinpath(docs, page))
+        info_lf = page_video_info(lf)
+        info_crlf = page_video_info(crlf)
+        @test info_lf == info_crlf
+        expected_tags = ["<video src=\"./$n\" controls loop muted playsinline style=\"width:100%\"></video>"
+                         for n in names]
+        @test length(info_lf.video_lines) == length(expected_tags)
+        @test Set(info_lf.video_lines) == Set(expected_tags)
+        if page in no_anim_pages
+            @test info_lf.has_no_animation
+        end
+    end
+
+    fig_lf, fig_crlf = lf_crlf(joinpath(docs, "figures.md"))
+    f_lf = figures_x2_info(fig_lf, all_names)
+    f_crlf = figures_x2_info(fig_crlf, all_names)
+    @test f_lf == f_crlf
+    @test f_lf.x2_rows == 1
+    @test all(f_lf.present)
+end

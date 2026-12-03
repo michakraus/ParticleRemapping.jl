@@ -414,6 +414,21 @@
 - **kind:** defect
 - **found:** 2026-11-28
 
+### K46 · `_animate_run` and `animate_long_time_run` throw on zero-span cell-count axes
+
+- **location:** `ext/ParticleRemappingMakieExt/sliced.jl:204-205`
+- **problem:** `_animate_run` (backing `animate_long_time_run` and `animate_standard(path, h)`)
+  passes `0, tmax` and `0, 1.1 * max(maximum(history.empty), 10 * maximum(history.rstd))` to
+  `limits!(ax2, ...)` with no positive upper floor, throwing an `ErrorException` when
+  `history.times[end] == 0.0` (a single snapshot at `t = 0`) or when all `empty` and `rstd`
+  entries are zero.
+- **evidence:** with a single snapshot at `t = 0.0`, `animate_long_time_run` throws
+  `ErrorException: Can't set x limits to the same value 0.`; with a history whose `empty` and
+  `rstd` entries are all `0`, `animate_long_time_run` and `animate_standard` throw
+  `ErrorException: Can't set y limits to the same value 0.` (Julia 1.13.4, CairoMakie 0.15.17).
+- **kind:** found late
+- **found:** 2026-12-03
+
 ## Common
 
 ### K22 · `_marker_styles` throws `InexactError` for large equal or extreme weights
@@ -604,3 +619,83 @@
   and `1e300`, and throw `DomainError` at `v = 3e307` and `1e308`.
 - **kind:** found late
 - **found:** 2026-12-02; the docstring of `wave_example` (the critics of its pull request)
+
+### K47 · `_box_stages` and `standard_frames(h)` return `Vector{Any}` on empty input
+
+- **location:** `src/standard.jl:262`
+- **problem:** `_box_stages` and `standard_frames(h::NamedTuple)` (`src/standard.jl:314`) build
+  their output with untyped array comprehensions `[RemapStage(...) for ...]`, returning
+  `Vector{Any}` instead of `Vector{RemapStage}` when given an empty stage or snapshot vector;
+  every `remap_frames` and `standard_remap_history` call produces non-empty vectors.
+- **evidence:** `typeof(ParticleRemapping._box_stages(RemapStage[], 1.0))` and
+  `typeof(standard_frames((; key = :sliced, remapped = (; snapshots = Markers[], times = Float64[], remap_times = Float64[]))))`
+  both return `Vector{Any}` (Julia 1.13.4).
+- **kind:** found late
+- **found:** 2026-12-03; the untyped comprehension form of the requirement *The frames of a
+  standard remap history*
+
+### K48 · `standard_frames(h)` does not guard empty or length-mismatched `h.remapped` vectors
+
+- **location:** `src/standard.jl:309`
+- **problem:** `standard_frames(h::NamedTuple)` checks only `h.remapped === nothing`, so unequal
+  lengths of `h.remapped.snapshots` and `h.remapped.times` truncate silently in `zip`, and an
+  empty `h.remapped.snapshots` vector returns an empty `Vector{Any}` that causes `maximum` in
+  `animate_standard(path, h)` to throw a reduction error; `standard_remap_history` always produces
+  51 matching snapshots and times.
+- **evidence:** `length(standard_frames((; key = :sliced, remapped = (; snapshots = h.remapped.snapshots[1:3], times = h.remapped.times[1:1], remap_times = Float64[]))))`
+  returns `1`, and `animate_standard(path, h_empty)` with `snapshots = Markers[]` throws a
+  reduction error in `maximum` (Julia 1.13.4).
+- **kind:** found late
+- **found:** 2026-12-03; the guard of the requirement *The frames of a standard remap history*
+
+### K49 · `standard_frames` with `run` throws on 0-based `AbstractVector` snapshots or times
+
+- **location:** `src/standard.jl:304`
+- **problem:** `standard_frames(case, method, result; run)` builds `snaps` by comprehending over
+  `zip(run.snapshots, run.times)` and concatenates with `vcat(snaps, remap_fr)`, which throws
+  `ArgumentError: offset arrays are not supported` when `run.snapshots` and `run.times` are
+  0-based `AbstractVector`s; `electric_wave_simulation` returns 1-based `Vector`s.
+- **evidence:** passing a 0-based `AbstractVector` wrapper of `run900.snapshots[1:2]` and
+  `run900.times[1:2]` to `standard_frames(long, m_sl, r_sl; run = run_zb)` throws
+  `ArgumentError: offset arrays are not supported` in `vcat` (Julia 1.13.4).
+- **kind:** found late
+- **found:** 2026-12-03; the `run` snapshot form of the requirement *The frames of a standard
+  case remap*
+
+### K50 · `animate_standard(path, h)` overflows `vlim` near `floatmax` and falls back to `1.0` on `NaN` velocities
+
+- **location:** `ext/ParticleRemappingMakieExt/standard.jl:14`
+- **problem:** `animate_standard(path, h)` sets `vlim = m > 0 ? ceil(2 * m) / 2 : 1.0`, so
+  `2 * m` overflows to `Inf` when `m > floatmax(Float64) / 2` (causing Makie `limits!` to throw
+  an invalid-limits error), and `m = NaN` evaluates `m > 0` as `false` and silently falls back to
+  `vlim = 1.0`.
+- **evidence:** with marker velocities `fill(floatmax(Float64) * 0.6, 4)`, `animate_standard`
+  throws `ErrorException: Invalid y-limits (-Inf, NaN) for scale identity`; with a `NaN` velocity,
+  `m > 0` is `false` and `vlim` becomes `1.0` (Julia 1.13.4, CairoMakie 0.15.17).
+- **kind:** found late
+- **found:** 2026-12-03; the decided formula `vlim = m > 0 ? ceil(2 * m) / 2 : 1.0` and the
+  decided edge leaving non-finite velocities unguarded
+
+### K51 · `test/standard.jl` does not separate `round(t; digits = 2)` from `digits = 1` in `standard_frames`
+
+- **location:** `test/standard.jl:203-270`
+- **problem:** every `run` and `standard_remap_history` snapshot time checked by `test/standard.jl`
+  is a multiple of `0.5` (`record_every = 10`, `Δt = 0.05`), so mutating `round(t; digits = 2)`
+  to `round(t; digits = 1)` in `standard_frames` passes all tests.
+- **evidence:** changing `round(t; digits = 2)` to `round(t; digits = 1)` at `src/standard.jl:304`
+  survives `test/standard.jl`.
+- **kind:** missing test
+- **found:** 2026-12-03; the scenarios *the sliced long run and spline N = 16 long run with run
+  snapshots* and *the sliced remap history*
+
+### K52 · The Inventory prose of `docs/src/figures.md` omits `X2` from the list of standard pictures
+
+- **location:** `docs/src/figures.md:56`
+- **problem:** the opening sentence of `## Inventory` lists `the standard pictures S1, S2, A1, T1,
+  G1, G2 and X1 above`, omitting `X2`, although the standard-pictures table at
+  `docs/src/figures.md:22` includes `X2` and the coverage paragraph below it describes `X2`.
+- **evidence:** `docs/src/figures.md:22` defines `| X2 |`, while `docs/src/figures.md:56` reads
+  `the standard pictures S1, S2, A1, T1, G1, G2 and X1 above`.
+- **kind:** docs
+- **found:** 2026-12-03; the requirement that `docs/src/figures.md` adds lines only with zero
+  deleted lines against its parent branch

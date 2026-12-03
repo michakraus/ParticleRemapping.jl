@@ -205,6 +205,21 @@
   shifted markers, shifted back into `[−L/2, L/2)`, with the keywords of `remap_frames` passed
   to the method. Tests: `test/standard.jl` and the testset *the basic page follows the committed
   tables* of `test/standard/results.jl`.
+- Unified animations for the standard experiments: `standard_frames` (`src/standard.jl`) builds
+  box-wrapped `RemapStage` frames for a standard case remap (optionally preceded by simulation
+  snapshots, with input guards on `run`) and for a `standard_remap_history` result (labelling
+  post-remap snapshots and refusing failed histories); `animate_standard`
+  (`ext/ParticleRemappingMakieExt/standard.jl`) renders both to MP4 via `animate_stages` and a
+  shared `_animate_run` helper extracted from `animate_long_time_run`. The five standard pages
+  (`standard.md` and the four `*/experiments.md` pages) embed 18 MP4 animations covering every
+  non-throwing experiment within the manual build budget (including newly run animations for the
+  unremapped long run, the non-separable long run and the three represented-density canonical
+  transport experiments), with `no animation` explanations for throwing cases and the 144-marker
+  spline long run, and the X2 standard-picture row and 18 inventory entries added to
+  `docs/src/figures.md`. `KNOWN_ISSUES.md` records K46–K52 (edge limits of `_animate_run`,
+  `standard_frames` and `animate_standard`, unchecked second-decimal label rounding in
+  `test/standard.jl`, and `X2` omitted from the Inventory sentence of `docs/src/figures.md`).
+  Tests: `test/standard.jl`.
 
 ### Fixed
 

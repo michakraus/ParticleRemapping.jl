@@ -48,10 +48,48 @@ relative.
 using ParticleRemapping, CairoMakie
 set_theme!(remap_theme())
 board = hole_case(; k = 2)
-gauge = remap(case_method(:gauge, board), board.markers).markers
-transport = remap(case_method(:transport, board), board.markers).markers
-plot_remap(gauge, transport; period = (-1, 1),
+m_gauge = case_method(:gauge, board)
+r_gauge = remap(m_gauge, board.markers)
+m_transport = case_method(:transport, board)
+r_transport = remap(m_transport, board.markers)
+plot_remap(r_gauge.markers, r_transport.markers; period = (-1, 1),
     titles = ("(a) after the gauge rezoning", "(b) after the transport, positive density"))
+```
+
+The animation follows the gauge rezoning along its homotopy on the checkerboard.
+
+```@example remap-standard
+animate_standard("checkerboard-gauge.mp4", board, m_gauge, r_gauge)
+nothing # hide
+```
+
+```@raw html
+<video src="./checkerboard-gauge.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
+The animation follows the canonical transport with the positive density on the checkerboard.
+
+```@example remap-standard
+animate_standard("checkerboard-transport-positive.mp4", board, m_transport, r_transport)
+nothing # hide
+```
+
+```@raw html
+<video src="./checkerboard-transport-positive.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
+The animation follows the canonical transport with the represented density on the checkerboard.
+
+```@example remap-standard
+m_transport_rep = case_method(:transport, board; variant = :represented)
+r_transport_rep = remap(m_transport_rep, board.markers)
+animate_standard("checkerboard-transport-represented.mp4", board, m_transport_rep,
+    r_transport_rep)
+nothing # hide
+```
+
+```@raw html
+<video src="./checkerboard-transport-represented.mp4" controls loop muted playsinline style="width:100%"></video>
 ```
 
 ## The long run
@@ -79,10 +117,52 @@ relative.
 
 ```@example remap-standard
 long = wave_case(; N = 900, T = 25)
-long_gauge = remap(case_method(:gauge, long), long.markers).markers
-long_transport = remap(case_method(:transport, long), long.markers).markers
-plot_remap(long_gauge, long_transport; period = (-π, π),
+m_long_gauge = case_method(:gauge, long)
+r_long_gauge = remap(m_long_gauge, long.markers)
+m_long_transport = case_method(:transport, long)
+r_long_transport = remap(m_long_transport, long.markers)
+plot_remap(r_long_gauge.markers, r_long_transport.markers; period = (-π, π),
     titles = ("(a) after the gauge rezoning", "(b) after the transport, positive density"))
+```
+
+The animation follows the long run to ``T = 25`` and then the gauge rezoning homotopy.
+
+```@example remap-standard
+run900 = electric_wave_simulation(electric_wave_markers(); record_every = 10)
+animate_standard("long-run-gauge.mp4", long, m_long_gauge, r_long_gauge; run = run900)
+nothing # hide
+```
+
+```@raw html
+<video src="./long-run-gauge.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
+The animation follows the long run to ``T = 25`` and then the canonical transport with the
+positive density.
+
+```@example remap-standard
+animate_standard("long-run-transport-positive.mp4", long, m_long_transport,
+    r_long_transport; run = run900)
+nothing # hide
+```
+
+```@raw html
+<video src="./long-run-transport-positive.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
+The animation follows the long run to ``T = 25`` and then the canonical transport with the
+represented density.
+
+```@example remap-standard
+m_long_transport_rep = case_method(:transport, long; variant = :represented)
+r_long_transport_rep = remap(m_long_transport_rep, long.markers)
+animate_standard("long-run-transport-represented.mp4", long, m_long_transport_rep,
+    r_long_transport_rep; run = run900)
+nothing # hide
+```
+
+```@raw html
+<video src="./long-run-transport-represented.mp4" controls loop muted playsinline style="width:100%"></video>
 ```
 
 On the wave ladder at 16 markers the gauge rezoning throws where a node of its grid holds no
@@ -107,4 +187,38 @@ h_transport = standard_remap_history(:transport; variant = :positive)
 plot_cell_count_history([h_gauge.h_plain, h_gauge.h_remap, h_transport.h_remap];
     labels = ["no remap", "gauge rezoning", "transport, positive density"],
     remap_times = h_gauge.remapped.remap_times)
+```
+
+The animation follows the repeated remaps with the gauge rezoning and the cell counts below.
+
+```@example remap-standard
+animate_standard("remap-history-gauge.mp4", h_gauge)
+nothing # hide
+```
+
+```@raw html
+<video src="./remap-history-gauge.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
+The animation follows the repeated remaps with the canonical transport and the positive density.
+
+```@example remap-standard
+animate_standard("remap-history-transport-positive.mp4", h_transport)
+nothing # hide
+```
+
+```@raw html
+<video src="./remap-history-transport-positive.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
+The animation follows the repeated remaps with the canonical transport and the represented density.
+
+```@example remap-standard
+h_transport_rep = standard_remap_history(:transport; variant = :represented)
+animate_standard("remap-history-transport-represented.mp4", h_transport_rep)
+nothing # hide
+```
+
+```@raw html
+<video src="./remap-history-transport-represented.mp4" controls loop muted playsinline style="width:100%"></video>
 ```
