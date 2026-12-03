@@ -1,9 +1,9 @@
 # Figures and animations of the Hamiltonian particle projection, to results/projection/:
 #
-# - the standard pictures of the standard example of the chapter (`lattice_example()`):
+# - the standard pictures of the standard example of the chapter (`wave_example()`):
 #   projection-remap.pdf (S1), projection-stages.pdf (S2) and projection-stages.mp4 (A1); the
 #   changes of the conserved quantities (T1) are printed;
-# - the construction steps on `lattice_example()`: projection-{projection, target-flow}.pdf and
+# - the construction steps on `wave_example()`: projection-{projection, target-flow}.pdf and
 #   projection-moser-targets.mp4;
 # - the structural statements: projection-{mean-field, fold, pm-v}.pdf;
 # - the hole-filling experiment: projection-{hole-pi2, hole-pi, charge, stages-kick-drift-pi2,
@@ -44,13 +44,14 @@ function main(args = ARGS)
         println("wrote ", path)
     end
 
-    # the standard example: the kick–drift remap of the mildly deformed 24 × 24 lattice
+    # the standard example: the kick–drift remap of the 144 markers of the long run in the
+    # two-wave field, with the method of the algorithm steps
     Random.seed!(20261119)
-    ex = lattice_example()
-    hp = HatProjection(12, 13)
+    ex = wave_example()
+    hw = HatProjection(16, 17)
+    density = (xs, vs) -> ex.density.(xs, vs)
     method = KickDriftRemap(;
-        L = ex.L, V = ex.V, projection = hp, nξ = 16, nv = 20, nw = 8,
-        maxit = 20, density = (xs, vs) -> ex.density.(xs, vs))
+        L = ex.L, V = ex.V, projection = hw, maxit = 20, density, target_exponent = 0.25)
     result = remap(method, ex.markers)
     tg = result.info.targets
     println("standard example: objective ratio ", result.info.objective_ratio, ", ",
@@ -63,7 +64,8 @@ function main(args = ARGS)
             targets = (tg.x, tg.v), period = (0, ex.L)))
     states = remap_states(method, ex.markers, result)
     savefig("stages",
-        plot_stages(states; columns = 3, period = (0, ex.L), window = (0, ex.L, -6, 6),
+        plot_stages(
+            states; columns = 3, period = (0, ex.L), window = (0, ex.L, -ex.V, ex.V),
             targets = (tg.x, tg.v), target_panels = [length(states)]))
     animate("stages", remap_frames(method, ex.markers, result); period = (0, ex.L))
 
@@ -82,9 +84,13 @@ function main(args = ARGS)
     savefig("hole-pi", plot_hole_filling(e1))
     savefig("charge", plot_charge_correction(e2, e1; labels = ["x_h = π/2", "x_h = π"]))
 
-    # the steps of the algorithm: construction on the deformed lattice, hole stages on e1/e2
-    savefig("projection", plot_lumped_projection(ex; projection = hp))
-    savefig("target-flow", plot_target_flow(ex, tg))
+    # the steps of the algorithm: construction on the wave example, as on the construction page
+    # (the flow to the equidistribution, the default target exponent), hole stages on e1/e2
+    savefig("projection", plot_lumped_projection(ex; projection = hw))
+    savefig("target-flow",
+        plot_target_flow(ex,
+            projection_targets(hw, ex.markers.x, ex.markers.v, ex.markers.w;
+                ex.L, ex.V, density)))
     savefig("stages-kick-drift-pi2",
         plot_hole_stages(remap_states(experiment_remap(e2, :weight_dependent)...),
             e2.problem.hole))
@@ -97,7 +103,7 @@ function main(args = ARGS)
     animate(
         "remap-kick-drift-pi2", remap_frames(experiment_remap(e2, :weight_dependent)...);
         hole = e2.problem.hole)
-    history = moser_flow_history(ex; projection = hp)
+    history = moser_flow_history(ex; projection = hw)
     animate("moser-targets", [fill(history[1], 10); history; fill(history[end], 10)];
         period = (0, ex.L))
 

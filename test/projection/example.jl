@@ -1,11 +1,13 @@
-# The two examples of the projection overview page (`docs/src/projection/index.md`): the mildly
-# deformed 24 × 24 lattice (`lattice_example()`) and the 24 × 24 clustered markers
-# (`clustered_example()`), each remapped by the same 16/20/8 kick–drift map on 12 × 13 hats. Checks
-# every number the overview quotes with its digits, a number quoted as a range within that range
-# widened on each side by its width, verifies that each quoted string appears on
-# `docs/src/projection/index.md`, checks conservation of total weight and total momentum, and
-# verifies that the lumped projection on 12 × 13 hats refuses the clustered markers with a
-# `DomainError`.
+# The two examples of the projection overview page (`docs/src/projection/index.md`): the 144
+# markers of the long run in the two-wave field (`wave_example()`), remapped by the kick–drift map
+# on 16 × 17 hats with `target_exponent = 0.25`, the method of the algorithm steps, and the 24 × 24
+# clustered markers (`clustered_example()`), remapped by the 16/20/8 kick–drift map on 12 × 13
+# hats. Checks every number the overview quotes with its digits, a number quoted as a range within
+# that range widened on each side by its width, verifies that each quoted string appears on
+# `docs/src/projection/index.md`, checks conservation of total weight and total momentum, verifies
+# that the lumped projection on 12 × 13 hats refuses the clustered markers with a `DomainError`,
+# and checks that the construction, algorithm and non-separable pages, the home page and the README
+# run `wave_example()` on 16 × 17 hats.
 
 using ParticleRemapping
 using Test
@@ -46,9 +48,10 @@ function median_value(v::AbstractVector)
     isodd(n) ? s[cld(n, 2)] : 0.5 * (s[n ÷ 2] + s[n ÷ 2 + 1])
 end
 
-# The section of `page` from the heading carrying `anchor` to the next `## ` heading.
+# The section of `page` from the heading carrying `anchor` to the next `## ` heading, with LF or
+# CRLF line ends.
 function page_section(page::AbstractString, anchor::AbstractString)
-    lines = split(page, '\n')
+    lines = split(page, r"\r?\n")
     i = findfirst(l -> occursin("(@id $anchor)", l), lines)
     i === nothing && error("anchor $anchor not found")
     j = findnext(l -> startswith(l, "## "), lines, i + 1)
@@ -58,11 +61,11 @@ end
 const QUOTED_MAIN = (
     code = "MAXITERS",
     iterations = "20",
-    K0 = "3.138",
-    objective_ratio = "0.220",
-    dK = "0.431",
-    outside = "7",
-    max_v = "4.5"
+    K0 = "0.577",
+    objective_ratio = "0.0718",
+    dK = "0.0707",
+    outside = "0",
+    max_v = "2.22"
 )
 
 const QUOTED_CLUSTERED = (
@@ -87,20 +90,19 @@ const QUOTED_CLUSTERED = (
         @test !agrees(2.11, "2.0–2.0")
     end
 
-    ex = lattice_example()
+    ex = wave_example()
     cl = clustered_example()
 
     @testset "sizes and boxes" begin
-        @test ex.N == 576
+        @test ex.N == 144
         @test cl.N == 576
-        @test ex.V == 4.0
+        @test ex.V == 3.0
         @test cl.V == 3.5
     end
 
-    @testset "main example: deformed lattice" begin
-        method = KickDriftRemap(; L = ex.L, V = ex.V, projection = HatProjection(12, 13),
-            nξ = 16, nv = 20, nw = 8, maxit = 20,
-            density = (xs, vs) -> ex.density.(xs, vs))
+    @testset "main example: the wave example" begin
+        method = KickDriftRemap(; L = ex.L, V = ex.V, projection = HatProjection(16, 17),
+            maxit = 20, density = (xs, vs) -> ex.density.(xs, vs), target_exponent = 0.25)
         r = remap(method, ex.markers)
         i = r.info
         K0 = kinetic_energy(ex.markers)
@@ -153,18 +155,67 @@ const QUOTED_CLUSTERED = (
         page = read(
             joinpath(@__DIR__, "..", "..", "docs", "src", "projection", "index.md"),
             String)
-        main_sec = page_section(page, "projection-example")
-        @test occursin("`$(QUOTED_MAIN.code)`", main_sec)
-        @test occursin("scripts/projection/example.jl", main_sec)
-        for q in (QUOTED_MAIN.iterations, QUOTED_MAIN.K0, QUOTED_MAIN.objective_ratio,
-            QUOTED_MAIN.dK, QUOTED_MAIN.outside, QUOTED_MAIN.max_v)
-            @test occursin(doc_token(q), main_sec)
-        end
+        # the page with LF line ends, and its copy with CRLF line ends, as a Windows checkout
+        # has it
+        lf = replace(page, "\r\n" => "\n")
+        for text in (lf, replace(lf, "\n" => "\r\n"))
+            main_sec = page_section(text, "projection-example")
+            # the cut leaves no carriage return at a line end
+            @test !occursin('\r', main_sec)
+            @test occursin("`$(QUOTED_MAIN.code)`", main_sec)
+            @test occursin("scripts/projection/example.jl", main_sec)
+            @test occursin("wave_example", main_sec)
+            for q in (QUOTED_MAIN.iterations, QUOTED_MAIN.K0, QUOTED_MAIN.objective_ratio,
+                QUOTED_MAIN.dK, QUOTED_MAIN.outside, QUOTED_MAIN.max_v)
+                @test occursin(doc_token(q), main_sec)
+            end
+            for s in ("lattice_example", "``0.220``", "``4.5``")
+                @test !occursin(s, main_sec)
+            end
+            # the section ends before the next heading
+            @test !occursin("A second example", main_sec)
 
-        cl_sec = page_section(page, "projection-clustered-example")
-        @test occursin("scripts/projection/example.jl", cl_sec)
-        for q in values(QUOTED_CLUSTERED)
-            @test occursin(doc_token(q), cl_sec)
+            cl_sec = page_section(text, "projection-clustered-example")
+            @test !occursin('\r', cl_sec)
+            @test occursin("scripts/projection/example.jl", cl_sec)
+            for q in values(QUOTED_CLUSTERED)
+                @test occursin(doc_token(q), cl_sec)
+            end
+            @test !occursin("with the same kick–drift method",
+                replace(cl_sec, r"\s+" => " "))
+            @test !occursin("The pages of this chapter", cl_sec)
+        end
+    end
+
+    @testset "the other pages run the wave example" begin
+        root = joinpath(@__DIR__, "..", "..")
+        pages = [joinpath(root, "docs", "src", "projection", "construction.md"),
+            joinpath(root, "docs", "src", "projection", "algorithm.md"),
+            joinpath(root, "docs", "src", "projection", "nonseparable.md"),
+            joinpath(root, "docs", "src", "index.md"),
+            joinpath(root, "README.md")]
+        for path in pages
+            lf = replace(read(path, String), "\r\n" => "\n")
+            for text in (lf, replace(lf, "\n" => "\r\n"))
+                lines = split(text, r"\r?\n")
+                has(s) = any(l -> occursin(s, l), lines)
+                @test has("wave_example()")
+                @test has("HatProjection(16, 17)")
+                @test !has("lattice_example()")
+                @test !has("HatProjection(12, 13)")
+                if basename(path) == "algorithm.md"
+                    @test has("target_exponent = 0.25")
+                    @test has("DomainError")
+                    # the lumped remap itself, with no density, takes the exponent
+                    lumped = match(
+                        r"result = remap\(KickDriftRemap\((?s:.)*?\), ex\.markers\)",
+                        text)
+                    call = lumped === nothing ? "" : lumped.match
+                    @test occursin("target_exponent = 0.25", call)
+                    @test occursin("HatProjection(16, 17)", call)
+                    @test !occursin("density", call)
+                end
+            end
         end
     end
 end

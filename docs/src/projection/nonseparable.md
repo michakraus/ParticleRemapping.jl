@@ -173,20 +173,21 @@ determinant with ``(I - \tfrac12 \mathbb{J}K)^{-1}`` by at least ``0.475``.
 ### The steps of the map
 
 The non-separable map with its default stages and charge-conserving reweighting on 12 periodic
-cubic B-splines on the deformed lattice ([`lattice_example`](@ref
-ParticleRemapping.lattice_example)), with a fit that ends after its budget of 5 iterations
+cubic B-splines on the markers of the main example of the chapter ([`wave_example`](@ref
+ParticleRemapping.wave_example)), with the targets of the main example on ``16 \times 17`` hat
+functions (`target_exponent = 0.25`) and a fit that ends after its budget of 5 iterations
 (`MAXITERS`): the markers, coloured and sized by weight, before the map, after each of the two
 stages (at the old weights), after the reweighting and after the charge-conserving reweighting
-(view ``|v| \leq 6``).
+(view ``|v| \leq 3``, the velocity box of the example).
 
 ```@example nonseparable
 using Random
 Random.seed!(20261119)
-ex = lattice_example()
-method = NonSeparableRemap(; L = ex.L, V = ex.V, projection = HatProjection(12, 13),
-    maxit = 5, density = (xs, vs) -> ex.density.(xs, vs),
+ex = wave_example()
+method = NonSeparableRemap(; L = ex.L, V = ex.V, projection = HatProjection(16, 17),
+    maxit = 5, density = (xs, vs) -> ex.density.(xs, vs), target_exponent = 0.25,
     charge = ChargeConservingReweighting(ex.L, 12))
 r = remap(method, ex.markers)
 plot_stages(remap_states(method, ex.markers, r); columns = 5, period = (0, ex.L),
-    window = (0, ex.L, -6, 6))
+    window = (0, ex.L, -ex.V, ex.V))
 ```

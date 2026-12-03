@@ -155,24 +155,30 @@ hp = HatProjection(12, 13)
     @testset "the examples of the manual" begin
         maxiters(r, budget) = string(r.info.status.code) == "MAXITERS" &&
                               !r.info.status.stationary && r.info.iterations == budget
-        ex = lattice_example()
+        ex = wave_example()
         density = (xs, vs) -> ex.density.(xs, vs)
-        # the home page
+        hw = HatProjection(16, 17)
+        # the home page and the README
         home = remap(
             NonSeparableRemap(; L = ex.L, V = ex.V, nξ = 6, nv = 7, nℓ = 3,
-                projection = hp, maxit = 5, density),
+                projection = hw, maxit = 5, density, target_exponent = 0.25),
             ex.markers)
         @test maxiters(home, 5)
         # the algorithm page (lumped projection) and the overview of the projection
         algorithm = remap(
-            KickDriftRemap(; L = ex.L, V = ex.V, projection = hp, nξ = 16, nv = 20, nw = 8,
-                maxit = 10),
+            KickDriftRemap(; L = ex.L, V = ex.V, projection = hw, maxit = 10,
+                target_exponent = 0.25),
             ex.markers)
         @test maxiters(algorithm, 10)
         overview = remap(
-            KickDriftRemap(; L = ex.L, V = ex.V, projection = hp, nξ = 16, nv = 20, nw = 8,
-                maxit = 20, density),
+            KickDriftRemap(; L = ex.L, V = ex.V, projection = hw, maxit = 20, density,
+                target_exponent = 0.25),
             ex.markers)
         @test maxiters(overview, 20)
+        # the algorithm page: at the default exponent the lumped projection vanishes at some
+        # targets of these markers, and `remap` refuses them
+        @test_throws r"^DomainError(?s:.)*the target weights must be positive" remap(
+            KickDriftRemap(; L = ex.L, V = ex.V, projection = hw, maxit = 10),
+            ex.markers)
     end
 end

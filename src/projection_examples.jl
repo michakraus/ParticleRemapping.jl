@@ -7,16 +7,16 @@
 """
     lattice_example(; nL = 24, a = 0.2, b = 0.3) -> (; initial, markers, density, L, V, m, N)
 
-The main example of the projection: the lattice of the hole problem without a hole, its cells
-moved by a mild smooth map. `initial` holds the `nL × nL` cell centres `(ξ, η)` of
-`[0, L) × [−V, V]`, in the order of [`hole_filling_problem`](@ref), with the weights `c f(ξ, η)`,
-`c = 2LV / nL²` and `f(x, v) = (1 + 0.3 cos x) e^{−v²/2} / √(2π)`. `markers` holds these cells
-moved by `x = (ξ + a sin(ξ − 0.5)) mod L`, `v = η + b sin(π (η + V) / 2V)`, with the weights
-`c f(x, v) J`, where
-`J = (1 + a cos(ξ − 0.5)) (1 + (π b / 2V) cos(π (η + V) / 2V))` is the Jacobian of the map at the
-cell centre, so that `c J` is the area of the moved cell to second order. The scalar
-`density(x, v) = f(x, v)` is the exact density of both marker sets. The box is `L = 2π`,
-`V = 4`, the mass `m = 1` and `N = nL²`. With `a = b = 0`, `markers` is the plain lattice.
+The deformed lattice of the projection, the markers of family E ([`lattice_case`](@ref)): the
+lattice of the hole problem without a hole, its cells moved by a mild smooth map. `initial` holds
+the `nL × nL` cell centres `(ξ, η)` of `[0, L) × [−V, V]`, in the order of
+[`hole_filling_problem`](@ref), with the weights `c f(ξ, η)`, `c = 2LV / nL²` and
+`f(x, v) = (1 + 0.3 cos x) e^{−v²/2} / √(2π)`. `markers` holds these cells moved by
+`x = (ξ + a sin(ξ − 0.5)) mod L`, `v = η + b sin(π (η + V) / 2V)`, with the weights `c f(x, v) J`,
+where `J = (1 + a cos(ξ − 0.5)) (1 + (π b / 2V) cos(π (η + V) / 2V))` is the Jacobian of the map
+at the cell centre, so that `c J` is the area of the moved cell to second order. The scalar
+`density(x, v) = f(x, v)` is the exact density of both marker sets. The box is `L = 2π`, `V = 4`,
+the mass `m = 1` and `N = nL²`. With `a = b = 0`, `markers` is the plain lattice.
 
 The map of `x` is monotone for `|a| < 1`, the map of `v` for `|b| < 2V/π = 8/π`; it keeps
 `±V` fixed, so every marker stays inside `(−V, V)`. An `ArgumentError` refuses `nL < 1` and an

@@ -305,16 +305,14 @@
 - **problem:** the targets of the density-interpolation flow spread the clustered markers of
   `clustered_example` over the whole box, the targets in the tails get weights down to `3e-6`, and
   the gauge step `v = P / (m w*)` (`P ./ (m .* tg.w)`) divides the momentum error of the fit by
-  them, so that after the remap about a third of the markers lie far outside `|v| ≤ V`, where
-  `lattice_example` on the same hats keeps all but a few inside.
+  them, so that after the remap about a third of the markers lie far outside `|v| ≤ V`.
 - **evidence:** `remap(KickDriftRemap(; L = ex.L, V = ex.V, projection = HatProjection(12, 13),
   nξ = 16, nv = 20, nw = 8, maxit = 20, solver = :gauss_newton, density = (xs, vs) ->
   ex.density.(xs, vs)), ex.markers)` on macOS with Julia 1.13.4, over runs with the targets
   moved by `1e-13` relative: with `ex = clustered_example()` the fit ends `MAXITERS` with
   `F/F0` `0.0999`–`0.1187`, the smallest target weight is `2.9e-6`, and after the remap 212–224
   of the 576 markers lie outside `|v| ≤ 3.5`, with `|v|` up to `153`–`172` and `9.9 %` of the
-  weight; with `ex = lattice_example()` the fit ends `MAXITERS` with `F/F0 = 0.220038`, and 7 of
-  the 576 markers lie outside `|v| ≤ 4`, the largest `|v|` `4.50`, with `0.003 %` of the weight.
+  weight.
 - **kind:** defect
 - **found:** 2026-11-23
 
@@ -343,6 +341,35 @@
 - **kind:** found late
 - **found:** 2026-11-30; the target density `g ∝ f_h^a`, which is not real for a negative node of
   `f_h` at a non-integer `a`
+
+### K44 · The page tests of `test/projection/example.jl` do not check the overview's method and window or the exponent of three other pages
+
+- **location:** `test/projection/example.jl:154`
+- **problem:** the page testsets of `test/projection/example.jl` do not check the overview's own
+  method and stage window (`HatProjection(16, 17)`, `target_exponent = 0.25`, `-ex.V, ex.V`) in
+  `docs/src/projection/index.md` or `target_exponent = 0.25` in
+  `docs/src/projection/nonseparable.md`, `docs/src/index.md` and `README.md`.
+- **evidence:** dropping `target_exponent = 0.25` from `docs/src/projection/nonseparable.md`,
+  `docs/src/index.md` or `docs/src/projection/index.md`, setting the overview's code block to
+  `HatProjection(12, 13)`, or setting its `plot_stages` window to `(0, 2π, -6, 6)` all survive
+  `test/projection/example.jl`.
+- **kind:** missing test
+- **found:** 2026-12-02; the scenarios *the overview quotes the numbers of the main example* and
+  *the other pages run the wave example* of the requirement *The main example of the projection
+  chapter*
+
+### K45 · The manual examples testset of `test/projection/remap.jl` does not separate `target_exponent = 0.25` from `0` for the home-page remap
+
+- **location:** `test/projection/remap.jl:164`
+- **problem:** the testset "the examples of the manual" of `test/projection/remap.jl` asserts only
+  `MAXITERS` after the budget of 5 iterations for the home page's `NonSeparableRemap`, so dropping
+  `target_exponent = 0.25` from that call still passes.
+- **evidence:** mutating `projection = hw, maxit = 5, density, target_exponent = 0.25),` to
+  `projection = hw, maxit = 5, density),` at `test/projection/remap.jl:164` survives
+  `test/projection/remap.jl`.
+- **kind:** missing test
+- **found:** 2026-12-02; the scenario *the examples of the manual* of the requirement *The records
+  of the main example*
 
 ## SlicedRedistribution
 

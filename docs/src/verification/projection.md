@@ -103,10 +103,15 @@ The files of `test/projection/` are in the group `core` of `test/runtests.jl`; t
   positions modulo ``L``, the target weights and the momenta of the map; the option `charge`; the
   default target weights from the lumped projection; the guards of nonpositive target weights, of
   an unknown variant and of markers that are not 1D-1V; the return code `MAXITERS` after the
-  budget of each remap example of the manual; the keyword `target_exponent` of both types, whose
-  targets are those of [`projection_targets`](@ref ParticleRemapping.Projection.projection_targets)
-  with the same exponent, stored in the float type of ``L``, with the refusal of a negative or
-  non-finite value, before or after that conversion, and of a positive value that rounds to 0.
+  budget of each remap example of the manual on
+  [`wave_example`](@ref ParticleRemapping.wave_example) (the home page's non-separable map, the
+  algorithm page's lumped projection and the overview's kick–drift map, all on ``16 \times 17``
+  hats with `target_exponent = 0.25`), and the `DomainError` of zero target weights of the lumped
+  projection at the default exponent on these markers; the keyword `target_exponent` of both types,
+  whose targets are those of
+  [`projection_targets`](@ref ParticleRemapping.Projection.projection_targets) with the same
+  exponent, stored in the float type of ``L``, with the refusal of a negative or non-finite value,
+  before or after that conversion, and of a positive value that rounds to 0.
   Case that must fail: the target weights alone miss the grid charge.
 - **`test/projection/frames.jl`**: the states and the frames of the remaps on small runs
   ([`remap_states`](@ref ParticleRemapping.remap_states),
@@ -124,15 +129,18 @@ The files of `test/projection/` are in the group `core` of `test/runtests.jl`; t
   [`dlra_push_frames`](@ref ParticleRemapping.Projection.dlra_push_frames)), including the flow
   history of the ``10 \times 10`` deformed lattice. Case that must fail: markers that are not the
   input of the remap.
-- **`test/projection/example.jl`** (about 12 seconds): the two examples of the
-  [overview](@ref projection-example), [`lattice_example`](@ref ParticleRemapping.lattice_example)
-  and [`clustered_example`](@ref ParticleRemapping.clustered_example), remapped with the overview's
-  kick–drift map on ``12 \times 13`` hat functions: the sizes and boxes, the return code
-  `MAXITERS` and 20 iterations, every quoted number with its digits or, where it is quoted as a
-  range, within that range widened on each side by its width, the conservation of total weight and
-  total momentum to ``10^{-13}`` for the main example, and that each quoted string appears on
-  `docs/src/projection/index.md`. Case that must fail: the lumped projection on ``12 \times 13``
-  hats throws a `DomainError` on the clustered markers.
+- **`test/projection/example.jl`** (about 20 seconds): the two examples of the
+  [overview](@ref projection-example): [`wave_example`](@ref ParticleRemapping.wave_example),
+  remapped with the kick–drift map of the algorithm steps on ``16 \times 17`` hat functions with
+  `target_exponent = 0.25`, and [`clustered_example`](@ref ParticleRemapping.clustered_example),
+  remapped with the kick–drift map on ``12 \times 13`` hat functions: the sizes and boxes, the
+  return code `MAXITERS` and 20 iterations, every quoted number with its digits or, where it is
+  quoted as a range, within that range widened on each side by its width, the conservation of
+  total weight and total momentum to ``10^{-13}`` for the main example, that each quoted string
+  appears on `docs/src/projection/index.md`, also with CRLF line ends, and that the construction,
+  algorithm and non-separable pages, the home page and the README run `wave_example()` on
+  ``16 \times 17`` hats. Case that must fail: the lumped projection on ``12 \times 13`` hats
+  throws a `DomainError` on the clustered markers.
 
 ## Test files of the group `slow`
 
@@ -177,8 +185,10 @@ The files of `test/projection/` are in the group `core` of `test/runtests.jl`; t
 
 ## Scripts
 
-- **`scripts/projection/example.jl`** (about 35 seconds): remaps the deformed lattice and the
-  clustered markers of the [overview](@ref projection-example), prints every quoted number and T1
+- **`scripts/projection/example.jl`** (about one minute): remaps the wave example
+  ([`wave_example`](@ref ParticleRemapping.wave_example), the kick–drift map on ``16 \times 17``
+  hats with `target_exponent = 0.25`) and the clustered markers of the
+  [overview](@ref projection-example), prints every quoted number and T1
   of the main example, runs the main example again with positions moved by ``10^{-13}`` relative
   (`Xoshiro(1)` and `Xoshiro(2)`) and the clustered example with ten such runs (`Xoshiro(1)` to
   `Xoshiro(10)`), checks that each perturbed ``\theta`` moves, checks every quoted number across

@@ -14,15 +14,14 @@ R_\theta = D_S \circ K_S \circ \dots \circ D_1 \circ K_1 ,
 of ``S`` kick–drift stages ``K_s, D_s`` and the reweighting ``\varrho``, a
 [gauge step](@ref gauge-step). The parameters ``\theta`` follow from a fit to target points. The
 steps are described in the order of the [algorithm](@ref projection-algorithm). The pictures on
-this page use the main example of the chapter
-([`lattice_example`](@ref ParticleRemapping.lattice_example)): a ``24 \times 24`` lattice in
-``[0, 2\pi) \times [-4, 4]`` whose cells a mild smooth map moved, with the weights ``w = c f J``
-for ``f = (1 + 0.3 \cos x)(2\pi)^{-1/2} e^{-v^2/2}``.
+this page use the markers of the main example of the chapter
+([`wave_example`](@ref ParticleRemapping.wave_example)): the 144 markers of the long run in the
+two-wave field after ``T = 5``, shifted onto ``[0, 2\pi)``, in the velocity box ``[-3, 3]``.
 
 ```@example construction
 using ParticleRemapping, CairoMakie, Random
 Random.seed!(20261119)
-ex = lattice_example()
+ex = wave_example()
 nothing # hide
 ```
 
@@ -46,13 +45,12 @@ The code uses ``32 \times 33`` bilinear hat functions in the scaled variables ``
 default ([`HatProjection`](@ref), [`lumped_projection`](@ref)).
 
 ```@example construction
-plot_lumped_projection(ex; projection = HatProjection(12, 13))
+plot_lumped_projection(ex; projection = HatProjection(16, 17))
 ```
 
-(a) The markers of the deformed ``24 \times 24`` lattice, coloured and sized by weight, (b) the
-lumped projection ``f_h`` of the represented density on ``12 \times 13`` hat functions and (c) the
-lumped marker density ``g_h``; ``g_h`` follows the spacing of the moved cells and ``f_h`` the
-smooth density ``f``.
+(a) The markers of the wave example, coloured and sized by weight, (b) the lumped projection
+``f_h`` of the represented density on ``16 \times 17`` hat functions and (c) the lumped marker
+density ``g_h``.
 
 ## [Target points](@id projection-targets)
 
@@ -113,16 +111,19 @@ integrates the flow with 40 steps of the classical Runge–Kutta method ([`moser
 from a given density.
 
 ```@example construction
-targets = projection_targets(HatProjection(12, 13), ex.markers.x, ex.markers.v, ex.markers.w;
+targets = projection_targets(HatProjection(16, 17), ex.markers.x, ex.markers.v, ex.markers.w;
     ex.L, ex.V, density = (xs, vs) -> ex.density.(xs, vs))
 plot_target_flow(ex, targets)
 ```
 
 Each marker, coloured and sized by weight, moves to its target (open circle) along the segment; on
-``12 \times 13`` hat functions the target flow moves the markers toward an even spacing.
+``16 \times 17`` hat functions the target flow moves the markers toward an even spacing. The
+pictures on this page show the flow to ``\bar{g}`` that the formulas above describe, the default
+`target_exponent = 0`; the [example](@ref projection-example) of the overview moves the markers
+toward the target marker density ``g \propto f_h^{1/4}`` (`target_exponent = 0.25`).
 
 ```@example construction
-history = moser_flow_history(ex; projection = HatProjection(12, 13))
+history = moser_flow_history(ex; projection = HatProjection(16, 17))
 animate_stages("moser-targets.mp4", [fill(history[1], 10); history; fill(history[end], 10)];
     period = (0, 2π))
 nothing # hide
