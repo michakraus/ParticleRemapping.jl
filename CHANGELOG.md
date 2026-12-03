@@ -216,7 +216,10 @@
   unremapped long run, the non-separable long run and the three represented-density canonical
   transport experiments), with `no animation` explanations for throwing cases and the 144-marker
   spline long run, and the X2 standard-picture row and 18 inventory entries added to
-  `docs/src/figures.md`. Tests: `test/standard.jl`.
+  `docs/src/figures.md`. `KNOWN_ISSUES.md` records K46–K52 (edge limits of `_animate_run`,
+  `standard_frames` and `animate_standard`, unchecked second-decimal label rounding in
+  `test/standard.jl`, and `X2` omitted from the Inventory sentence of `docs/src/figures.md`).
+  Tests: `test/standard.jl`.
 
 ### Fixed
 

@@ -104,7 +104,8 @@ nothing # hide
 With a remap after every 100 steps, no cell is empty right after a remap, and at most two cells
 empty again between two remaps; the mean relative standard deviation of the cell counts for
 ``t \ge 5`` falls from ``0.587`` to ``0.365``. The
-[long-time page](@ref sliced-long-time-page) shows the run as an animation.
+[long-time page](@ref sliced-long-time-page) also shows the run beside the unremapped run and
+compares parameter variants.
 
 ```@example sliced-standard
 h = standard_remap_history(:sliced)
