@@ -351,9 +351,8 @@
   `docs/src/projection/nonseparable.md`, `docs/src/index.md` and `README.md`.
 - **evidence:** dropping `target_exponent = 0.25` from `docs/src/projection/nonseparable.md`,
   `docs/src/index.md` or `docs/src/projection/index.md`, setting the overview's code block to
-  `HatProjection(12, 13)`, or setting its `plot_stages` window back to `(0, 2π, -6, 6)` all
-  survive `test/projection/example.jl` (doubted mutants D2–D6; the base had the same gap for the
-  overview).
+  `HatProjection(12, 13)`, or setting its `plot_stages` window to `(0, 2π, -6, 6)` all survive
+  `test/projection/example.jl`.
 - **kind:** missing test
 - **found:** 2026-12-02; the scenarios *the overview quotes the numbers of the main example* and
   *the other pages run the wave example* of the requirement *The main example of the projection
@@ -367,7 +366,7 @@
   `target_exponent = 0.25` from that call still passes.
 - **evidence:** mutating `projection = hw, maxit = 5, density, target_exponent = 0.25),` to
   `projection = hw, maxit = 5, density),` at `test/projection/remap.jl:164` survives
-  `test/projection/remap.jl` (doubted mutant D7).
+  `test/projection/remap.jl`.
 - **kind:** missing test
 - **found:** 2026-12-02; the scenario *the examples of the manual* of the requirement *The records
   of the main example*
