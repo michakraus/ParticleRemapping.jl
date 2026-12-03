@@ -186,15 +186,15 @@ function _SR.animate_sliced_stages(path, before::Markers, result::RemapResult;
     path
 end
 
-function _SR.animate_long_time_run(path, run, history; framerate = 10, Lx = π, vlim = 3.0)
-    snaps = run.snapshots
-    N = length(snaps[1])
-    s = _weight_scale([mk.w for mk in snaps])
+function _animate_run(path, frames::AbstractVector{<:RemapStage}, history, remap_times;
+        framerate = 10, Lx = π, vlim = 3.0)
+    N = length(frames[1].markers)
+    s = _weight_scale([f.markers.w for f in frames])
     fig = Figure(; size = (820, 720))
-    title = Observable("t = 0")
+    title = Observable(frames[1].label)
     ax = Axis(fig[1, 1]; xlabel = L"x", ylabel = L"v", title = title)
     k_obs = Observable(1)
-    mk = lift(k -> snaps[k], k_obs)
+    mk = lift(k -> frames[k].markers, k_obs)
     sc = scatter!(ax, lift(m -> m.x, mk), lift(m -> m.v, mk); color = lift(m -> m.w, mk),
         colorrange = s.colorrange, colorscale = s.colorscale, colormap = _WEIGHT_CMAP,
         markersize = lift(m -> _weight_markersize(m.w, s.wref, N), mk), strokewidth = 0)
@@ -203,8 +203,8 @@ function _SR.animate_long_time_run(path, run, history; framerate = 10, Lx = π, 
     ax2 = Axis(fig[2, 1]; xlabel = L"t", ylabel = "cells")
     tmax = history.times[end]
     limits!(ax2, 0, tmax, 0, 1.1 * max(maximum(history.empty), 10 * maximum(history.rstd)))
-    isempty(run.remap_times) ||
-        vlines!(ax2, run.remap_times; color = (:gray, 0.5), linestyle = :dash)
+    isempty(remap_times) ||
+        vlines!(ax2, remap_times; color = (:gray, 0.5), linestyle = :dash)
     lines!(ax2, lift(k -> history.times[1:k], k_obs), lift(k -> history.empty[1:k], k_obs);
         label = "empty cells", color = _SERIES[1])
     lines!(ax2, lift(k -> history.times[1:k], k_obs),
@@ -212,9 +212,15 @@ function _SR.animate_long_time_run(path, run, history; framerate = 10, Lx = π, 
         label = "10 × relative std", color = _SERIES[2])
     axislegend(ax2; position = :rt)
     rowsize!(fig.layout, 2, Relative(0.3))
-    record(fig, path, eachindex(snaps); framerate = framerate) do k
+    record(fig, path, eachindex(frames); framerate = framerate) do k
         k_obs[] = k
-        title[] = "t = $(round(run.times[k]; digits = 2))"
+        title[] = frames[k].label
     end
     path
+end
+
+function _SR.animate_long_time_run(path, run, history; framerate = 10, Lx = π, vlim = 3.0)
+    frames = [RemapStage(mk, "t = $(round(t; digits = 2))")
+              for (mk, t) in zip(run.snapshots, run.times)]
+    _animate_run(path, frames, history, run.remap_times; framerate, Lx, vlim)
 end
