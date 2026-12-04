@@ -266,7 +266,9 @@
   `test/projection/example.jl`) update to `F / F_0 = 0.0596`, `ΔK = 0.0742` and
   `max |v| = 2.37`; `test/standard/results.jl` skips `:projection` and `:nonseparable` in the
   fast-subset comparison against the 2026-12-01 committed summary (pinned by a dedicated testset)
-  and compares the remaining 14 rows. Tests: `test/projection/targets.jl`,
+  and compares the remaining 14 rows. `KNOWN_ISSUES.md` records K53 and K54 (unguarded axes,
+  length mismatch, mixed-sign `fval`, or non-finite inputs, and extreme-scale normalisation
+  overflow/underflow in `projection_target_weights`). Tests: `test/projection/targets.jl`,
   `test/projection/example.jl`, `test/standard/results.jl`.
 
 ### Changed
