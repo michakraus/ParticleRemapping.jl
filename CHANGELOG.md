@@ -251,8 +251,8 @@
   `--docs-dir`, `--notes-dir`, `--scripts-dir`, `--note`) verifying BibTeX keys and `@cite`/`\cite*`
   references, `\includegraphics` PDFs against `scripts/<slug>/make_figures.jl`, `\label`/`\eqref`/
   `\ref` and `(@id ...)` anchors, committed benchmark run dates and `% sync-check:` numbers, and
-  `KNOWN_ISSUES.md` ↔ `docs/src/verification/known_issues.md` parity. Tests: `test/notes_sync.jl`
-  (registered under `"core"` in `test/runtests.jl`).
+  `KNOWN_ISSUES.md` ↔ `docs/src/verification/known_issues.md` parity. Tests:
+  `test/verification/notes_sync.jl` (registered under `"core"` in `test/runtests.jl`).
 
 ### Fixed
 

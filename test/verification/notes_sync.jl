@@ -1,11 +1,11 @@
 using Test
 
 module NotesSyncScript
-include(joinpath(@__DIR__, "..", "scripts", "check_notes_sync.jl"))
+include(joinpath(@__DIR__, "..", "..", "scripts", "check_notes_sync.jl"))
 end
 const NS = NotesSyncScript
 
-const REPO_ROOT = normpath(joinpath(@__DIR__, ".."))
+const REPO_ROOT = normpath(joinpath(@__DIR__, "..", ".."))
 const DOCS_DIR = joinpath(REPO_ROOT, "docs", "src")
 const REFS_BIB = joinpath(DOCS_DIR, "refs.bib")
 const KNOWN_ISSUES_MD = joinpath(REPO_ROOT, "KNOWN_ISSUES.md")
@@ -378,11 +378,11 @@ end
     @test_throws r"^ArgumentError: --scripts-dir requires a non-empty value$" NS.parse_cli_args(["--scripts-dir="])
 
     res = NS.run_sync_checks(["--docs-only"])
-    @test res.exitcode == 0
+    @test res.status == 0
     @test isempty(res.mismatches)
 
     res_one = NS.run_sync_checks(["--docs-only", "--note=projection"])
-    @test res_one.exitcode == 0
+    @test res_one.status == 0
     @test isempty(res_one.mismatches)
 
     # Real figure scripts produce expected PDFs (including nested & multiline helpers)
@@ -407,6 +407,131 @@ end
     @test NS.main(["--bogus"]; io = IOBuffer()) == 1
 end
 
+@testset "scripts/check_notes_sync.jl parser and numeric edge cases" begin
+    # DocumenterCitations link forms: notes, direct links, case-insensitive, starred, code spans, ~~~~ fences
+    @test NS.extract_docs_citations("See [Low:1958; Section 2](@cite).") == ["Low:1958"]
+    @test NS.extract_docs_citations("See [Low:1958; Section 2, p. 3](@cite).") ==
+          ["Low:1958"]
+    @test NS.extract_docs_citations("See [Low:1958, Moser:1965; Ch. 1](@cite).") ==
+          ["Low:1958", "Moser:1965"]
+    @test NS.extract_docs_citations("See [Low paper](@cite Low:1958).") == ["Low:1958"]
+    @test NS.extract_docs_citations("See [two papers](@cite Low:1958, Moser:1965).") ==
+          ["Low:1958", "Moser:1965"]
+    @test NS.extract_docs_citations("See [Bogus:2099](@Citet*) and [Low:1958](@Citep*) and [Moser:1965](@Citealt) and [Faghihi:2020](@citenum).") ==
+          ["Bogus:2099", "Low:1958", "Moser:1965", "Faghihi:2020"]
+    @test NS.extract_docs_citations("Code `[Ghost:2099](@cite)` and ``[Ghost2:2099](@cite)``.") ==
+          String[]
+    @test NS.extract_docs_citations("Code label [`Low`](@cite Bogus:2099).") ==
+          ["Bogus:2099"]
+    @test NS.extract_docs_citations("~~~~\n[Ghost:2099](@cite)\n~~~\nstill fenced [Ghost2:2099](@cite)\n~~~~\n[Low:1958](@cite)\n") ==
+          ["Low:1958"]
+    @test NS.extract_docs_citations("```\n[Ghost:2099](@cite)\n```\n[Low:1958](@cite)\n") ==
+          ["Low:1958"]
+
+    # LaTeX citations: capitalized, citeyearpar, and % comments vs escaped \%
+    @test NS.extract_tex_citations("\\Citet{Low:1958}, \\Citep*[p. 2]{Moser:1965}, \\citeyearpar{Faghihi:2020}") ==
+          ["Low:1958", "Moser:1965", "Faghihi:2020"]
+    @test NS.extract_tex_citations("% \\cite{Commented:2099}\n50\\% \\cite{Low:1958}") ==
+          ["Low:1958"]
+
+    # BibTeX parser: parenthesis-delimited entries and same-line % inside braced values
+    paren_bib = """
+    @article(Paren:2020,
+        author = {Author, A.},
+        title  = {An identity (1970)},
+        doi    = {10.1016/0021-9045(70)90058-4},
+        year   = {2020},
+    )
+    """
+    p_entries, p_errs = NS.parse_bib_text(paren_bib)
+    @test isempty(p_errs)
+    @test haskey(p_entries, "Paren:2020")
+    @test p_entries["Paren:2020"]["title"] == "An identity (1970)"
+    @test p_entries["Paren:2020"]["doi"] == "10.1016/0021-9045(70)90058-4"
+
+    bad_paren_entries, bad_paren_errs = NS.parse_bib_text(
+        "@article(Broken:2020, author={A}, title={B}, year={2020}")
+    @test isempty(bad_paren_entries)
+    @test !isempty(bad_paren_errs)
+
+    same_line_bib = """
+    @article{First:2020, author={A}, title={50\\% gain}, year={2020}} @article{Second:2021, author={B}, title={Next}, year={2021}} % @article{Ignored:2022, author={C}, title={No}, year={2022}}
+    % @article{CommentLine:2023, author={D}, title={No}, year={2023}}
+    """
+    sl_entries, sl_errs = NS.parse_bib_text(same_line_bib)
+    @test isempty(sl_errs)
+    @test Set(keys(sl_entries)) == Set(["First:2020", "Second:2021"])
+
+    # strip_julia_comments: nested #= ... =# block comments and """...""" triple-quoted strings
+    jl_src = """
+    #= outer comment
+       #= nested comment =#
+       save("hidden.pdf", fig)
+    =#
+    doc = \"\"\"
+    quote " inside triple-quoted string
+    # not a comment
+    #= also not a comment
+    \"\"\"
+    save("visible.pdf", fig) # trailing "also-hidden.pdf"
+    """
+    pdfs = NS.extract_produced_pdfs(jl_src)
+    @test "visible.pdf" in pdfs
+    @test !("hidden.pdf" in pdfs)
+    @test !("also-hidden.pdf" in pdfs)
+
+    # _quoted_unit: uppercase E, optional + sign, overflow returns nothing
+    @test NS._quoted_unit("1.0E+03") == 100.0
+    @test NS._quoted_unit("1.0e+03") == 100.0
+    @test NS._quoted_unit("1.0E-5") == 1e-6
+    @test NS._quoted_unit("1e99999999999999999999999999999") === nothing
+    @test NS._quoted_unit("1e400") === nothing
+    @test NS._quoted_unit("1e-400") === nothing
+
+    # _value_agrees: finite guard prevents ("1e400", "1e400") and ("Inf", "Inf") false pass
+    @test NS._value_agrees("1000.0", "1.0E+03")
+    @test NS._value_agrees("1.04e-5", "1.0E-5")
+    @test !NS._value_agrees("1.06e-5", "1.0E-5")
+    @test !NS._value_agrees("1e400", "1e400")
+    @test !NS._value_agrees("Inf", "Inf")
+    @test !NS._value_agrees("NaN", "NaN")
+    @test !NS._value_agrees("1e400", "<1e500")
+    @test NS._value_agrees("pass", "pass")
+
+    # _range_agrees: negative ranges without eating upper-bound minus sign
+    @test NS._range_agrees("-5.0", "1.0", "-5--1")
+    @test !NS._range_agrees("-5.0", "-1.0", "-5--1")
+    @test NS._range_agrees("-5.0", "-1.0", "-5---1")
+    @test !NS._range_agrees("-5.0", "1.0", "-5---1")
+    @test NS._range_agrees("-0.036", "-0.005", "-0.036-- -0.005")
+    @test !NS._range_agrees("-0.036", "0.005", "-0.036-- -0.005")
+    @test NS._range_agrees("-5.0", "-1.0", "-5–-1")
+    @test !NS._range_agrees("-5.0", "1.0", "-5–-1")
+    @test !NS._range_agrees("1.0", "2.0", "1--2--3")
+
+    # _body_contains_quoted: numeric boundaries and LaTeX scientific notation
+    @test !NS._body_contains_quoted("N = 25", "5")
+    @test NS._body_contains_quoted("N = 5", "5")
+    @test !NS._body_contains_quoted("x = 5.2", "5")
+    @test !NS._body_contains_quoted("x = 0.5", "5")
+    @test !NS._body_contains_quoted("value 12.885", "2.88")
+    @test !NS._body_contains_quoted("value 12.88", "2.88")
+    @test !NS._body_contains_quoted("value 2.885", "2.88")
+    @test NS._body_contains_quoted("value 2.88.", "2.88")
+    @test !NS._body_contains_quoted("value 2.88", "")
+    @test NS._body_contains_quoted(raw"error $2.5 \cdot 10^{-4}$.", "2.5e-4")
+    @test NS._body_contains_quoted(raw"error $2.5 \times 10^{-4}$.", "2.5e-4")
+    @test NS._body_contains_quoted(raw"error $2.5\times 10^{-4}$.", "2.5E-4")
+    @test NS._body_contains_quoted(raw"scale $1.0 \cdot 10^{3}$.", "1.0E+03")
+    @test !NS._body_contains_quoted(raw"error $12.5 \cdot 10^{-4}$.", "2.5e-4")
+    @test !NS._body_contains_quoted(raw"error $2.5 \cdot 10^{-40}$.", "2.5e-4")
+    @test NS._body_contains_quoted(raw"bound $< 10^{-10}$.", "<1e-10")
+    @test !NS._body_contains_quoted(raw"bound $< 10^{-100}$.", "<1e-10")
+    @test NS._body_contains_quoted("range -5-- -1.", "-5---1")
+    @test NS._body_contains_quoted("range -5–-1.", "-5---1")
+    @test !NS._body_contains_quoted("range -5---1.", "-5--1")
+end
+
 @testset "scripts/check_notes_sync.jl synthetic in-sync and single-defect drift fixtures" begin
     mktempdir() do tmp
         # 1. Clean in-sync fixture (LF)
@@ -416,7 +541,7 @@ end
             "--scripts-dir=$(f_lf.scripts_dir)",
             "--notes-dir=$(f_lf.notes_dir)"
         ])
-        @test r_lf.exitcode == 0
+        @test r_lf.status == 0
         @test isempty(r_lf.mismatches)
 
         # Single --note selection passes
@@ -426,7 +551,7 @@ end
             "--notes-dir=$(f_lf.notes_dir)",
             "--note=projection"
         ])
-        @test r_note.exitcode == 0
+        @test r_note.status == 0
         @test isempty(r_note.mismatches)
 
         # 2. Clean in-sync fixture (CRLF)
@@ -436,8 +561,33 @@ end
             "--scripts-dir=$(f_crlf.scripts_dir)",
             "--notes-dir=$(f_crlf.notes_dir)"
         ])
-        @test r_crlf.exitcode == 0
+        @test r_crlf.status == 0
         @test isempty(r_crlf.mismatches)
+
+        # 2b. Clean fixture with DocumenterCitations note, direct link, capitalized/starred,
+        # inline code & ~~~~ fenced fake citations, and LaTeX non-breaking space in run date
+        f_rich = make_sync_fixture(joinpath(tmp, "clean_rich");
+            docs_cite = "[Low:1958; Section 2](@cite), [Low paper](@cite Low:1958), [Moser:1965](@Citet*), `[Ghost:2099](@cite)`\n~~~~\n[GhostFence:2099](@cite)\n~~~~",
+            proj_tex_date = "run of~2026-12-04")
+        r_rich = NS.run_sync_checks([
+            "--docs-dir=$(f_rich.docs_dir)",
+            "--scripts-dir=$(f_rich.scripts_dir)",
+            "--notes-dir=$(f_rich.notes_dir)"
+        ])
+        @test r_rich.status == 0
+        @test isempty(r_rich.mismatches)
+
+        # 2c. Drifted benchmark run date with LaTeX non-breaking space ~
+        f_tdate = make_sync_fixture(joinpath(tmp, "bad_tilde_date");
+            proj_tex_date = "run of~2026-11-29")
+        r_tdate = NS.run_sync_checks([
+            "--docs-dir=$(f_tdate.docs_dir)",
+            "--scripts-dir=$(f_tdate.scripts_dir)",
+            "--notes-dir=$(f_tdate.notes_dir)"
+        ])
+        @test r_tdate.status == 1
+        @test any(m -> occursin("2026-11-29", m) && occursin("2026-12-04", m),
+            r_tdate.mismatches)
 
         # 3. Unknown \cite key in .tex (including multi-key with optional [p. 12] & newline)
         f_cite = make_sync_fixture(joinpath(tmp, "bad_cite");
@@ -447,10 +597,10 @@ end
             "--scripts-dir=$(f_cite.scripts_dir)",
             "--notes-dir=$(f_cite.notes_dir)"
         ])
-        @test r_cite.exitcode == 1
+        @test r_cite.status == 1
         @test any(m -> occursin("UnknownKey:2099", m), r_cite.mismatches)
 
-        # 4. Unknown @cite key in docs .md
+        # 4. Unknown @cite key in docs .md (plain, direct link, capitalized starred)
         f_dcite = make_sync_fixture(joinpath(tmp, "bad_dcite");
             docs_cite = "[Low:1958, GhostDocKey:2099](@cite)")
         r_dcite = NS.run_sync_checks([
@@ -458,8 +608,28 @@ end
             "--scripts-dir=$(f_dcite.scripts_dir)",
             "--docs-only"
         ])
-        @test r_dcite.exitcode == 1
+        @test r_dcite.status == 1
         @test any(m -> occursin("GhostDocKey:2099", m), r_dcite.mismatches)
+
+        f_ddirect = make_sync_fixture(joinpath(tmp, "bad_ddirect");
+            docs_cite = "[Low paper](@cite BogusDirect:2099)")
+        r_ddirect = NS.run_sync_checks([
+            "--docs-dir=$(f_ddirect.docs_dir)",
+            "--scripts-dir=$(f_ddirect.scripts_dir)",
+            "--docs-only"
+        ])
+        @test r_ddirect.status == 1
+        @test any(m -> occursin("BogusDirect:2099", m), r_ddirect.mismatches)
+
+        f_dcap = make_sync_fixture(joinpath(tmp, "bad_dcap");
+            docs_cite = "[BogusCap:2099](@Citet*)")
+        r_dcap = NS.run_sync_checks([
+            "--docs-dir=$(f_dcap.docs_dir)",
+            "--scripts-dir=$(f_dcap.scripts_dir)",
+            "--docs-only"
+        ])
+        @test r_dcap.status == 1
+        @test any(m -> occursin("BogusCap:2099", m), r_dcap.mismatches)
 
         # 5. Duplicate BibTeX key
         f_dupbib = make_sync_fixture(joinpath(tmp, "dup_bib");
@@ -469,7 +639,7 @@ end
             "--scripts-dir=$(f_dupbib.scripts_dir)",
             "--notes-dir=$(f_dupbib.notes_dir)"
         ])
-        @test r_dupbib.exitcode == 1
+        @test r_dupbib.status == 1
         @test any(m -> occursin("duplicate", lowercase(m)) && occursin("Low:1958", m),
             r_dupbib.mismatches)
 
@@ -480,7 +650,7 @@ end
             "--scripts-dir=$(f_noyear.scripts_dir)",
             "--docs-only"
         ])
-        @test r_noyear.exitcode == 1
+        @test r_noyear.status == 1
         @test any(m -> occursin("Faghihi:2020", m) && occursin("year", m),
             r_noyear.mismatches)
 
@@ -492,7 +662,7 @@ end
             "--scripts-dir=$(f_fig.scripts_dir)",
             "--notes-dir=$(f_fig.notes_dir)"
         ])
-        @test r_fig.exitcode == 1
+        @test r_fig.status == 1
         @test any(m -> occursin("projection-nonexistent.pdf", m), r_fig.mismatches)
 
         # 8. Commented-out figure call in make_figures.jl is not treated as produced
@@ -503,7 +673,7 @@ end
             "--scripts-dir=$(f_cfig.scripts_dir)",
             "--notes-dir=$(f_cfig.notes_dir)"
         ])
-        @test r_cfig.exitcode == 1
+        @test r_cfig.status == 1
         @test any(m -> occursin("projection-remap.pdf", m), r_cfig.mismatches)
 
         # 9. Undefined \eqref
@@ -514,7 +684,7 @@ end
             "--scripts-dir=$(f_eqref.scripts_dir)",
             "--notes-dir=$(f_eqref.notes_dir)"
         ])
-        @test r_eqref.exitcode == 1
+        @test r_eqref.status == 1
         @test any(m -> occursin("eq:does-not-exist", m), r_eqref.mismatches)
 
         # 10. Undefined \ref
@@ -525,7 +695,7 @@ end
             "--scripts-dir=$(f_ref.scripts_dir)",
             "--notes-dir=$(f_ref.notes_dir)"
         ])
-        @test r_ref.exitcode == 1
+        @test r_ref.status == 1
         @test any(m -> occursin("sec:missing-section", m), r_ref.mismatches)
 
         # 11. Duplicate \label
@@ -536,7 +706,7 @@ end
             "--scripts-dir=$(f_duplbl.scripts_dir)",
             "--notes-dir=$(f_duplbl.notes_dir)"
         ])
-        @test r_duplbl.exitcode == 1
+        @test r_duplbl.status == 1
         @test any(m -> occursin("duplicate", lowercase(m)) && occursin("eq:proj", m),
             r_duplbl.mismatches)
 
@@ -548,7 +718,7 @@ end
             "--scripts-dir=$(f_dupid.scripts_dir)",
             "--docs-only"
         ])
-        @test r_dupid.exitcode == 1
+        @test r_dupid.status == 1
         @test any(m -> occursin("duplicate", lowercase(m)) && occursin("home", m),
             r_dupid.mismatches)
 
@@ -560,7 +730,7 @@ end
             "--scripts-dir=$(f_date.scripts_dir)",
             "--notes-dir=$(f_date.notes_dir)"
         ])
-        @test r_date.exitcode == 1
+        @test r_date.status == 1
         @test any(m -> occursin("2026-11-29", m) && occursin("2026-12-04", m),
             r_date.mismatches)
 
@@ -571,7 +741,7 @@ end
             "--scripts-dir=$(f_nodate.scripts_dir)",
             "--notes-dir=$(f_nodate.notes_dir)"
         ])
-        @test r_nodate.exitcode == 1
+        @test r_nodate.status == 1
         @test any(m -> occursin("run date", lowercase(m)), r_nodate.mismatches)
 
         # 15. Drifted benchmark number (directive vs CSV)
@@ -583,7 +753,7 @@ end
             "--scripts-dir=$(f_num.scripts_dir)",
             "--notes-dir=$(f_num.notes_dir)"
         ])
-        @test r_num.exitcode == 1
+        @test r_num.status == 1
         @test any(m -> occursin("3.50", m) && occursin("max_v", m), r_num.mismatches)
 
         # 16. Drifted benchmark number (body vs directive)
@@ -594,7 +764,7 @@ end
             "--scripts-dir=$(f_bnum.scripts_dir)",
             "--notes-dir=$(f_bnum.notes_dir)"
         ])
-        @test r_bnum.exitcode == 1
+        @test r_bnum.status == 1
         @test any(m -> occursin("2.88", m), r_bnum.mismatches)
 
         # 17. Missing K-ID in docs/src/verification/known_issues.md
@@ -613,7 +783,7 @@ end
             "--scripts-dir=$(f_missk.scripts_dir)",
             "--docs-only"
         ])
-        @test r_missk.exitcode == 1
+        @test r_missk.status == 1
         @test any(m -> occursin("K36", m), r_missk.mismatches)
 
         # 18. Closed/unlisted K-ID (K35) in known_issues.md
@@ -638,7 +808,7 @@ end
             "--scripts-dir=$(f_extrak.scripts_dir)",
             "--docs-only"
         ])
-        @test r_extrak.exitcode == 1
+        @test r_extrak.status == 1
         @test any(m -> occursin("K35", m), r_extrak.mismatches)
 
         # 18b. Local filesystem path in known_issues.md
@@ -658,7 +828,7 @@ end
             "--scripts-dir=$(f_localpath.scripts_dir)",
             "--docs-only"
         ])
-        @test r_localpath.exitcode == 1
+        @test r_localpath.status == 1
         @test any(m -> occursin("local filesystem path", lowercase(m)),
             r_localpath.mismatches)
 
@@ -667,7 +837,7 @@ end
             "--docs-dir=$(f_lf.docs_dir)",
             "--scripts-dir=$(f_lf.scripts_dir)"
         ])
-        @test r_omit.exitcode == 1
+        @test r_omit.status == 1
         @test any(m -> occursin("--notes-dir", m), r_omit.mismatches)
 
         missing_dir = joinpath(tmp, "does_not_exist")
@@ -676,7 +846,7 @@ end
             "--scripts-dir=$(f_lf.scripts_dir)",
             "--notes-dir=$missing_dir"
         ])
-        @test r_nonexist.exitcode == 1
+        @test r_nonexist.status == 1
         @test any(m -> occursin(missing_dir, m), r_nonexist.mismatches)
     end
 end

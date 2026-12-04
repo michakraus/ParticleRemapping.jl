@@ -892,9 +892,10 @@ end
     prose_lines = filter(l -> !startswith(l, "|") && !startswith(l, "#"), split(tb_lf, '\n'))
     tb_prose = join(prose_lines, "\n")
     tb_flat = squash(tb_prose)
-    tb_toks = tokens(tb_prose)
     for (V, _) in no_tb
-        @test fmtnum(V) in tb_toks
+        @test occursin(
+            Regex("V\\s*=\\s*" * replace(fmtnum(V), "." => "\\.") * "(?![\\d.])"),
+            tb_flat)
     end
     @test occursin(r"no\s+``T_b``|no\s+rung\s+qualifies"i, tb_flat)
     @test occursin(r"0\s*(?:to|–|-)\s*4", tb_flat)
@@ -1130,9 +1131,6 @@ end
     entries = Set(m[1] for m in eachmatch(r"^### (K\d+) · "m, known))
     for page in PAGES
         @test all(m -> m[1] in entries, eachmatch(r"\b(K\d+)\b", TEXT[page]))
-    end
-    for page in (ST, RM)
-        @test occursin("empty node", squash(TEXT[page]))
     end
     # the size at which the failure map of W gives the gauge rezoning the class `throws`, and
     # both pages name the size and the empty node
