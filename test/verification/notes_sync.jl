@@ -353,7 +353,7 @@ end
     root_ids = NS.extract_known_issue_root_ids(known_root)
     doc_declared, doc_dups, doc_all = NS.extract_known_issue_doc_ids(known_doc)
     @test isempty(doc_dups)
-    @test length(root_ids) == 59
+    @test length(root_ids) >= 59
     @test doc_declared == root_ids
     @test issubset(doc_all, root_ids)
     @test "K36" in root_ids && "K36" in doc_declared

@@ -245,13 +245,16 @@
   entries total) and corrected `Moser:1965` pages from `286` to `286--294`.
 - Rendered Known Issues appendix `docs/src/verification/known_issues.md`
   (`@id verification-known-issues`), wired under `"Verification"` in `docs/make.jl`, summarising
-  all 59 active `K`-entries of `KNOWN_ISSUES.md` under its eight subsystem sections without local
+  all active `K`-entries of `KNOWN_ISSUES.md` under its eight subsystem sections without local
   filesystem paths.
 - Stdlib-only docs-vs-LaTeX consistency checker `scripts/check_notes_sync.jl` (`--docs-only`,
   `--docs-dir`, `--notes-dir`, `--scripts-dir`, `--note`) verifying BibTeX keys and `@cite`/`\cite*`
   references, `\includegraphics` PDFs against `scripts/<slug>/make_figures.jl`, `\label`/`\eqref`/
   `\ref` and `(@id ...)` anchors, committed benchmark run dates and `% sync-check:` numbers, and
-  `KNOWN_ISSUES.md` ↔ `docs/src/verification/known_issues.md` parity. Tests:
+  `KNOWN_ISSUES.md` ↔ `docs/src/verification/known_issues.md` parity. `KNOWN_ISSUES.md` records
+  K73–K75 (line-start inline triple-backtick code span and `DocumenterCitations` `@cite%...%`
+  style-override limits in `scripts/check_notes_sync.jl`, and sentence-ending period lookahead on
+  un-backticked `V = ...` in `test/standard/results.jl`). Tests:
   `test/verification/notes_sync.jl` (registered under `"core"` in `test/runtests.jl`).
 
 ### Fixed

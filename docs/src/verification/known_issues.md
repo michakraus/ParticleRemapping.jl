@@ -27,6 +27,12 @@ Entries are grouped by subsystem; closed IDs are omitted and never reused.
 | `K3` | `src/redistribution/method.jl:108` | `defect` | `remap` with `SplineRedistribution` returns without throwing when the symplectic step misses its targets; only `info.target_error` exposes the failure. |
 | `K4` | `docs/src/redistribution/solver.md` | `found late` | The verification case has implicit-midpoint contraction number 2.266 (above the sufficient bound 1) and single-step symplectic Euler reaches a spurious root; two substeps are used for symplectic Euler. |
 | `K36` | `src/redistribution/method.jl:108` | `defect` | The class of `SplineRedistribution` on `wave_case(; N = 16, T = 25)` at seed 0 on ``V = 3`` depends on round-off: it passes on Julia 1.13.4 and leaves markers outside the box on Julia 1.14.0-beta1. |
+| `K67` | `src/redistribution/closedloop.jl:149-155` | `found late` | `cotangent_lift_modes` evaluates `q[a] - q[b]`, `sin`/`cos`, and `p[a] - p[b]` in the input element types before scaling by `inv_n::T`, losing precision or overflowing on mixed-precision inputs and wrapping extreme signed integers. |
+| `K68` | `src/redistribution/closedloop.jl:149-155` | `found late` | `cotangent_lift_modes` forms `(p[a] - p[b])`, `inv_n * (p[a] - p[b]) * k`, and `k * (q[a] - q[b])` without power-of-two scaling, overflowing near `floatmax(T)`, underflowing subnormal `p`, and throwing `DomainError` in `sin` for huge `q`. |
+| `K69` | `src/redistribution/closedloop.jl:147-158` | `found late` | `cotangent_lift_modes` does not guard non-finite `q` or `p` at entry and iterates over self-pairs `a == b`, forming `Inf - Inf = NaN` for infinite `p`. |
+| `K70` | `src/redistribution/closedloop.jl:184` | `defect` | `variational_closed_loop` returns `jacobians = nothing` or `(DΦ, DΘ)` from the runtime `Bool` keyword `jacobians`, and its Jacobian closures widen `(DΦ, DΘ)` to `Tuple{Any, Any}`, so `@inferred` fails. |
+| `K71` | `test/redistribution/method.jl:59` | `missing test` | The multi-dimensional rejection testset in `test/redistribution/method.jl` constructs test markers with unseeded `rand(2, 4)` calls from the global RNG. |
+| `K72` | `test/redistribution/closedloop.jl:139-144` | `missing test` | `test/redistribution/closedloop.jl` tests mixed `Float32`/`Float64` inputs to `cotangent_lift_modes` only in `(Float32.(q), p)` order, so replacing `promote_type(eltype(q), eltype(p))` with `eltype(p)` survives. |
 
 ## Projection
 
@@ -96,9 +102,12 @@ Entries are grouped by subsystem; closed IDs are omitted and never reused.
 | `K50` | `ext/ParticleRemappingMakieExt/standard.jl:14` | `found late` | `animate_standard(path, h)` computes `ceil(2 * m) / 2`, overflowing `vlim` near `floatmax / 2` and silently falling back to `1.0` when `m` is `NaN`. |
 | `K51` | `test/standard.jl:203-270` | `missing test` | Every snapshot time tested in `test/standard.jl` is a multiple of `0.5`, so mutating `round(t; digits = 2)` to `digits = 1` in `standard_frames` survives. |
 | `K52` | `docs/src/figures.md:56` | `docs` | The opening sentence of `## Inventory` in `docs/src/figures.md` omits `X2` from the list of standard pictures even though the table and coverage paragraph include it. |
+| `K74` | `test/standard/results.jl:897` | `found late` | The `V = ...` negative lookahead `(?![\d.])` in `test/standard/results.jl` rejects an un-backticked sentence-ending period such as `"V = 4."`; `docs/src/standard.md` wraps box expressions in backticks. |
 
 ## Manual
 
 | ID | Location | Kind | Summary |
 |:--|:--|:--|:--|
 | `K55` | `docs/src/background.md:98` | `docs` | `empty_cells` in `docs/src/background.md` counts markers with ``\lvert v \rvert \ge 4`` outside the grid as extra occupied cells, yielding negative empty-cell counts `-8` and `-12`. |
+| `K73` | `scripts/check_notes_sync.jl:283` | `found late` | `strip_fenced_code` treats a Markdown line starting with an inline triple-backtick code span as an unclosed fence and suppresses subsequent lines; 0 lines in `docs/src/**/*.md` hit this. |
+| `K75` | `scripts/check_notes_sync.jl:356` | `found late` | `extract_docs_citations` does not match `DocumenterCitations` style-override syntax `[Key](@cite%numeric%)`; 0 lines in `docs/src/**/*.md` use `@cite%`. |
