@@ -246,6 +246,22 @@
 - **kind:** missing test
 - **found:** 2026-12-04
 
+### K72 · `test/redistribution/closedloop.jl` checks mixed precision only in `(Float32.(q), p)` order
+
+- **location:** `test/redistribution/closedloop.jl:139-144`
+- **problem:** `test/redistribution/closedloop.jl` tests mixed `Float32`/`Float64` inputs to
+  `cotangent_lift_modes` only with `(Float32.(q), p)` and not `(q, Float32.(p))`, so replacing
+  `T = float(promote_type(eltype(q), eltype(p)))` with `T = float(eltype(p))` at
+  `src/redistribution/closedloop.jl:141` passes all tests.
+- **evidence:** mutating `T = float(promote_type(eltype(q), eltype(p)))` to
+  `T = float(eltype(p))` at `src/redistribution/closedloop.jl:141` survives
+  `test/redistribution/closedloop.jl`; `cotangent_lift_modes(q, Float32.(p), 2)` returns
+  `(Float64, Float64, Float64)` arrays matching the `Float64` reference to
+  `(2.77e-9, 3.75e-9, 0.0)`.
+- **kind:** missing test
+- **found:** 2026-12-04; the scenario *`cotangent_lift_modes` repulsion, AD gradients, parity, and
+  edge guards* of the requirement *Repulsive `cotangent_lift_modes` and even-kernel docstring*
+
 ## Projection
 
 ### K10 · The density-interpolation flow solves its Poisson problem with a dense pseudo-inverse
