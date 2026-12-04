@@ -43,6 +43,11 @@ end
         @test e.target_diagnostics.fill > 0.5
         @test length(res[:weight_dependent].θ) == 136
         @test length(res[:non_separable].θ) == 432
+        e1 = hole_filling_experiment(; hole_x = π / 2, problem = prob,
+            targets = e.targets, variants = (:weight_dependent, :non_separable),
+            SMALL_KW..., stages = 1, maxit = 1)
+        @test length(e1.results[:weight_dependent].θ) == 68
+        @test length(e1.results[:non_separable].θ) == 216
     end
 
     @testset "momentum and total weight" begin

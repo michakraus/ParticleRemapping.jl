@@ -40,19 +40,14 @@ the four standard-benchmark driver and table checks. Full-resolution simulations
 published table number (`scripts/projection/hole_filling.jl`, `scripts/projection/dlra_weights.jl`,
 `scripts/standard/benchmark.jl`) run as standalone scripts under `scripts/`.
 
-A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
+A cold run of all three groups with Julia 1.13.4 (aarch64) passes every check:
 
-| part | test files | checks |
-|:--|--:|--:|
-| quality: Aqua, explicit imports | 2 | 13 |
-| common layer, pictures and algorithm figures | 8 | 175 |
-| gauge rezoning and canonical transport | 7 | 526 |
-| Hamiltonian particle projection, group `core` | 9 | 606 |
-| Hamiltonian particle projection, group `slow` | 2 | 371 |
-| standard experiments, group `slow` | 1 | 445 |
-| spline-projection redistribution | 8 | 190 |
-| sliced redistribution | 11 | 315 |
-| **total** | **48** | **2641** |
+| group | test files | checks | contents |
+|:--|--:|--:|:--|
+| `core` | 51 | 8542 | common layer, four constructions, reduced experiment tests, fast standard-suite tests |
+| `quality` | 2 | 13 | `Aqua` and `ExplicitImports` |
+| `slow` | 6 | 4426 | `algorithm_figures.jl`, `standard.jl`, standard measures, driver, benchmark, and page checks |
+| **total** | **59** | **12981** | |
 
 ## The common layer and the foundations
 
@@ -86,7 +81,7 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   escaping, colour normalisation, one-state input) and every refusal guard (non-finite numbers,
   invalid window or `rmax`, no states, mismatched state sizes, empty states, empty captions,
   mismatched target/title/overlay/colour counts, invalid colours, unknown overlay kinds).
-- **`test/algorithm_figures.jl`**: [`algorithm_svg`](@ref) and [`write_algorithm_player`](@ref)
+- **`test/algorithm_figures.jl`** (group `slow`): [`algorithm_svg`](@ref) and [`write_algorithm_player`](@ref)
   for every construction: the panels, the markers in every panel, no `NaN`, the parsed player JSON
   (key, marker count, step count, captions, targets, finite values, size bound of 150 000 bytes),
   the guard for an unknown key, writing `algorithm-<key>.json` and its `SystemError` on a missing
@@ -246,7 +241,7 @@ A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
   out-of-box wrapping and failed runs, and the 18 `<video>` embeds, `no animation` statements,
   and the `X2` row and 18 video entries in `docs/src/figures.md` across the five standard pages
   on both LF and CRLF line ends.
-- **`test/quality/aqua.jl`** and **`test/quality/explicit_imports.jl`**: `Aqua.test_all`, and
+- **`test/quality/aqua.jl`** and **`test/quality/explicit_imports.jl`** (group `quality`): `Aqua.test_all`, and
   that no module relies on an implicit import.
 
 The statements of the two foundation chapters are checked where a construction uses them: the

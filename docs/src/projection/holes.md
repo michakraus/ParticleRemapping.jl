@@ -7,7 +7,8 @@ CurrentModule = ParticleRemapping.Projection
 This page gives the hole-filling experiment of the chapter. The script
 `scripts/projection/hole_filling.jl` (about 31 minutes) prints the tables of the experiment and
 checks every number against the value quoted here; the test
-`test/projection/experiments/hole_filling.jl` (about 18 minutes) checks each of them.
+`test/projection/experiments/hole_filling.jl` (group `core`) runs a reduced-size functional check
+of the same experiment.
 
 [`hole_filling_experiment`](@ref) runs the whole construction for ``d = 1``. The markers sit on a
 ``48 \times 48`` lattice in ``[0, 2\pi) \times [-4, 4]``, with weights ``w = c f`` for
@@ -41,8 +42,8 @@ below about ``0.55``. The Jacobian of the fit comes from the linearised step equ
 gives the largest empty disk near the hole in units of the lattice spacing (a perfect lattice has
 ``0.71``; [`local_empty_disk`](@ref)), the number of markers in the hole relative to an
 equidistribution ([`hole_fill`](@ref)), and the objective after the fit relative to
-``\theta = 0``. All numbers of this section come from `scripts/projection/hole_filling.jl`; the
-test `test/projection/experiments/hole_filling.jl` checks each of them. A number of a fit that
+``\theta = 0``. All numbers of this section come from `scripts/projection/hole_filling.jl`,
+which checks each of them against the values quoted here. A number of a fit that
 ends on the stationarity test is quoted with its digits. A number of any other fit is quoted with
 its digits where, with the targets moved by ``10^{-13}`` relative and on Julia 1.13 and 1.14, it
 does not move at these digits and stays at least a tenth of a unit of its last digit from a
@@ -249,7 +250,8 @@ root mean square of ``w^* / (c f(T)) - 1`` in four velocity bands
 ([`weight_errors_by_band`](@ref)); no target weight is negative in any run. The script
 `scripts/projection/dlra_weights.jl` (about 14 minutes) prints the tables of the push experiment
 and checks every number against the value quoted here; the test
-`test/projection/experiments/dlra_weights.jl` checks each of them.
+`test/projection/experiments/dlra_weights.jl` (group `core`) runs a reduced-size functional check
+of the same experiment.
 
 | source | rank | mass error | ``\lvert v\rvert < 1`` | ``[1, 2)`` | ``[2, 3)`` | ``[3, 4)`` |
 |:--|--:|--:|--:|--:|--:|--:|

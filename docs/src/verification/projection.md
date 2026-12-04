@@ -147,17 +147,22 @@ verification of every published table number lives in `scripts/projection/hole_f
 ## Reduced functional experiment tests (group `core`)
 
 - **`test/projection/experiments/hole_filling.jl`**: functional test of
-  [`hole_filling_experiment`](@ref), [`hole_filling_problem`](@ref), [`hole_remap_method`](@ref),
-  and [`projected_weight_errors`](@ref) on a reduced lattice (`nL = 16`, `HatProjection(12, 13)`,
+  [`hole_filling_experiment`](@ref ParticleRemapping.Projection.hole_filling_experiment),
+  [`hole_filling_problem`](@ref ParticleRemapping.Projection.hole_filling_problem),
+  [`hole_remap_method`](@ref ParticleRemapping.Projection.hole_remap_method),
+  and [`projected_weight_errors`](@ref ParticleRemapping.Projection.projected_weight_errors) on a
+  reduced lattice (`nL = 16`, `HatProjection(12, 13)`,
   `nξ = 8`, `nv = 9`, `nw = 4`, `nℓ = 3`, `stages = 2`, `ncharge = 12`, `maxit = 10`). It verifies
   all five variants at ``x_h = \pi/2`` and seeded runs at ``x_h = \pi``, `verbose = true` output,
-  [`remap`](@ref) equivalence, momentum and weight conservation (``\Delta P < 10^{-15}``,
+  [`remap`](@ref ParticleRemapping.remap) equivalence, momentum and weight conservation
+  (``\Delta P < 10^{-15}``,
   ``\Delta w < 10^{-12}``), charge-conserving Newton convergence, non-separable sensitivities (and
   the must-fail control `centroid_terms = false`), and the area-preserving fill controls
   (`weight_dependent` and `non_separable` fill the hole more than controls B and C). Full-resolution
   (`nL = 48`) verification of every published table number lives in `scripts/projection/hole_filling.jl`.
 - **`test/projection/experiments/dlra_weights.jl`**: functional test of
-  [`dlra_weights_experiment`](@ref) on a reduced grid and lattice (`nL = 16`, `nx = 32`, `nv = 64`,
+  [`dlra_weights_experiment`](@ref ParticleRemapping.Projection.dlra_weights_experiment) on a
+  reduced grid and lattice (`nL = 16`, `nx = 32`, `nv = 64`,
   `T = 1.0`, `dt = 0.05`, `HatProjection(12, 13)`, `method_kwargs = (; nξ = 8, nv = 9, nℓ = 3, stages = 2)`,
   `ncharge = 12`, `maxit = 8`). It verifies the characteristic push, BUG low-rank solves across
   tolerances and fixed rank 1, selective fitting, momentum and charge conservation, monotone error
@@ -217,11 +222,10 @@ Gauss–Newton fit with the return code of each row, and those on hole filling a
 mirror-symmetric saddle that it reaches from ``\theta = 0`` at ``x_h = \pi``, the fit that
 leaves it, and the ranges of the seeded fits there.
 The two experiment scripts hold the numbers of both experiments in their tables `NOTE_WEIGHTS`,
-`REMAP_TABLE` and `NOTE`, and the two experiment tests in `TABLES`, `WEIGHT_TABLE` and
-`REMAP_TABLE`; a measured number agrees with a quoted one when it lies within half a unit of the
-last quoted digit. A quoted range holds a number of the script between its ends, and a number of
-the test within the range widened on each side by its width. The experiment tests check every
-number of the tables in this way.
+`REMAP_TABLE` and `NOTE`; a measured number agrees with a quoted one when it lies within half a unit
+of the last quoted digit, and a quoted range holds a number of the script between its ends. The
+experiment scripts check every number of the tables in this way; the two experiment tests in
+`test/projection/experiments/` run reduced-size functional checks instead.
 Three points differ in form, not in value:
 
 - The note quotes the relative error of the projected target weights at ``x_h = \pi`` only. At
