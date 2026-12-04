@@ -371,6 +371,56 @@
 - **found:** 2026-12-02; the scenario *the examples of the manual* of the requirement *The records
   of the main example*
 
+### K56 · `mean_field_step_frames` does not validate interior `s`, `hold`, `every`, `Z0` or `τ`
+
+- **location:** `src/projection/structure.jl:193`
+- **problem:** `mean_field_step_frames` guards only `!isempty(s) && first(s) == 0 && last(s) == 1`,
+  so interior `s` values outside `[0, 1]` or `NaN` pass into `particle_implicit_midpoint`,
+  `every <= 0` gives an empty boundary slice, `hold < 0` throws an internal `GenericMemory` error
+  in `fill`, empty `ex.Z0` throws a reduction error, and `ex.τ = Inf` throws a `DomainError` in
+  `sincos`.
+- **evidence:** on Julia 1.13.4 with `ex = mean_field_example()`:
+  `mean_field_step_frames(ex; s = [0.0, NaN, 1.0], hold = 1)` returns non-finite points and label
+  `"implicit midpoint, s = NaN"`; `s = [0.0, -0.5, 1.0]` returns label
+  `"implicit midpoint, s = -0.5"`; `every = -1` returns 0 boundary points; `hold = -1` throws
+  `ArgumentError: invalid GenericMemory size`; empty `Z0` throws
+  `ArgumentError: reducing over an empty collection is not allowed`; `τ = Inf` throws
+  `DomainError with -Inf: sincos(x) is only defined for finite x.`.
+- **kind:** found late
+- **found:** 2026-12-04; the guard "refuse `s` that does not run from 0 to 1" of the requirement
+  *The frames of the mean-field step*
+
+### K57 · `mean_field_step_frames` slices `s[2:end]` with 1-based indexing
+
+- **location:** `src/projection/structure.jl:202`
+- **problem:** `mean_field_step_frames` iterates over `s[2:end]`, which assumes 1-based indexing on
+  `s`; for a 0-based `AbstractVector` such as `OffsetVector([0.0, 0.5, 1.0], 0:2)`, index `1`
+  (`0.5`) is silently dropped, and for a 2-element 0-based `s` with `hold = 0` `frames` is empty
+  so `frames[end].boundary` throws `BoundsError`.
+- **evidence:** on Julia 1.13.4 with a 0-based `AbstractVector` wrapping `[0.0, 0.5, 1.0]` and
+  `hold = 1`, `mean_field_step_frames` returns 3 frames with labels
+  `["before", "implicit midpoint, s = 1.0", "after the step"]` instead of 4; with `[0.0, 1.0]` and
+  `hold = 0` it throws `BoundsError: attempt to access 0-element Vector`.
+- **kind:** found late
+- **found:** 2026-12-04; the `s[2:end]` convention of the requirement *The frames of the mean-field
+  step*
+
+### K58 · `animate_mean_field_step` lacks guards for empty inputs, non-finite or extreme coordinates, and `framerate <= 0`
+
+- **location:** `ext/ParticleRemappingMakieExt/projection.jl:236`
+- **problem:** `animate_mean_field_step` reduces over `frames` and indexes `boundary` inside
+  `poly!` without empty-collection guards, computes `xmax - xmin` without scaling (overflowing to
+  `Inf` for `±floatmax` coordinates so `limits!` fails), passes `NaN` limits to Makie, and forwards
+  `framerate = 0` to `record` where ffmpeg fails with `EPIPE`.
+- **evidence:** on Julia 1.13.4 with CairoMakie 0.15.17: empty `frames` throws
+  `ArgumentError: reducing over an empty collection is not allowed`; empty `boundary` throws
+  `BoundsError: attempt to access 0-element Vector{Point{2, Float32}} at index [1]`; a `NaN` point
+  throws `ErrorException: Invalid x-limits as xlims[1] <= xlims[2] is not met for (NaN, NaN).`;
+  `[-floatmax(Float64), floatmax(Float64)]` throws `ErrorException: Invalid x-limits (-Inf, NaN)`;
+  `framerate = 0` throws `Base.IOError: write: broken pipe (EPIPE)`.
+- **kind:** found late
+- **found:** 2026-12-04; the requirement *The record of the mean-field step and the x label*
+
 ## SlicedRedistribution
 
 ### K5 · The long-time sliced remap is canonical only for frozen multipliers
@@ -428,6 +478,35 @@
   `ErrorException: Can't set y limits to the same value 0.` (Julia 1.13.4, CairoMakie 0.15.17).
 - **kind:** found late
 - **found:** 2026-12-03
+
+### K54 · `lift_frames` does not validate counts, plan length, weights, mass or finite coordinates
+
+- **location:** `src/sliced/frames.jl:115`
+- **problem:** `lift_frames` guards only that `before.x` is an `AbstractVector`; negative
+  `frames_per_stage` is silently treated as `0`, negative `hold` throws an internal `GenericMemory`
+  error in `fill`, a marker length that does not match `plan` throws `BoundsError` inside the lift,
+  and zero weights, zero mass or non-finite positions propagate `NaN`/`Inf` into the returned
+  frames.
+- **evidence:** on Julia 1.13.4 with `ex = checkerboard_experiment()`:
+  `lift_frames(ex.plan, ex.before; frames_per_stage = -1, hold = 2)` returns 6 frames without error;
+  `hold = -1` throws `ArgumentError: invalid GenericMemory size`; 10 markers against the 400-marker
+  `plan` throw `BoundsError: attempt to access 10-element Vector{Float64}`; zero weights, `m = 0.0`
+  and `x[1] = Inf` all return non-finite coordinates or velocities.
+- **kind:** found late
+- **found:** 2026-12-04; the decided edge "`frames_per_stage = 0` in `lift_frames` gives the held
+  states only, as the sliced `remap_frames` does; no guard" and the requirement *The frames of the
+  sliced lifts alone*
+
+### K55 · `position_plane_frames` throws `BoundsError` on 0-based `AbstractMatrix` markers
+
+- **location:** `src/sliced/frames.jl:165`
+- **problem:** `position_plane_frames` checks `mk.x isa AbstractMatrix && size(mk.x, 1) == 2` and
+  then slices `f.markers.x[1, :]` and `f.markers.x[2, :]` with 1-based row indices, throwing
+  `BoundsError` when `mk.x` is a 0-based `AbstractMatrix`.
+- **evidence:** on Julia 1.13.4, passing `[RemapStage(Markers(x, v, ones(4)), "zb")]` with a `2 × 4`
+  0-based `AbstractMatrix` (`axes = (0:1, 0:3)`) throws `BoundsError: attempt to access 2×4 ...`.
+- **kind:** found late
+- **found:** 2026-12-04; the requirement *The position plane of 2D-2V frames*
 
 ## Common
 

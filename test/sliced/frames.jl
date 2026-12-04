@@ -103,7 +103,7 @@ end
 @testset "lift_frames on the checkerboard" begin
     ex = checkerboard_experiment()
     fps, hold = 4, 2
-    fr = lift_frames(ex.plan, ex.before; frames_per_stage = fps, hold = hold)
+    fr = @inferred lift_frames(ex.plan, ex.before; frames_per_stage = fps, hold = hold)
     @test fr isa Vector{<:RemapStage}
     @test length(fr) == 3 * hold + 2 * fps
     @test all(length(f.markers) == 400 for f in fr)
@@ -169,8 +169,9 @@ end
     method2 = SlicedQuantileRemap(; B_v = 3, B_x = 6)
     r2 = remap(method2, mk2)
     fr = remap_frames(method2, mk2, r2; frames_per_stage = 3, hold = 1)
-    pl = position_plane_frames(fr)
+    pl = @inferred position_plane_frames(fr)
     @test pl isa Vector{<:RemapStage}
+    @test isconcretetype(eltype(pl))
     @test length(pl) == length(fr)
     for k in eachindex(fr)
         @test pl[k].markers.x == fr[k].markers.x[1, :]
@@ -180,12 +181,16 @@ end
         @test pl[k].label == fr[k].label
     end
     @test pl[1].markers.v != fr[1].markers.v[1, :]
-    # empty vector returns an empty Vector{RemapStage}
-    empty_pl = position_plane_frames(RemapStage[])
+    # empty inputs keep concrete or abstract RemapStage element type
+    empty_typed = @inferred position_plane_frames(fr[1:0])
+    @test typeof(empty_typed) === typeof(pl) && isempty(empty_typed)
+    empty_pl = @inferred position_plane_frames(RemapStage[])
     @test empty_pl isa Vector{RemapStage} && isempty(empty_pl)
-    # non-2×N frames are refused
+    # non-2×N frames are refused at any position in the vector
     @test_throws r"^ArgumentError: position_plane_frames needs 2 × N markers" position_plane_frames(
         [RemapStage(before, "1d")])
+    @test_throws r"^ArgumentError: position_plane_frames needs 2 × N markers" position_plane_frames(
+        [fr[1], RemapStage(before, "1d-later")])
     @test_throws r"^ArgumentError: position_plane_frames needs 2 × N markers" position_plane_frames(
         [RemapStage(Markers(zeros(3, 4), zeros(3, 4), ones(4)), "3d")])
     @test_throws r"^ArgumentError: position_plane_frames needs 2 × N markers" position_plane_frames(

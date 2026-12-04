@@ -117,25 +117,34 @@ function lift_frames(plan::SlicedLiftPlan, before::Markers;
     before.x isa AbstractVector || throw(ArgumentError(
         "lift_frames needs 1D-1V markers; x has size $(size(before.x))"))
     m, w = before.m, before.w
-    p0 = momentum(before)
+    q, p = before.x, momentum(before)
     plans = [plan]
     state(q, p) = Markers(q, p ./ (m .* w), w; m = m)
     steps = frames_per_stage > 0 ? range(0, 1; length = frames_per_stage + 1)[2:end] :
             Float64[]
     frames = fill(RemapStage(before, _STAGE_LABELS[1]), hold)
-    q1, p1 = _scaled_lift_q(plans, before.x, p0, 1.0)
-    for s in steps
-        q, p = _scaled_lift_q(plans, before.x, p0, s)
-        push!(frames, RemapStage(state(q, p), _STAGE_LABELS[2]))
+    stages = ((_scaled_lift_q, _STAGE_LABELS[2]), (_scaled_lift_p, _STAGE_LABELS[3]))
+    for (lift, label) in stages
+        q0, p0 = q, p
+        if isempty(steps)
+            q, p = lift(plans, q0, p0, 1.0)
+        else
+            for s in steps
+                q, p = lift(plans, q0, p0, s)
+                push!(frames, RemapStage(state(q, p), label))
+            end
+        end
+        append!(frames, fill(RemapStage(state(q, p), label), hold))
     end
-    append!(frames, fill(RemapStage(state(q1, p1), _STAGE_LABELS[2]), hold))
-    q2, p2 = _scaled_lift_p(plans, q1, p1, 1.0)
-    for s in steps
-        q, p = _scaled_lift_p(plans, q1, p1, s)
-        push!(frames, RemapStage(state(q, p), _STAGE_LABELS[3]))
-    end
-    append!(frames, fill(RemapStage(state(q2, p2), _STAGE_LABELS[3]), hold))
+    frames
 end
+
+function _plane_stage_type(::Type{RemapStage{Markers{
+        T, A, W}}}) where {
+        T, A <: AbstractMatrix, W}
+    RemapStage{Markers{T, Vector{T}, W}}
+end
+_plane_stage_type(::Type) = RemapStage
 
 """
     position_plane_frames(frames) -> Vector{RemapStage}
@@ -146,13 +155,13 @@ plotting or animating the position plane `(x₁, x₂)`. Throws an `ArgumentErro
 not hold `2 × N` positions.
 """
 function position_plane_frames(frames::AbstractVector{<:RemapStage})
-    isempty(frames) && return RemapStage[]
     for f in frames
         mk = f.markers
         mk.x isa AbstractMatrix && size(mk.x, 1) == 2 || throw(ArgumentError(
             "position_plane_frames needs 2 × N markers; got size $(size(mk.x))"))
     end
-    [RemapStage(
-         Markers(f.markers.x[1, :], f.markers.x[2, :], f.markers.w; m = f.markers.m),
-         f.label) for f in frames]
+    T = _plane_stage_type(eltype(frames))
+    T[RemapStage(
+          Markers(f.markers.x[1, :], f.markers.x[2, :], f.markers.w; m = f.markers.m),
+          f.label) for f in frames]
 end

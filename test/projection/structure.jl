@@ -199,6 +199,13 @@ H = mean_field_hamiltonian(ex.h, ex.φ)
         @test length(fr_q) == 4
         @test fr_q[2].label == "implicit midpoint, s = 0.25"
         @test length(fr_q[1].boundary) == 200
+        # default arguments: s of length 31, hold = 8, every = 10 -> 2 * 8 + 30 = 46 frames
+        fr_def = mean_field_step_frames()
+        @test length(fr_def) == 46
+        @test length(fr_def[1].boundary) == 400
+        @test count(f -> f.label == "before", fr_def) == 8
+        @test count(f -> f.label == "after the step", fr_def) == 8
+        @test fr_def[9].label == "implicit midpoint, s = 0.03"
         # refused pseudo-time grids
         @test_throws r"^ArgumentError: the pseudo-time values s must run from 0 to 1" mean_field_step_frames(
             ex; s = range(0, 0.5; length = 3))
