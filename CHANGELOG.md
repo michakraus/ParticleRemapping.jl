@@ -282,9 +282,8 @@
   and finite positive total of the unnormalised target weights (`DomainError`). The `wave_example`
   overview numbers (`docs/src/projection/index.md`, `scripts/projection/example.jl`,
   `test/projection/example.jl`) update to `F / F_0 = 0.0596`, `ΔK = 0.0742` and
-  `max |v| = 2.37`; `test/standard/results.jl` skips `:projection` and `:nonseparable` in the
-  fast-subset comparison against the 2026-12-01 committed summary (pinned by a dedicated testset)
-  and compares the remaining 14 rows. `KNOWN_ISSUES.md` records K53 and K54 (unguarded axes,
+  `max |v| = 2.37`; `test/standard/results.jl` compares all 22 fast-subset rows against the
+  2026-12-04 committed summary. `KNOWN_ISSUES.md` records K53 and K54 (unguarded axes,
   length mismatch, mixed-sign `fval`, or non-finite inputs, and extreme-scale normalisation
   overflow/underflow in `projection_target_weights`). Tests: `test/projection/targets.jl`,
   `test/projection/example.jl`, `test/standard/results.jl`.
@@ -489,18 +488,26 @@
   box of the case: on the fast subset of `W(144)` the three constructions with the positive
   density leave no marker outside the box. The sliced map of family P keeps the box of the
   markers at `t = 0`.
-- The committed tables of the standard benchmark and every number, class table and `T_b` that
-  the pages quote from them are those of the run of 2026-12-01, with the target exponent 0.25,
-  the sliced target box at the markers' largest `|v|` and the minimum-norm Schur step of the
-  gauge rezoning. `T_b` exists now: 5 on `V = 3` and on `V = 3.5` with the seeds 0 to 4, and
-  the table of `T_b` on `standard.md` lists every failing construction per rung. The gauge
-  rezoning's throws on W at 16 markers are the `ArgumentError` of an empty node of its grid.
-  `test/standard/results.jl` compares all 22 lines of the fast subset with the committed
-  summary, the three changed constructions and the gauge rezoning at `T = 0` included. K35 is
-  closed: the minimum-norm Schur step and the empty-node guard replace the dense solve of the
-  singular Schur matrix that it recorded. K37 is closed: the range 4.34–5.33 of the largest
-  `|v|` after the kick–drift map on `wave_case(; N = 900, T = 25)` holds the runs of seed 0
-  with the positions or the density perturbed by `1e-13`, on Julia 1.13 and 1.14, as written.
+- The 16 committed standard benchmark tables in `docs/src/assets/standard/` and every run date,
+  failure map, class table, `T_b` table and paragraph, quoted number, and prose claim across the
+  seven benchmark and experiment pages (`standard.md`, `basic.md`, `comparison.md`, and the four
+  `*/experiments.md` pages) are those of the 2026-12-04 full run (Julia 1.13.4, ParticleRemapping
+  0.1.0, VlasovMethods 0.5.1), with consistent target weights `w* ∝ f / g*_h` for
+  `target_exponent = 0.25`, the sliced target box at the markers' largest `|v|`, and the
+  minimum-norm Schur step of the gauge rezoning. On `W(144)`, seed 0 gives `T_b = 2.5, 25, 25, 25`
+  on `V = 2.5, 3, 3.5, 4`, while across seeds 0 to 4 no rung qualifies for `T_b` on any velocity
+  box; the table of `T_b` on `standard.md` lists every failing construction per rung, and its
+  paragraph names the failing constructions for all four empty `seeds = 0:4` boxes. `basic.md`
+  keeps `wave_case(; N = 144, T = 5)` (`N = 16` for `:spline`), where all five non-spline
+  constructions pass at seed 0 and only the non-separable stages fail across seeds 0 to 4 (3 of 5
+  seeds). The gauge rezoning's throws on W at 16 markers are the `ArgumentError` of an empty node
+  of its grid. `test/standard/results.jl` compares all 22 lines of the fast subset against
+  `W144/summary.csv` (the three changed constructions and the gauge rezoning at `T = 0` included),
+  asserts that `docs/src/assets/standard/` holds only the 16 files of `TABLE_NAMES`, generalises
+  `tb_empty_sentence` and `tb_paragraph` for all four empty `seeds = 0:4` boxes on LF and CRLF
+  line ends, and checks the updated `basic.md` assertions. K35 is closed: the minimum-norm Schur
+  step and the empty-node guard replace the dense solve of the singular Schur matrix that it
+  recorded. K37 (the pre-exponent 33–75 seed range on `wave_case(; N = 900, T = 25)`) is closed.
 - Restructured the test suite for parallel execution and fast CI: `test/runtests.jl` now runs
   through `ParallelTestRunner` (`test/Project.toml` replaces `SafeTestsets` with
   `ParallelTestRunner = "2.10"`), and `test/ci-groups.toml` splits CI into
@@ -513,20 +520,6 @@
   to reduced-size functional tests in `core`, while full-resolution verification of every published
   table number remains in `scripts/projection/hole_filling.jl` and
   `scripts/projection/dlra_weights.jl`.
-- Refreshed all 16 committed standard benchmark tables in `docs/src/assets/standard/` from the
-  2026-12-04 full run (Julia 1.13.4, ParticleRemapping 0.1.0, VlasovMethods 0.5.1) using
-  consistent target weights `w* ∝ f / g*_h` for `target_exponent = 0.25`, and updated the run
-  dates, failure maps, class tables, `T_b` table and paragraph, quoted numbers, and prose across
-  the seven benchmark and experiment pages (`standard.md`, `basic.md`, `comparison.md`, and the
-  four `*/experiments.md` pages). Across seeds 0 to 4, no rung of `W(144)` now qualifies for
-  `T_b` on any velocity box (`V = 2.5, 3, 3.5, 4`), while seed 0 keeps `T_b = 2.5, 25, 25, 25`;
-  `basic.md` keeps `wave_case(; N = 144, T = 5)` (`N = 16` for `:spline`), where all five
-  non-spline constructions pass at seed 0 and only the non-separable stages fail across seeds 0
-  to 4 (3 of 5 seeds). `test/standard/results.jl` removes `PRE_CONSISTENT_WEIGHT_KEYS` and the
-  temporary pre-consistent testset, restores the full 22-row fast-subset comparison against
-  `W144/summary.csv`, asserts that `docs/src/assets/standard/` holds only the 16 files of
-  `TABLE_NAMES`, generalizes `tb_empty_sentence` and `tb_paragraph` for all four empty
-  `seeds = 0:4` boxes on LF and CRLF line ends, and updates the `basic.md` assertions to match.
 
 ### Removed
 
