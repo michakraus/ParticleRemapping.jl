@@ -238,6 +238,21 @@
   two unchecked guard mutants in `test/sliced/frames.jl`, and pre-existing `Any` propagation from
   `ensemble_implicit_midpoint` and `particle_implicit_midpoint` into `mean_field_step_frames`).
   Tests: `test/sliced/frames.jl`, `test/sliced/experiments.jl` and `test/projection/structure.jl`.
+- Cross-disciplinary bibliography entries in `docs/src/refs.bib`: 14 verified entries
+  (`BirdsallLangdon:2004`, `HockneyEastwood:1988`, `Brenier:1991`, `Rosenblatt:1952`,
+  `Knothe:1957`, `Csiszar:1975`, `NocedalWright:2006`, `Corless:1996`, `deBoor:2001`,
+  `Marsden:1970`, `Wong:2011`, `Lapenta:2002`, `WangMillerColella:2011`, `Faghihi:2020`, 27 unique
+  entries total) and corrected `Moser:1965` pages from `286` to `286--294`.
+- Rendered Known Issues appendix `docs/src/verification/known_issues.md`
+  (`@id verification-known-issues`), wired under `"Verification"` in `docs/make.jl`, summarising
+  all 59 active `K`-entries of `KNOWN_ISSUES.md` under its eight subsystem sections without local
+  filesystem paths.
+- Stdlib-only docs-vs-LaTeX consistency checker `scripts/check_notes_sync.jl` (`--docs-only`,
+  `--docs-dir`, `--notes-dir`, `--scripts-dir`, `--note`) verifying BibTeX keys and `@cite`/`\cite*`
+  references, `\includegraphics` PDFs against `scripts/<slug>/make_figures.jl`, `\label`/`\eqref`/
+  `\ref` and `(@id ...)` anchors, committed benchmark run dates and `% sync-check:` numbers, and
+  `KNOWN_ISSUES.md` ↔ `docs/src/verification/known_issues.md` parity. Tests: `test/notes_sync.jl`
+  (registered under `"core"` in `test/runtests.jl`).
 
 ### Fixed
 
@@ -520,6 +535,14 @@
   to reduced-size functional tests in `core`, while full-resolution verification of every published
   table number remains in `scripts/projection/hole_filling.jl` and
   `scripts/projection/dlra_weights.jl`.
+- Relaxed verbatim English prose-sentence assertions in `test/standard/results.jl` (`tb_paragraph`,
+  the three `basic.md` sentence checks, the three gauge-throw sentences, verbatim `QUOTED`/
+  `QUOTED_CASES` prose phrases, and the `K36` reference form on `redistribution/experiments.md`)
+  to section-scoped numeric and factual checks (`section(heading)` / `extract_section`), while
+  keeping every CSV table, numeric-token, rounding-boundary, `<video>`, anchor, `docs/make.jl`
+  order, `FAILURE_LIMITS`, `run_case`, LF/CRLF, no-ranking, and 22-row fast-subset check strict;
+  updated `committed_table_files` to ignore files under `docs/src/assets/standard/P_long/` while
+  continuing to reject any other stray file.
 
 ### Removed
 

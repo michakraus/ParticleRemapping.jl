@@ -72,7 +72,8 @@ const PAGES = [
         "Hamiltonian particle projection" => "verification/projection.md",
         "Spline-projection redistribution" => "verification/redistribution.md",
         "Gauge rezoning and canonical transport" => "verification/remapping.md",
-        "Sliced redistribution" => "verification/sliced.md"
+        "Sliced redistribution" => "verification/sliced.md",
+        "Known issues" => "verification/known_issues.md"
     ],
     "Library" => [
         "Common layer" => "library.md",
