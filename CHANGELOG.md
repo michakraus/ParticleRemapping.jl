@@ -232,11 +232,12 @@
   (and embed `redistribution-stages.mp4` on `redistribution/setup.md`), listed in
   `docs/src/figures.md` (with a new *Foundations* inventory table), and the four new functions are
   listed on their library pages. `KNOWN_ISSUES.md` records K55 (the `empty_cells` count in
-  `docs/src/background.md` counts markers with `|v| >= 4` outside its grid) and K56–K65 (unguarded
+  `docs/src/background.md` counts markers with `|v| >= 4` outside its grid) and K56–K66 (unguarded
   edge inputs, non-1-based-axis or `SubArray` limits, and extreme-scale `m * w` behaviour in
   `lift_frames`, `position_plane_frames`, `mean_field_step_frames` and `animate_mean_field_step`,
-  plus two unchecked guard mutants in `test/sliced/frames.jl`). Tests: `test/sliced/frames.jl`,
-  `test/sliced/experiments.jl` and `test/projection/structure.jl`.
+  two unchecked guard mutants in `test/sliced/frames.jl`, and pre-existing `Any` propagation from
+  `ensemble_implicit_midpoint` and `particle_implicit_midpoint` into `mean_field_step_frames`).
+  Tests: `test/sliced/frames.jl`, `test/sliced/experiments.jl` and `test/projection/structure.jl`.
 
 ### Fixed
 

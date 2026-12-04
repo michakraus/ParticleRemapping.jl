@@ -452,6 +452,26 @@
 - **kind:** found late
 - **found:** 2026-12-04; the requirement *The record of the mean-field step and the x label*
 
+### K66 · `ensemble_implicit_midpoint` and `particle_implicit_midpoint` infer `Any`, propagating into `mean_field_step_frames`
+
+- **location:** `src/projection/structure.jl:198,203-204`
+- **problem:** `ensemble_implicit_midpoint` infers `Tuple{Any, Vector}` and
+  `particle_implicit_midpoint` infers `Any`, propagating `Any` SSA values into
+  `mean_field_step_frames` (`src/projection/structure.jl:198,203-204`), although
+  `mean_field_step_frames` still infers its concrete return type
+  `Vector{@NamedTuple{points::Vector{Vector{Float64}}, boundary::Vector{Vector{Float64}}, label::String}}`.
+- **evidence:** on Julia 1.13.4 with `ex = mean_field_example()`,
+  `H = mean_field_hamiltonian(ex.h, ex.φ)`, `_, M = ensemble_implicit_midpoint(H, ex.Z0, ex.τ)`,
+  and `Ψ = mean_field_single_hamiltonian(ex.h, ex.φ, M)`:
+  `Base.return_types(ensemble_implicit_midpoint, (typeof(H), typeof(ex.Z0), typeof(ex.τ)))`
+  returns `Any[Tuple{Any, Vector}]`,
+  `Base.return_types(particle_implicit_midpoint, (typeof(Ψ), typeof(ex.Z0[1]), typeof(ex.τ)))`
+  returns `Any[Any]`, and `code_typed(mean_field_step_frames, (typeof(ex),))[1].first.ssavaluetypes`
+  contains `Any`, while `Base.return_types(mean_field_step_frames, (typeof(ex),))` returns
+  `Any[Vector{@NamedTuple{points::Vector{Vector{Float64}}, boundary::Vector{Vector{Float64}}, label::String}}]`.
+- **kind:** defect
+- **found:** 2026-12-04
+
 ## SlicedRedistribution
 
 ### K5 · The long-time sliced remap is canonical only for frozen multipliers

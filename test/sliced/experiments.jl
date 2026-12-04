@@ -8,6 +8,24 @@ using ParticleRemapping
 using Random: MersenneTwister
 using Test
 
+function _boxed_slots(fn)
+    m = only(methods(fn, ()))
+    bf = Base.bodyfunction(m)
+    ci = Base.uncompressed_ir(only(methods(bf)))
+    boxed = Symbol[]
+    for stmt in ci.code
+        stmt isa Expr && stmt.head === :(=) || continue
+        lhs, rhs = stmt.args[1], stmt.args[2]
+        if lhs isa Core.SlotNumber && rhs isa Expr &&
+           (rhs.head === :call || rhs.head === :new) &&
+           !isempty(rhs.args) &&
+           (rhs.args[1] === Core.Box || rhs.args[1] == GlobalRef(Core, :Box))
+            push!(boxed, ci.slotnames[lhs.id])
+        end
+    end
+    unique(boxed)
+end
+
 @testset "1. factorisation and pull-back on (x, v, w)" begin
     r = factorisation_pullback_experiment()
     @test r.err_full < 1e-13
@@ -41,6 +59,10 @@ using Test
     @test st[3].markers.m == m
     @test abs(sum(st[3].markers.w) - sum(w0)) <= 8 * eps() * N
     @test st[3].markers.w != w0
+    @test @inferred((() -> factorisation_pullback_experiment().states)()) isa
+          Vector{RemapStage{Markers{Float64, Vector{Float64}, Vector{Float64}}}}
+    @test isempty(intersect(_boxed_slots(factorisation_pullback_experiment),
+        (:qbar, :pbar, :raw_w, :wbar, :qbar0, :pbar0, :raw_w0, :wbar0)))
 end
 
 @testset "2. pseudo-time flow with and without recoil" begin
@@ -86,6 +108,10 @@ end
     @test st[3].markers.m == m
     @test all(exp(-Δτ * rate) .<= st[3].markers.w ./ w0 .<= exp(Δτ * rate))
     @test st[3].markers.w != w0
+    @test @inferred((() -> pseudo_time_flow_experiment().states)()) isa
+          Vector{RemapStage{Markers{Float64, Vector{Float64}, Vector{Float64}}}}
+    @test isempty(intersect(_boxed_slots(pseudo_time_flow_experiment),
+        (:qn, :pn, :wbar, :qn0, :pn0, :wbar0)))
 end
 
 @testset "3. autonomous map in d = 1 and d = 2" begin
@@ -128,6 +154,8 @@ end
     @test isapprox(st[4].markers.v, pbar ./ (m .* wbar); rtol = 8 * eps())
     @test st[4].markers.m == m
     @test abs(sum(st[4].markers.w) - sum(w0)) <= 8 * eps() * N
+    @test @inferred((() -> autonomous_map_experiment().states)()) isa
+          Vector{RemapStage{Markers{Float64, Vector{Float64}, Vector{Float64}}}}
 end
 
 @testset "4. composition with a later flow step" begin
@@ -160,6 +188,8 @@ end
     @test isapprox(st[3].markers.v, vbar; rtol = 8 * eps())
     @test isapprox(st[3].markers.w, wbar; rtol = 8 * eps())
     @test st[3].markers.m == m
+    @test @inferred((() -> composition_defect_experiment().states)()) isa
+          Vector{RemapStage{Markers{Float64, Vector{Float64}, Vector{Float64}}}}
 end
 
 @testset "5a. hole filling on the checkerboard" begin
@@ -205,6 +235,8 @@ end
     @test st[2].markers.x != st[1].markers.x
     @test st[end].markers.x != st[2].markers.x
     @test length(rotated_frame_lift_probe(; passes = 2).states) == 13
+    @test @inferred((() -> rotated_frame_lift_probe().states)()) isa
+          Vector{RemapStage{Markers{Float64, Vector{Float64}, Vector{Float64}}}}
     # reweighting the filled checkerboard at fixed momenta: small weights where the input
     # density vanishes stretch the velocities out of [−1, 1]
     c = checkerboard_reweighting_control()

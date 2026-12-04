@@ -57,13 +57,14 @@ function factorisation_pullback_experiment(; seed::Integer = 101, N::Integer = 8
     J_bad = ForwardDiff.jacobian(u -> reweighted(u; recoil = false), z)
     J_leaf = ForwardDiff.jacobian(leaf_only, z)
     J_xv = J_leaf[:, 1:(2N)]
-    qbar, pbar = split_quantile_ot_lift(x0, w0 .* m .* v0, bins, taus; β_mean = 0.5,
+    qbar0, pbar0 = split_quantile_ot_lift(x0, w0 .* m .* v0, bins, taus; β_mean = 0.5,
         β_intra = 0.7)
-    raw_w = [w0[a] * (1.0 + 0.3 * cos(qbar[a]) * exp(-v0[a]^2 / 4)) for a in 1:N]
-    wbar = (sum(w0) / sum(raw_w)) .* raw_w
+    raw_w0 = [w0[a] * (1.0 + 0.3 * cos(qbar0[a]) * exp(-v0[a]^2 / 4)) for a in 1:N]
+    wbar0 = (sum(w0) / sum(raw_w0)) .* raw_w0
     states = [RemapStage(Markers(x0, v0, w0; m = m), "before"),
-        RemapStage(Markers(qbar, pbar ./ (m .* w0), w0; m = m), "sliced lift, old weights"),
-        RemapStage(Markers(qbar, pbar ./ (m .* wbar), wbar; m = m), "new weights")]
+        RemapStage(Markers(qbar0, pbar0 ./ (m .* w0), w0; m = m),
+            "sliced lift, old weights"),
+        RemapStage(Markers(qbar0, pbar0 ./ (m .* wbar0), wbar0; m = m), "new weights")]
     (err_full = _canonical_defect(J_full, Ω_xvw),
         err_no_recoil = _canonical_defect(J_bad, Ω_xvw),
         err_on_leaf = _canonical_defect(J_xv, Ω_xvw[1:(2N), 1:(2N)]),
@@ -117,11 +118,11 @@ function pseudo_time_flow_experiment(; seed::Integer = 202, N::Integer = 6, m::R
     end
     z0 = vcat(x0, w0 .* m .* v0)
     Ω = canonical_J(N)
-    qn, pn = midpoint_step(x0, w0 .* m .* v0)
-    wbar = [w0[a] * exp(Δτ * rate * cos(qn[a])) for a in 1:N]
+    qn0, pn0 = midpoint_step(x0, w0 .* m .* v0)
+    wbar0 = [w0[a] * exp(Δτ * rate * cos(qn0[a])) for a in 1:N]
     states = [RemapStage(Markers(x0, v0, w0; m = m), "before"),
-        RemapStage(Markers(qn, pn ./ (m .* w0), w0; m = m), "flow step, old weights"),
-        RemapStage(Markers(qn, pn ./ (m .* wbar), wbar; m = m), "new weights")]
+        RemapStage(Markers(qn0, pn0 ./ (m .* w0), w0; m = m), "flow step, old weights"),
+        RemapStage(Markers(qn0, pn0 ./ (m .* wbar0), wbar0; m = m), "new weights")]
     (
         err_recoil = _canonical_defect(
             ForwardDiff.jacobian(z -> flow_step(z; recoil = true), z0),
