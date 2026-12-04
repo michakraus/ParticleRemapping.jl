@@ -142,7 +142,7 @@ end
 function _plane_stage_type(::Type{RemapStage{Markers{
         T, A, W}}}) where {
         T, A <: AbstractMatrix, W}
-    RemapStage{Markers{T, Vector{T}, W}}
+    RemapStage{Markers{T, Vector{T}, Vector{T}}}
 end
 _plane_stage_type(::Type) = RemapStage
 
@@ -161,7 +161,11 @@ function position_plane_frames(frames::AbstractVector{<:RemapStage})
             "position_plane_frames needs 2 × N markers; got size $(size(mk.x))"))
     end
     T = _plane_stage_type(eltype(frames))
-    T[RemapStage(
-          Markers(f.markers.x[1, :], f.markers.x[2, :], f.markers.w; m = f.markers.m),
-          f.label) for f in frames]
+    T[let mk = f.markers, S = eltype(mk.x)
+          RemapStage(
+              Markers(
+                  collect(S, mk.x[1, :]), collect(S, mk.x[2, :]), collect(S, mk.w), mk.m),
+              f.label)
+      end
+      for f in frames]
 end

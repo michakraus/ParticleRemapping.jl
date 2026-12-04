@@ -499,14 +499,56 @@
 
 ### K55 · `position_plane_frames` throws `BoundsError` on 0-based `AbstractMatrix` markers
 
-- **location:** `src/sliced/frames.jl:165`
+- **location:** `src/sliced/frames.jl:167`
 - **problem:** `position_plane_frames` checks `mk.x isa AbstractMatrix && size(mk.x, 1) == 2` and
-  then slices `f.markers.x[1, :]` and `f.markers.x[2, :]` with 1-based row indices, throwing
-  `BoundsError` when `mk.x` is a 0-based `AbstractMatrix`.
+  then slices `mk.x[1, :]` and `mk.x[2, :]` with 1-based row indices, throwing `BoundsError` when
+  `mk.x` is a 0-based `AbstractMatrix`.
 - **evidence:** on Julia 1.13.4, passing `[RemapStage(Markers(x, v, ones(4)), "zb")]` with a `2 × 4`
   0-based `AbstractMatrix` (`axes = (0:1, 0:3)`) throws `BoundsError: attempt to access 2×4 ...`.
 - **kind:** found late
 - **found:** 2026-12-04; the requirement *The position plane of 2D-2V frames*
+
+### K59 · `lift_frames` throws `MethodError` when `before` holds `SubArray` fields
+
+- **location:** `src/sliced/frames.jl:125`
+- **problem:** `lift_frames` allocates `frames = fill(RemapStage(before, _STAGE_LABELS[1]), hold)`,
+  so when `before` is constructed with `SubArray` (`view`) fields,
+  `push!(frames, RemapStage(state(q, p), label))` throws `MethodError: Cannot convert` because
+  `state(q, p)` returns `Vector`-backed `Markers`.
+- **evidence:** on Julia 1.13.4 with `ex = checkerboard_experiment()` and
+  `mk_view = Markers(view(ex.before.x, :), view(ex.before.v, :), view(ex.before.w, :), ex.before.m)`,
+  `lift_frames(ex.plan, mk_view; frames_per_stage = 2, hold = 1)` throws
+  `MethodError: Cannot convert an object of type RemapStage{Markers{Float64, Vector{Float64},
+  Vector{Float64}}} to an object of type RemapStage{Markers{Float64, SubArray{...}, SubArray{...}}}`.
+- **kind:** found late
+- **found:** 2026-12-04; the requirement *The frames of the sliced lifts alone*
+
+### K60 · `position_plane_frames` returns an `OffsetVector` on a 0-based `AbstractVector` of stages
+
+- **location:** `src/sliced/frames.jl:164`
+- **problem:** `position_plane_frames` builds its result with a typed comprehension over `frames`,
+  which preserves non-1-based axes and returns an `OffsetArrays.OffsetVector` (rather than a
+  `Vector`) when `frames` is a 0-based `AbstractVector` of `RemapStage`.
+- **evidence:** on Julia 1.13.4, passing a 1-element 0-based `AbstractVector` wrapping
+  `[RemapStage(Markers(ones(2, 4), ones(2, 4), ones(4), 1.0), "a")]` returns an
+  `OffsetArrays.OffsetVector{RemapStage{Markers{Float64, Vector{Float64}, Vector{Float64}}}, ...}`
+  with `axes = (0:0,)` (`isa Vector` is `false`).
+- **kind:** found late
+- **found:** 2026-12-04; the requirement *The position plane of 2D-2V frames*
+
+### K61 · `lift_frames` overflows or underflows `m * w` at extreme scales
+
+- **location:** `src/sliced/frames.jl:122`
+- **problem:** `lift_frames` computes `momentum(before)` (`m .* w .* v`) and `p ./ (m .* w)`
+  without scaling, so extreme mass and weight products overflow `m * w` to `Inf` (throwing
+  `ArgumentError: matrix contains Infs or NaNs` inside the lift's LU solve) and underflow `m * w`
+  to `0` (producing `Inf` velocities).
+- **evidence:** on Julia 1.13.4 with `ex = checkerboard_experiment()`:
+  `Markers(copy(ex.before.x), copy(ex.before.v), fill(1e200, length(ex.before)), 1e200)` throws
+  `ArgumentError: matrix contains Infs or NaNs`; `fill(1e-200, ...)` with `m = 1e-200`, or
+  `fill(nextfloat(0.0), ...)` with `m = 1.0`, produces `Inf` velocities in `fr[end].markers.v`.
+- **kind:** found late
+- **found:** 2026-12-04; the requirement *The frames of the sliced lifts alone*
 
 ## Common
 

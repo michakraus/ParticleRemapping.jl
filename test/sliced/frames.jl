@@ -186,6 +186,51 @@ end
     @test typeof(empty_typed) === typeof(pl) && isempty(empty_typed)
     empty_pl = @inferred position_plane_frames(RemapStage[])
     @test empty_pl isa Vector{RemapStage} && isempty(empty_pl)
+    # non-Vector weights (view, range), BitMatrix and heterogeneous frames via 4-argument Markers
+    w_sub = view(ones(10), 1:4)
+    mk_wsub = Markers(rand(rng, 2, 4), rand(rng, 2, 4), w_sub, 1.0)
+    st_wsub = [RemapStage(mk_wsub, "wsub")]
+    pl_wsub = @inferred position_plane_frames(st_wsub)
+    @test length(pl_wsub) == 1
+    @test pl_wsub[1].markers.x == mk_wsub.x[1, :]
+    @test pl_wsub[1].markers.v == mk_wsub.x[2, :]
+    @test pl_wsub[1].markers.w == ones(4)
+    @test pl_wsub[1].markers.m == 1.0
+    @test isconcretetype(eltype(pl_wsub))
+    @test eltype(pl_wsub) === RemapStage{Markers{Float64, Vector{Float64}, Vector{Float64}}}
+    empty_wsub = @inferred position_plane_frames(st_wsub[1:0])
+    @test typeof(empty_wsub) === typeof(pl_wsub) && isempty(empty_wsub)
+
+    w_rng = range(0.1, 0.4; length = 4)
+    mk_wrng = Markers(rand(rng, 2, 4), rand(rng, 2, 4), w_rng, 1.0)
+    st_wrng = [RemapStage(mk_wrng, "wrng")]
+    pl_wrng = @inferred position_plane_frames(st_wrng)
+    @test length(pl_wrng) == 1
+    @test pl_wrng[1].markers.x == mk_wrng.x[1, :]
+    @test pl_wrng[1].markers.v == mk_wrng.x[2, :]
+    @test pl_wrng[1].markers.w == collect(w_rng)
+    @test isconcretetype(eltype(pl_wrng))
+    empty_wrng = @inferred position_plane_frames(st_wrng[1:0])
+    @test typeof(empty_wrng) === typeof(pl_wrng) && isempty(empty_wrng)
+
+    mk_bit = Markers(trues(2, 4), trues(2, 4), trues(4), true)
+    st_bit = [RemapStage(mk_bit, "bit")]
+    pl_bit = @inferred position_plane_frames(st_bit)
+    @test length(pl_bit) == 1
+    @test pl_bit[1].markers.x == fill(true, 4)
+    @test pl_bit[1].markers.v == fill(true, 4)
+    @test pl_bit[1].markers.w == fill(true, 4)
+    @test pl_bit[1].markers.m === true
+    @test eltype(pl_bit) === RemapStage{Markers{Bool, Vector{Bool}, Vector{Bool}}}
+    empty_bit = @inferred position_plane_frames(st_bit[1:0])
+    @test typeof(empty_bit) === typeof(pl_bit) && isempty(empty_bit)
+
+    het = RemapStage[RemapStage(mk_wsub, "wsub"), RemapStage(mk_bit, "bit")]
+    pl_het = @inferred position_plane_frames(het)
+    @test length(pl_het) == 2
+    @test eltype(pl_het) === RemapStage
+    @test pl_het[1].markers.w == ones(4)
+    @test pl_het[2].markers.x == fill(true, 4)
     # non-2×N frames are refused at any position in the vector
     @test_throws r"^ArgumentError: position_plane_frames needs 2 × N markers" position_plane_frames(
         [RemapStage(before, "1d")])
