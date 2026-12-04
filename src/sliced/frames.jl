@@ -164,7 +164,8 @@ function position_plane_frames(frames::AbstractVector{<:RemapStage})
     T[let mk = f.markers, S = eltype(mk.x)
           RemapStage(
               Markers(
-                  collect(S, mk.x[1, :]), collect(S, mk.x[2, :]), collect(S, mk.w), mk.m),
+                  collect(S, @view(mk.x[1, :])), collect(S, @view(mk.x[2, :])),
+                  collect(S, mk.w), mk.m),
               f.label)
       end
       for f in frames]
