@@ -17,8 +17,10 @@ and a script with
 julia --startup-file=no --project=scripts scripts/projection/<file>.jl
 ```
 
-The files of `test/projection/` are in the group `core` of `test/runtests.jl`; the two files of
-`test/projection/experiments/` are in the group `slow`.
+All files of `test/projection/` (including the reduced-size functional tests under
+`test/projection/experiments/`) run in the group `core` of `test/runtests.jl`. Full-resolution
+verification of every published table number lives in `scripts/projection/hole_filling.jl` and
+`scripts/projection/dlra_weights.jl`.
 
 ## Test files of the group `core`
 
@@ -146,46 +148,30 @@ The files of `test/projection/` are in the group `core` of `test/runtests.jl`; t
   ``16 \times 17`` hats. Case that must fail: the lumped projection on ``12 \times 13`` hats
   throws a `DomainError` on the clustered markers.
 
-## Test files of the group `slow`
+## Reduced functional experiment tests (group `core`)
 
-- **`test/projection/experiments/hole_filling.jl`** (about 18 minutes): the
-  [hole-filling experiment](@ref projection-hole-filling) at ``x_h = \pi/2`` and ``x_h = \pi``.
-  It checks the set-up (2280 markers, 24 removed, 2304 and 3264 parameters), ``P`` and the total
-  weight, the charge-conserving reweighting (at most 16 Newton iterations), every number of the
-  two tables with the digits it is quoted with or, where it is quoted as a range, within that
-  range widened on each side by its width, the return code of every fit (the weight-dependent
-  fit at ``x_h = \pi`` may end on the saddle, with its numbers), the sensitivities
-  of the non-separable map at the fitted ``\theta`` with the active iteration limit of 50, the
-  result of `remap` against the experiment, and the relative error of the projected target
-  weights in the four velocity bands. At ``x_h = \pi`` it checks that the fit of the kicks and
-  drifts from ``\theta = 0`` either leaves the mirror-symmetric saddle and fills the hole
-  (`MAXITERS`, the empty disk below ``0.9`` of the reweighting alone and the fill above it plus
-  ``0.2``) or ends on the saddle with the hole open (`SUCCESS`, stationary, and the stationarity
-  ratio ``\|J^{\mathsf{T}} F\| / (\|J\|_F \|F\|)`` of the fit below ``10^{-8}``; on a Julia with a
-  prerelease tag also `LINESEARCH_FAILED`; the empty disk above ``0.9`` of the reweighting alone
-  and the fill below it plus ``0.1``; `KNOWN_ISSUES.md`, K17), that the fit from the seeded start 101
-  fills the hole
-  (`MAXITERS` after 40 iterations, the empty disk below ``1.55`` and below ``0.9`` of the
-  reweighting alone, the fill above ``0.85``, the empty disk of the mirror ellipse at
-  ``v = -1.2`` below ``1.0``, the objective between ``0.25`` and ``0.40``), and that control A
-  and control B from the same seeded start give every number of their rows "seeded" within the
-  quoted range, widened on each side by its width, and apart from ``\theta = 0`` of the same run:
-  the fill above that of ``\theta = 0`` plus ``0.07``, the charge residual above twice and
-  ``\max |\ln(w'/w^*)|`` above ``2.5`` times that of ``\theta = 0``. The empty disk is not
-  checked against ``\theta = 0``: control B is one area-preserving map, and its range holds the
-  ``1.88`` of ``\theta = 0``.
-  Cases that must fail: controls B and C, one area-preserving map of ``(x, v)``, fitted from
-  ``\theta = 0`` do not shrink the hole beyond the reweighting alone; the kicks and drifts at the
-  saddle do not fill the hole at ``x_h = \pi``; the target weights alone miss the grid charge;
-  the sensitivities without the terms of the shift and the boost miss the derivatives.
-- **`test/projection/experiments/dlra_weights.jl`** (about 10 minutes): the
-  [target weights after a push](@ref projection-push-test). It checks the push (largest speed,
-  empty disk, fill and density deviation of the pushed markers), that no target weight of any
-  source is negative, ``P`` and the grid charge after the correction, every number of the two
-  tables with the digits or the range it is quoted with but the mass error of the fixed rank one,
-  which is at the level of rounding and is checked below ``10^{-12}``, the return code of each
-  fit, and that the weight error falls with ``\vartheta`` in every band. Case that must fail: the
-  fixed rank one misses the sheared density.
+- **`test/projection/experiments/hole_filling.jl`**: functional test of
+  [`hole_filling_experiment`](@ref ParticleRemapping.Projection.hole_filling_experiment),
+  [`hole_filling_problem`](@ref ParticleRemapping.Projection.hole_filling_problem),
+  [`hole_remap_method`](@ref ParticleRemapping.Projection.hole_remap_method),
+  and [`projected_weight_errors`](@ref ParticleRemapping.Projection.projected_weight_errors) on a
+  reduced lattice (`nL = 16`, `HatProjection(12, 13)`,
+  `nξ = 8`, `nv = 9`, `nw = 4`, `nℓ = 3`, `stages = 2`, `ncharge = 12`, `maxit = 10`). It verifies
+  all five variants at ``x_h = \pi/2`` and seeded runs at ``x_h = \pi``, `verbose = true` output,
+  [`remap`](@ref ParticleRemapping.remap) equivalence, momentum and weight conservation
+  (``\Delta P < 10^{-15}``,
+  ``\Delta w < 10^{-12}``), charge-conserving Newton convergence, non-separable sensitivities (and
+  the must-fail control `centroid_terms = false`), and the area-preserving fill controls
+  (`weight_dependent` and `non_separable` fill the hole more than controls B and C). Full-resolution
+  (`nL = 48`) verification of every published table number lives in `scripts/projection/hole_filling.jl`.
+- **`test/projection/experiments/dlra_weights.jl`**: functional test of
+  [`dlra_weights_experiment`](@ref ParticleRemapping.Projection.dlra_weights_experiment) on a
+  reduced grid and lattice (`nL = 16`, `nx = 32`, `nv = 64`,
+  `T = 1.0`, `dt = 0.05`, `HatProjection(12, 13)`, `method_kwargs = (; nξ = 8, nv = 9, nℓ = 3, stages = 2)`,
+  `ncharge = 12`, `maxit = 8`). It verifies the characteristic push, BUG low-rank solves across
+  tolerances and fixed rank 1, selective fitting, momentum and charge conservation, monotone error
+  decrease with ``\vartheta`` in all four velocity bands, and the must-fail rank-1 control.
+  Full-resolution verification of every published table number lives in `scripts/projection/dlra_weights.jl`.
 
 ## Scripts
 
@@ -240,11 +226,10 @@ Gauss–Newton fit with the return code of each row, and those on hole filling a
 mirror-symmetric saddle that it reaches from ``\theta = 0`` at ``x_h = \pi``, the fit that
 leaves it, and the ranges of the seeded fits there.
 The two experiment scripts hold the numbers of both experiments in their tables `NOTE_WEIGHTS`,
-`REMAP_TABLE` and `NOTE`, and the two experiment tests in `TABLES`, `WEIGHT_TABLE` and
-`REMAP_TABLE`; a measured number agrees with a quoted one when it lies within half a unit of the
-last quoted digit. A quoted range holds a number of the script between its ends, and a number of
-the test within the range widened on each side by its width. The experiment tests check every
-number of the tables in this way.
+`REMAP_TABLE` and `NOTE`; a measured number agrees with a quoted one when it lies within half a unit
+of the last quoted digit, and a quoted range holds a number of the script between its ends. The
+experiment scripts check every number of the tables in this way; the two experiment tests in
+`test/projection/experiments/` run reduced-size functional checks instead.
 Three points differ in form, not in value:
 
 - The note quotes the relative error of the projected target weights at ``x_h = \pi`` only. At

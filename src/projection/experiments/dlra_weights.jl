@@ -8,8 +8,8 @@ _tolerance_name(ϑ) = "ϑ = 1e" * string(round(Int, log10(ϑ)))
     dlra_weights_experiment(; hole_x = π, field_amplitude = 0.15, T = 3.0, nx = 64, nv = 256,
         Vd = 6.0, dt = 0.01, tolerances = (1e-3, 1e-4, 1e-5, 1e-6), fit = true,
         problem = hole_filling_problem(; hole_x), projection = HatProjection(32, 33),
-        moser_steps = 40, ncharge = 32, β = 1e-3, maxit = 40, rng = Random.default_rng(),
-        verbose = false)
+        moser_steps = 40, ncharge = 32, β = 1e-3, maxit = 40, method_kwargs = (;),
+        rng = Random.default_rng(), verbose = false)
 
 The experiment of the target weights after a push: the markers of `problem` follow the
 characteristics of `∂_t f + v ∂_x f + E(x) ∂_v f = 0` with `E = −field_amplitude sin x` up to `T`
@@ -18,9 +18,10 @@ BUG integrator ([`dlra_solve`](@ref)) solves the same equation on `nx × nv` poi
 `[0, L) × [−Vd, Vd]` with the step `dt`, from rank four at each tolerance of `tolerances` and at
 the fixed rank one; `rng` draws the padding columns of the start. The target weights come from
 `f(T)`, from each low-rank solution ([`lowrank_evaluate`](@ref)) and from the lumped projection.
-For each source without nonpositive target weights, the non-separable map is fitted, and the
-charge-conserving reweighting follows against the grid charge `ρT` of the pushed markers; `fit`
-is `true` (every source), `false` (none) or a collection of source names.
+For each source without nonpositive target weights, the non-separable map is fitted (forwarding
+optional `method_kwargs` to [`NonSeparableRemap`](@ref)), and the charge-conserving reweighting
+follows against the grid charge `ρT` of the pushed markers; `fit` is `true` (every source),
+`false` (none) or a collection of source names.
 
 Returns a `NamedTuple` with the `problem`, the `grid`, the field `E`, the time `T`, the step `dt`,
 the pushed markers `xT`, `vT`, `pT`, `ρT`, the diagnostics of the pushed markers `pushed`
@@ -37,7 +38,7 @@ of nonpositive weights and, after a fit, `X`, `P`, `v1`, `vc`, `wc`, `θ`, `rati
 function dlra_weights_experiment(; hole_x = π, field_amplitude = 0.15, T = 3.0, nx = 64,
         nv = 256, Vd = 6.0, dt = 0.01, tolerances = (1e-3, 1e-4, 1e-5, 1e-6), fit = true,
         problem = hole_filling_problem(; hole_x), projection = HatProjection(32, 33),
-        moser_steps = 40, ncharge = 32, β = 1e-3, maxit = 40,
+        moser_steps = 40, ncharge = 32, β = 1e-3, maxit = 40, method_kwargs = (;),
         rng::AbstractRNG = Random.default_rng(), verbose = false)
     prob = problem
     L, V, m, hole = prob.L, prob.V, prob.m, prob.hole
@@ -85,7 +86,8 @@ function dlra_weights_experiment(; hole_x = π, field_amplitude = 0.15, T = 3.0,
         nneg = count(<=(0), wt)
         r = (; wt, errs, nneg)
         if nneg == 0 && (fit === true || (fit !== false && name in fit))
-            method = NonSeparableRemap(; L, V, projection, moser_steps, β, maxit, charge)
+            method = NonSeparableRemap(; L, V, projection, moser_steps, β, maxit, charge,
+                method_kwargs...)
             res = remap(
                 method, Markers(xT, vT, prob.w0; m); targets = (; tg.x, tg.v, w = wt),
                 reference_charge = ρT)

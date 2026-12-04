@@ -501,6 +501,18 @@
   singular Schur matrix that it recorded. K37 is closed: the range 4.34–5.33 of the largest
   `|v|` after the kick–drift map on `wave_case(; N = 900, T = 25)` holds the runs of seed 0
   with the positions or the density perturbed by `1e-13`, on Julia 1.13 and 1.14, as written.
+- Restructured the test suite for parallel execution and fast CI: `test/runtests.jl` now runs
+  through `ParallelTestRunner` (`test/Project.toml` replaces `SafeTestsets` with
+  `ParallelTestRunner = "2.10"`), and `test/ci-groups.toml` splits CI into
+  `groups = ["core", "quality", "slow"]` with `split = true` and `once = ["quality"]`. Moved
+  `test/algorithm_figures.jl` into `slow` (restoring the 60 s `core` budget) and `quality/aqua.jl`
+  and `quality/explicit_imports.jl` into `quality`. Added optional spline-resolution keywords
+  (`nξ`, `nv`, `nw`, `nℓ`, `stages` on `hole_filling_experiment`; `method_kwargs` on
+  `dlra_weights_experiment`, keeping defaults unchanged) and shortened
+  `test/projection/experiments/hole_filling.jl` and `test/projection/experiments/dlra_weights.jl`
+  to reduced-size functional tests in `core`, while full-resolution verification of every published
+  table number remains in `scripts/projection/hole_filling.jl` and
+  `scripts/projection/dlra_weights.jl`.
 
 ### Removed
 

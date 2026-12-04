@@ -24,8 +24,7 @@
 
 ### K17 · The saddle fit of the hole-filling experiment leaves the saddle in some runs and ends there in others
 
-- **location:** `test/projection/experiments/hole_filling.jl` and
-  `scripts/projection/hole_filling.jl`, `accepted_codes` and `quoted_numbers`
+- **location:** `scripts/projection/hole_filling.jl`, `accepted_codes` and `quoted_numbers`
 - **problem:** the weight-dependent fit of the hole-filling experiment from `θ = 0` at `x_h = π`
   reaches the mirror-symmetric saddle, and whether it leaves it changes from run to run on one
   Julia with one set of dependencies. With GeometricSolvers 0.1.0, ForwardDiff 1.5.0 and
@@ -38,10 +37,10 @@
   on others, at the saddle numbers in both cases; with `LINESEARCH_FAILED` the stationarity ratio
   is `4.03e-5` against the bound `1e-8`. Under `Downgrade` (`ForwardDiff v1.4.0`, `SimpleSplines
   v0.5.0`, `GeometricSolvers v0.1.0`) it leaves the saddle. The outcome changes from build to
-  build and from job to job, so it is rounding at the saddle. The test and the script accept
+  build and from job to job, so it is rounding at the saddle. The script accepts
   `MAXITERS` with the numbers of the row "weight-dependent" or `SUCCESS, stationary` with the
   numbers of the row "at the saddle", and on a Julia with a prerelease tag also
-  `LINESEARCH_FAILED` with the saddle numbers; they check the stationarity ratio where the fit
+  `LINESEARCH_FAILED` with the saddle numbers; it checks the stationarity ratio where the fit
   ends stationary. Reported as
   [JuliaGNI/GeometricSolvers.jl#124](https://github.com/JuliaGNI/GeometricSolvers.jl/issues/124);
   the entry can go when the outcome at the saddle no longer changes between runs.
