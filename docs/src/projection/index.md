@@ -110,14 +110,14 @@ of the [standard test set](@ref standard-test-set) and of the page
 kick–drift map with two stages remaps them
 ([`KickDriftRemap`](@ref ParticleRemapping.Projection.KickDriftRemap)), with the method of the
 steps: the targets come from the density-interpolation flow on ``16 \times 17`` hat functions
-toward the target marker density ``g \propto f_h^{1/4}`` (`target_exponent = 0.25`), the target
-weights are ``c f`` from the exact density at the targets, so that the example shows the map and
-not the error of a projection, and the fit ends after its budget of ``20`` iterations, with the
-return code `MAXITERS`. The result reports the number of markers, the objective after the fit
-relative to ``\theta = 0``, the return code of the fit, the number of iterations, and the relative
-changes of the total momentum and the total weight. The same example gives the figures
-`projection-remap.pdf`, `projection-stages.pdf` and the animation `projection-stages.mp4` of
-`scripts/projection/make_figures.jl`.
+toward the target marker density ``g^*_h \propto f_h^{1/4}`` (`target_exponent = 0.25`), the target
+weights are ``c f / g^*_h`` from the exact density divided by the hat target marker density at the
+targets, so that the example shows the map and not the error of a projection, and the fit ends
+after its budget of ``20`` iterations, with the return code `MAXITERS`. The result reports the
+number of markers, the objective after the fit relative to ``\theta = 0``, the return code of the
+fit, the number of iterations, and the relative changes of the total momentum and the total weight.
+The same example gives the figures `projection-remap.pdf`, `projection-stages.pdf` and the
+animation `projection-stages.mp4` of `scripts/projection/make_figures.jl`.
 
 ```@example projection-index
 using ParticleRemapping, CairoMakie, Random
@@ -176,10 +176,10 @@ conservation_report(ex.markers, result.markers; grid = PeriodicGrid(2π, 12))
 ```
 
 The total weight and the total momentum are kept to round-off. The fit ends with `MAXITERS` after
-``20`` iterations at ``F / F_0 =`` ``0.0718``. The kinetic energy, the grid charge and the grid
-current change: the kinetic energy changes by ``0.0707`` from ``0.577``, because the map moves the
+``20`` iterations at ``F / F_0 =`` ``0.0596``. The kinetic energy, the grid charge and the grid
+current change: the kinetic energy changes by ``0.0742`` from ``0.577``, because the map moves the
 markers and the target weights differ from the old weights. After the remap, ``0`` of the 144
-markers lie outside the velocity box ``|v| \leq 3``, and the largest ``|v|`` is ``2.22``
+markers lie outside the velocity box ``|v| \leq 3``, and the largest ``|v|`` is ``2.37``
 (`scripts/projection/example.jl`). The
 [charge-conserving reweighting](@ref projection-charge) keeps the grid charge on its own spline
 basis.

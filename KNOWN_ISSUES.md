@@ -371,6 +371,37 @@
 - **found:** 2026-12-02; the scenario *the examples of the manual* of the requirement *The records
   of the main example*
 
+### K53 · `projection_target_weights` does not guard offset axes, mismatched target lengths, mixed-sign `fval`, or non-finite inputs
+
+- **location:** `src/projection/targets.jl:219-244`
+- **problem:** `projection_target_weights` checks `size(target) == (hp.nX, hp.nV)` without
+  checking 1-based axes (`hat_interpolate` indexes `1:hp.nX` and `1:hp.nV`), iterates over
+  `eachindex(xt)` without checking `eachindex(xt) == eachindex(vt)` (a shorter `xt` silently drops
+  the tail of `vt`), checks only `isfinite(total) && total > 0` on `total = sum(raw_w)` (allowing
+  individual negative `fval` entries when `sum(raw_w) > 0`; `remap` refuses non-positive weights
+  downstream), and does not guard non-finite `xt`/`vt` or non-positive `L`/`V`.
+- **evidence:** `src/projection/targets.jl:222` checks `size(target)` only while
+  `hat_interpolate` (`:64`) uses 1-based indices from `_hat_weights` (`:31-33`); `:230-231` and
+  `:236` iterate `k in eachindex(xt)` and index `vt[k]`; `:241-243` guards `total = sum(raw_w)`
+  rather than `all(>=(0), raw_w)`; `_hat_weights` (`:25-29`) passes `xt[k] / L` and `vt[k] / V`
+  directly to `floor(Int, ...)`.
+- **kind:** found late
+- **found:** 2026-12-04; the decided guards of the requirement *Consistent target weights
+  `w* ∝ f / g*_h`*
+
+### K54 · `projection_target_weights` normalises via `(sum(w) / total) .* raw_w`, which overflows or underflows on extreme weight scales
+
+- **location:** `src/projection/targets.jl:235, 244`
+- **problem:** `projection_target_weights` computes `(sum(w) / sum(fval)) .* fval` (`target ===
+  nothing`) and `(sum(w) / total) .* raw_w` (`target !== nothing`); when `sum(w)` and `total`
+  span extreme exponents (such as `1e±200`), the intermediate ratio `sum(w) / total` overflows to
+  `Inf` or underflows to `0.0` even when `sum(w) .* (raw_w ./ total)` is finite and positive.
+- **evidence:** `src/projection/targets.jl:235` (`(sum(w) / sum(fval)) .* fval`) and `:244`
+  (`(sum(w) / total) .* raw_w`).
+- **kind:** found late
+- **found:** 2026-12-04; the decided normalisation formula `(sum(w) / sum(raw_w)) .* raw_w` of the
+  requirement *Consistent target weights `w* ∝ f / g*_h`*
+
 ## SlicedRedistribution
 
 ### K5 · The long-time sliced remap is canonical only for frozen multipliers

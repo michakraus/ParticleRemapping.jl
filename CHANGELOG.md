@@ -254,6 +254,22 @@
   matrix with a non-finite entry, which the pseudo-inverse alone does not refuse. The test of the
   eight-marker example bounds its Schur–KKT difference by `8 eps κ(S) max(1, max |α|)` in place
   of `8 eps`.
+- `projection_target_weights` and `projection_targets` now produce consistent target weights
+  `w*_k ∝ f(x*_k, v*_k) / g*_h(x*_k / L, v*_k / V)` whenever `target_exponent > 0`, removing the
+  `f^{1 + a}` moment bias that occurred when non-uniform target marker densities `g*_h ∝ f_h^a`
+  were paired with `w*_k ∝ f(x*_k, v*_k)`. `projection_target_weights` gains an optional
+  `target = nothing` keyword (keeping `target = nothing` and `target_exponent == 0` unchanged)
+  with guards on target shape (`DimensionMismatch`), finite non-negative target nodes
+  (`ArgumentError`), finite positive hat-interpolated `g*_h` at every target point (`DomainError`),
+  and finite positive total of the unnormalised target weights (`DomainError`). The `wave_example`
+  overview numbers (`docs/src/projection/index.md`, `scripts/projection/example.jl`,
+  `test/projection/example.jl`) update to `F / F_0 = 0.0596`, `ΔK = 0.0742` and
+  `max |v| = 2.37`; `test/standard/results.jl` skips `:projection` and `:nonseparable` in the
+  fast-subset comparison against the 2026-12-01 committed summary (pinned by a dedicated testset)
+  and compares the remaining 14 rows. `KNOWN_ISSUES.md` records K53 and K54 (unguarded axes,
+  length mismatch, mixed-sign `fval`, or non-finite inputs, and extreme-scale normalisation
+  overflow/underflow in `projection_target_weights`). Tests: `test/projection/targets.jl`,
+  `test/projection/example.jl`, `test/standard/results.jl`.
 
 ### Changed
 
