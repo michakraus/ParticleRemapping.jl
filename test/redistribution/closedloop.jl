@@ -136,8 +136,12 @@ end
     @test eltype(vint) === Float64 && eltype(dqint) === Float64 &&
           eltype(dpint) === Float64
     @test isapprox(vint[1], sin(1.0); rtol = 8 * eps())
-    vmix, _, _ = cotangent_lift_modes(Float32.(q), p, 2)
-    @test eltype(vmix) === Float64
+    vmix, dqmix, dpmix = cotangent_lift_modes(Float32.(q), p, 2)
+    @test eltype(vmix) === Float64 && eltype(dqmix) === Float64 &&
+          eltype(dpmix) === Float64
+    @test isapprox(vmix, vals[1:2]; rtol = 16 * eps(Float32))
+    @test isapprox(dqmix, dq_mat[:, 1:2]; rtol = 16 * eps(Float32))
+    @test isapprox(dpmix, dp_mat[:, 1:2]; rtol = 16 * eps(Float32))
 
     # Edge cases and input guards
     v0, dq0, dp0 = cotangent_lift_modes(q, p, 0)
@@ -152,9 +156,9 @@ end
         Float64[], Float64[], 1)
     @test_throws r"^ArgumentError: cotangent_lift_modes: q and p must be non-empty" cotangent_lift_modes(
         Float64[], Float64[], 0)
-    @test_throws ArgumentError cotangent_lift_modes(
+    @test_throws r"^ArgumentError: offset arrays are not supported" cotangent_lift_modes(
         Base.IdentityUnitRange(0:1), [0.0, 0.0], 1)
-    @test_throws ArgumentError cotangent_lift_modes(
+    @test_throws r"^ArgumentError: offset arrays are not supported" cotangent_lift_modes(
         [0.5, 0.9], Base.IdentityUnitRange(0:1), 1)
 end
 

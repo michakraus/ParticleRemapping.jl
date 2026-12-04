@@ -297,13 +297,18 @@
   `DimensionMismatch` on `length(q) != length(p)` and `ArgumentError` on empty inputs, `M < 0`,
   or non-1-based indexing. The manual pages `docs/src/redistribution/closedloop.md` and
   `docs/src/verification/redistribution.md` update the sign and the measured variational-closure
-  values (`‖DΘ‖ = 1.01`, exact defect `6.4 ⋅ 10⁻¹⁶`, FD defect `2.4 ⋅ 10⁻¹⁰`). Tests:
+  values (`‖DΘ‖ = 1.01`, exact defect `6.4 ⋅ 10⁻¹⁶`, FD defect `2.4 ⋅ 10⁻¹⁰`). `KNOWN_ISSUES.md`
+  records K67–K71 (narrow-type mixed-precision/integer differences, extreme-scale overflow/underflow
+  and unguarded non-finite/self-pair handling in `cotangent_lift_modes`, return-type inference of
+  `variational_closed_loop`, and unseeded `rand` in `test/redistribution/method.jl`). Tests:
   `test/redistribution/closedloop.jl`.
 - `scripts/sliced/long_time_experiment.jl` now computes the final anchor-excursion column from
-  `ex.after.x` rather than `ex.info.q̄`, so the `no squeeze (control)` row reports its actual
-  unsqueezed output excursion `0.361` instead of the skipped squeeze's `3.46`, and asserts this
-  invariant in its `@testset`. `docs/src/sliced/long-time.md` updates the `no squeeze (control)`
-  row and column note accordingly. Tests: `test/sliced/experiments_long_time.jl`.
+  `ex.after.x` rather than `ex.info.q̄`, labels the table headers `|x̂-a|` and `|x̄-a|`, guards its
+  script entry point with `abspath(PROGRAM_FILE) == @__FILE__` so tests can load `output_excursion`
+  and `row` directly, reports the actual unsqueezed output excursion `0.361` instead of the skipped
+  squeeze's `3.46` on the `no squeeze (control)` row, and asserts this invariant in its `@testset`.
+  `docs/src/sliced/long-time.md` updates the `no squeeze (control)` row and column note
+  accordingly. Tests: `test/sliced/experiments_long_time.jl`.
 
 ### Changed
 

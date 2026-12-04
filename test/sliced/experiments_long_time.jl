@@ -6,6 +6,12 @@
 using ParticleRemapping
 using Test
 
+# The long-time experiment script, included into a module of its own: its `main` runs only as the
+# program.
+module LongTimeScript
+include(joinpath(@__DIR__, "..", "..", "scripts", "sliced", "long_time_experiment.jl"))
+end
+
 @testset "5b. long-time run with one remap" begin
     r = long_time_remap_experiment()
     sb, sa = r.stats_before, r.stats_after
@@ -27,11 +33,14 @@ end
 
 @testset "controls of the long-time run" begin
     excursion(ex) = maximum(abs, ex.info.q̂ .- ex.info.plan.q_anc)
-    output_excursion(ex) = maximum(abs, ex.after.x .- ex.info.plan.q_anc)
     base = long_time_remap_experiment()
     @test base.after.x == base.info.q̄
-    @test output_excursion(base) == maximum(abs, base.info.q̄ .- base.info.plan.q_anc)
-    @test output_excursion(base) > 3.0
+    @test LongTimeScript.output_excursion(base) ==
+          maximum(abs, base.info.q̄ .- base.info.plan.q_anc)
+    @test LongTimeScript.output_excursion(base) > 3.0
+    @test occursin("0.361  3.462",
+        sprint(LongTimeScript.row, "sliced map (defaults)", base))
+    @test occursin("|x̂-a|  |x̄-a|", LongTimeScript.TABLE_HEADER)
     # weights from the density ratio set at fixed momenta, without the squeeze: velocities
     # stretch and cells empty again, while output positions stay at q̂ (not info.q̄)
     c = long_time_remap_experiment(; squeeze = false)
@@ -40,10 +49,12 @@ end
     @test c.l2_difference > 3 * base.l2_difference
     @test c.momentum_error < 1e-15
     @test c.after.x == c.info.q̂
-    @test output_excursion(c) == excursion(c)
-    @test isapprox(output_excursion(c), 0.361; atol = 1e-3)
-    @test output_excursion(c) < 1.0
+    @test LongTimeScript.output_excursion(c) == excursion(c)
+    @test isapprox(LongTimeScript.output_excursion(c), 0.361; atol = 1e-3)
+    @test LongTimeScript.output_excursion(c) < 1.0
     @test maximum(abs, c.info.q̄ .- c.info.plan.q_anc) > 3.0
+    @test occursin("0.361  0.361",
+        sprint(LongTimeScript.row, "no squeeze (control)", c))
     # β_mean = β_intra = 0.88: the slice-mean modes have the eigenvalue 1 − 0.88 of ∇²S
     # exactly, whatever ε, and amplify the dual variable by 1 / 0.12
     method = SlicedQuantileRemap(; β_mean_q = 0.88, β_intra_q = 0.88, β_mean_p = 0.88,
