@@ -57,7 +57,7 @@ package), it gives **27 passes, 2 failures and 1 error** of 30 reached assertion
   reaches the target to ``2.2 \cdot 10^{-15}``.
 - R5 uses ``5`` cells, and computes the Jacobians of the closed-loop maps by implicit
   differentiation of the step equations. The variational defect is then
-  ``6.5 \cdot 10^{-16}`` and the identity holds to ``3.6 \cdot 10^{-15}`` relative. The
+  ``6.4 \cdot 10^{-16}`` and the identity holds to ``3.6 \cdot 10^{-15}`` relative. The
   difference Jacobians stay as a second check, with the bound ``10^{-8}`` of their round-off.
 - A self pair ``a = b`` of the pairwise Hamiltonian has the constant relative position ``0``;
   SimpleSplines 0.4 returns `NaN` partials for a dual number at the knot ``0`` of a periodic
@@ -101,8 +101,8 @@ not reproduce.
 | symplectic Euler FD symplecticity | ``2.90 \cdot 10^{-8}`` (log) | ``1.3 \cdot 10^{-8}`` | **``2.72 \cdot 10^{-8}``** |
 | Control E defect | ``> 10^{-3}`` (note) | ``0.396`` | |
 | Control E identity, FD / exact | ``< 10^{-8}`` (note) | ``6.0 \cdot 10^{-10}`` / ``3.6 \cdot 10^{-15}`` | |
-| variational closure defect, FD / exact | ``< 10^{-12}`` (note) | **``5.3 \cdot 10^{-10}``** / ``6.5 \cdot 10^{-16}`` | |
-| variational closure ``\|D\Theta\|`` | ``> 10^{-2}`` (note) | ``1.04`` | |
+| variational closure defect, FD / exact | ``< 10^{-12}`` (note) | **``2.4 \cdot 10^{-10}``** / ``6.4 \cdot 10^{-16}`` | |
+| variational closure ``\|D\Theta\|`` | ``> 10^{-2}`` (note) | ``1.01`` | |
 
 The research log's 16-marker numbers for the relaxation, the symmetry, the midpoint step and its
 Jacobian reproduce to the quoted digits with eight relaxation steps of size ``0.02``, the step that

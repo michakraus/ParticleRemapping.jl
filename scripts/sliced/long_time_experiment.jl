@@ -8,15 +8,18 @@ using ParticleRemapping
 using Printf: @printf
 using Test
 
-function row(label, ex)
+output_excursion(ex) = maximum(abs, ex.after.x .- ex.info.plan.q_anc)
+
+function row(io::IO, label, ex)
     s = ex.stats_after
-    @printf("%-28s %3d %3d %3d  %.4f  %.4f  %.4f  %.4f  %.3f  %.3f  %.3f\n",
+    @printf(io, "%-28s %3d %3d %3d  %.4f  %.4f  %.4f  %.4f  %.3f  %.3f  %.3f\n",
         label, s.empty,
         s.min_count, s.max_count, s.rstd, ex.l2_difference, ex.min_hessian_q,
         ex.min_hessian_p, maximum(abs, ex.info.q̂ .- ex.info.plan.q_anc),
-        maximum(abs, ex.info.q̄ .- ex.info.plan.q_anc), maximum(abs, ex.after.v))
-    flush(stdout)
+        output_excursion(ex), maximum(abs, ex.after.v))
+    flush(io)
 end
+row(label, ex) = row(stdout, label, ex)
 
 println("one remap at T = 25: variants")
 println("variant                      emp min max  rstd    L2      λ_q     λ_p     " *
@@ -67,6 +70,11 @@ mean_after(h, from) = sum(h.rstd[from:end]) / length(h.rstd[from:end])
     @test sb.empty == 14 && base.stats_after.empty == 0
     @test nosq.stats_after.empty > 0
     @test nosq.stats_after.rstd > sb.rstd
+    @test output_excursion(nosq) == maximum(abs, nosq.info.q̂ .- nosq.info.plan.q_anc)
+    @test output_excursion(nosq) < 0.5
+    @test occursin("0.361  0.361", sprint(row, "no squeeze (control)", nosq))
+    @test output_excursion(base) == maximum(abs, base.info.q̄ .- base.info.plan.q_anc)
+    @test output_excursion(base) > 3.0
     @test isapprox(results["β_mean = β_intra = 0.88"].min_hessian_q, 0.12; atol = 1e-12)
     @test maximum(abs, results["ε = 0.1 spacings"].info.q̂ .- base.info.plan.q_anc) >
           maximum(abs, base.info.q̂ .- base.info.plan.q_anc)

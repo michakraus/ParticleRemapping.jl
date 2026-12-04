@@ -26,14 +26,24 @@ using Test
 end
 
 @testset "controls of the long-time run" begin
+    excursion(ex) = maximum(abs, ex.info.q̂ .- ex.info.plan.q_anc)
+    output_excursion(ex) = maximum(abs, ex.after.x .- ex.info.plan.q_anc)
     base = long_time_remap_experiment()
+    @test base.after.x == base.info.q̄
+    @test output_excursion(base) == maximum(abs, base.info.q̄ .- base.info.plan.q_anc)
+    @test output_excursion(base) > 3.0
     # weights from the density ratio set at fixed momenta, without the squeeze: velocities
-    # stretch and cells empty again
+    # stretch and cells empty again, while output positions stay at q̂ (not info.q̄)
     c = long_time_remap_experiment(; squeeze = false)
     @test c.stats_after.empty > 0
     @test c.stats_after.rstd > base.stats_before.rstd
     @test c.l2_difference > 3 * base.l2_difference
     @test c.momentum_error < 1e-15
+    @test c.after.x == c.info.q̂
+    @test output_excursion(c) == excursion(c)
+    @test isapprox(output_excursion(c), 0.361; atol = 1e-3)
+    @test output_excursion(c) < 1.0
+    @test maximum(abs, c.info.q̄ .- c.info.plan.q_anc) > 3.0
     # β_mean = β_intra = 0.88: the slice-mean modes have the eigenvalue 1 − 0.88 of ∇²S
     # exactly, whatever ε, and amplify the dual variable by 1 / 0.12
     method = SlicedQuantileRemap(; β_mean_q = 0.88, β_intra_q = 0.88, β_mean_p = 0.88,
@@ -43,7 +53,6 @@ end
     @test isapprox(s.min_hessian_p, 0.12; atol = 8 * eps() * 900)
     # a mollifier of 0.1 target spacings instead of 2 moves the markers further from their
     # anchors in the dual lift
-    excursion(ex) = maximum(abs, ex.info.q̂ .- ex.info.plan.q_anc)
     narrow = long_time_remap_experiment(;
         method = SlicedQuantileRemap(; ε_q_spacings = 0.1, ε_p_spacings = 0.1))
     @test excursion(narrow) > 1.4 * excursion(base)

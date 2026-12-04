@@ -288,6 +288,22 @@
   length mismatch, mixed-sign `fval`, or non-finite inputs, and extreme-scale normalisation
   overflow/underflow in `projection_target_weights`). Tests: `test/projection/targets.jl`,
   `test/projection/example.jl`, `test/standard/results.jl`.
+- `cotangent_lift_modes` now uses the repulsive sign
+  `Ψ_k(q, p) = N⁻¹ Σ_{a,b} (p_a − p_b) sin(k (q_a − q_b))` corresponding to the even repulsive
+  pairwise kernel `ψ_k(Δq) = k⁻¹ cos(k Δq)` (`−∇ψ_k(Δq) = sin(k Δq)`), so `variational_closed_loop`
+  separates nearby markers when `θ_{0,k} > 0` instead of attracting them. Its docstring states the
+  even-kernel hypothesis explicitly, its accumulator promotes integer inputs via `float` and keeps
+  generic precision (`Float32`, `BigFloat`, `ForwardDiff.Dual`), and entry guards throw
+  `DimensionMismatch` on `length(q) != length(p)` and `ArgumentError` on empty inputs, `M < 0`,
+  or non-1-based indexing. The manual pages `docs/src/redistribution/closedloop.md` and
+  `docs/src/verification/redistribution.md` update the sign and the measured variational-closure
+  values (`‖DΘ‖ = 1.01`, exact defect `6.4 ⋅ 10⁻¹⁶`, FD defect `2.4 ⋅ 10⁻¹⁰`). Tests:
+  `test/redistribution/closedloop.jl`.
+- `scripts/sliced/long_time_experiment.jl` now computes the final anchor-excursion column from
+  `ex.after.x` rather than `ex.info.q̄`, so the `no squeeze (control)` row reports its actual
+  unsqueezed output excursion `0.361` instead of the skipped squeeze's `3.46`, and asserts this
+  invariant in its `@testset`. `docs/src/sliced/long-time.md` updates the `no squeeze (control)`
+  row and column note accordingly. Tests: `test/sliced/experiments_long_time.jl`.
 
 ### Changed
 
