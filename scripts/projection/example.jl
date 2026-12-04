@@ -46,10 +46,10 @@ const QUOTED_MAIN = (
     code = "MAXITERS",
     iterations = "20",
     K0 = "0.577",
-    objective_ratio = "0.0718",
-    dK = "0.0707",
+    objective_ratio = "0.0596",
+    dK = "0.0742",
     outside = "0",
-    max_v = "2.22"
+    max_v = "2.37"
 )
 
 const QUOTED_CLUSTERED = (

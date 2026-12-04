@@ -201,10 +201,181 @@ end
     x, v, w = Float32.(m.x), Float32.(m.v), Float32.(m.w)
     L, V = Float32(m.L), Float32(m.V)
     plain = projection_targets(hp, x, v, w; L, V)
-    for a in (0, 0.25f0)
-        tg = projection_targets(hp, x, v, w; L, V, target_exponent = a)
+    f32(xs, vs) = @. Float32(exp(-0.5f0 * vs^2) * (1.0f0 + 0.2f0 * cos(xs)))
+    plain_d = projection_targets(hp, x, v, w; L, V, density = f32)
+    for (dens, ref) in ((nothing, plain), (f32, plain_d)), a in (0, 0.25f0)
+
+        tg = projection_targets(hp, x, v, w; L, V, density = dens, target_exponent = a)
         @test eltype(tg.x) === Float32 && eltype(tg.v) === Float32
         @test all(isfinite, tg.x) && all(isfinite, tg.v) && all(isfinite, tg.w)
-        a == 0 && @test eltype(tg.w) === eltype(plain.w)
+        (a > 0 || dens !== nothing) && @test all(>(0), tg.w)
+        @test sum(tg.w) ≈ sum(w) rtol = 8 * eps(Float32) * length(x)
+        a == 0 && @test eltype(tg.w) === eltype(ref.w)
+    end
+end
+
+@testset "consistent target weights" begin
+    @testset "uniform target is unchanged" begin
+        hp = HatProjection(16, 17)
+        m = wave_markers(5.0)
+        ex = wave_example()
+        fh = lumped_projection(hp, m.x ./ m.L, m.v ./ m.V, m.w)
+        for dens in (nothing, (xs, vs) -> ex.density.(xs, vs))
+            tg = projection_targets(hp, m.x, m.v, m.w; m.L, m.V, density = dens,
+                target_exponent = 0)
+            fval = dens === nothing ?
+                   [hat_interpolate(hp, fh, tg.x[k] / m.L, tg.v[k] / m.V) / (m.L * m.V)
+                    for k in eachindex(tg.x)] : dens(tg.x, tg.v)
+            expected = (sum(m.w) / sum(fval)) .* fval
+            @test close8(tg.w, expected)
+            w_nil = projection_target_weights(hp, m.x, m.v, m.w, tg.x, tg.v;
+                m.L, m.V, density = dens, target = nothing)
+            @test close8(w_nil, expected)
+        end
+    end
+
+    @testset "consistent weights converge to exact f moments as N grows" begin
+        L, V = 2π, 4.0
+        f_exact(x, v) = (1 + 0.4 * cos(x)) * exp(-v^2 / 2) / (2π * sqrt(2π))
+        # Exact moments over [0, 2π) × [-4, 4] via a fine 200 × 200 midpoint rule
+        nx_q, nv_q = 200, 200
+        xq = [(i - 0.5) * L / nx_q for i in 1:nx_q]
+        vq = [-V + (j - 0.5) * 2V / nv_q for j in 1:nv_q]
+        dA = (L / nx_q) * (2V / nv_q)
+        K_ex = sum(0.5 * v^2 * f_exact(x, v) for x in xq, v in vq) * dA
+        C_ex = sum(cos(x) * f_exact(x, v) for x in xq, v in vq) * dA
+
+        K_errs = Float64[]
+        C_errs = Float64[]
+        for (nL, nX, nV) in ((16, 16, 17), (32, 24, 25), (64, 32, 33))
+            N = nL * nL
+            xs = Float64[]
+            vs = Float64[]
+            ws = Float64[]
+            dx, dv = L / nL, 2V / nL
+            for i in 1:nL, j in 1:nL
+
+                x = (i - 0.5) * dx
+                v = -V + (j - 0.5) * dv
+                push!(xs, x)
+                push!(vs, v)
+                push!(ws, f_exact(x, v) * dx * dv)
+            end
+            hp = HatProjection(nX, nV)
+            tg = projection_targets(hp, xs, vs, ws; L, V, steps = 60,
+                density = (x, v) -> f_exact.(x, v), target_exponent = 0.5)
+            @test all(isfinite, tg.w) && all(>(0), tg.w)
+            @test sum(tg.w) ≈ sum(ws) rtol = 8eps() * N
+            Km = 0.5 * sum(tg.w .* tg.v .^ 2)
+            Cm = sum(tg.w .* cos.(tg.x))
+            push!(K_errs, abs(Km - K_ex) / K_ex)
+            push!(C_errs, abs(Cm - C_ex) / C_ex)
+        end
+        @test K_errs[1] < 0.05
+        @test K_errs[3] < 0.01
+        @test K_errs[3] < K_errs[2] < K_errs[1]
+        @test C_errs[1] < 0.01
+        @test C_errs[3] < 0.005
+        @test C_errs[3] < C_errs[2] < C_errs[1]
+    end
+
+    @testset "lumped-density target weights divide by g*_h" begin
+        hp = HatProjection(16, 17)
+        m = wave_markers(5.0)
+        vol = [hp.hs * hp.hr * ((j == 1 || j == hp.nV) ? 0.5 : 1.0)
+               for i in 1:(hp.nX), j in 1:(hp.nV)]
+        fh = lumped_projection(hp, m.x ./ m.L, m.v ./ m.V, m.w)
+        target = fh .^ 0.25
+        target .*= length(m.x) / sum(target .* vol)
+        tg = projection_targets(hp, m.x, m.v, m.w; m.L, m.V, target_exponent = 0.25)
+        fval = [hat_interpolate(hp, fh, tg.x[k] / m.L, tg.v[k] / m.V) / (m.L * m.V)
+                for k in eachindex(tg.x)]
+        gval = [hat_interpolate(hp, target, tg.x[k] / m.L, tg.v[k] / m.V)
+                for k in eachindex(tg.x)]
+        expected = (sum(m.w) / sum(fval ./ gval)) .* (fval ./ gval)
+        @test close8(tg.w, expected)
+        @test close8(tg.w,
+            projection_target_weights(hp, m.x, m.v, m.w, tg.x, tg.v;
+                m.L, m.V, target))
+        @test all(isfinite, tg.w) && all(>(0), tg.w)
+        @test sum(tg.w) ≈ sum(m.w) rtol = 8eps() * length(m.x)
+        @test maximum(tg.w) / minimum(tg.w) < maximum(fval) / minimum(fval)
+    end
+
+    @testset "edge guards on projection_target_weights" begin
+        hp = HatProjection(4, 5)
+        L, V = 2.0, 3.0
+        x = [0.2, 0.6, 1.2, 1.6]
+        v = [0.6, -0.9, 1.2, -1.5]
+        w = [0.2, 0.3, 0.4, 0.5]
+        xt, vt = copy(x), copy(v)
+        unit_dens(xs, vs) = ones(length(xs))
+
+        # 1. Wrong target shape
+        for bad in (ones(4, 4), ones(4, 1), ones(1, 5), ones(4), ones(4, 5, 1), 1.0)
+            @test_throws r"^DimensionMismatch: the target must have the size \(4, 5\) of the hats" projection_target_weights(
+                hp, x, v, w, xt, vt; L, V, density = unit_dens, target = bad)
+        end
+
+        # 2. Negative or non-finite target entry
+        for bad in (-1.0, NaN, Inf, -Inf)
+            t = ones(4, 5)
+            t[2, 3] = bad
+            @test_throws r"^ArgumentError: the target must have finite non-negative nodes" projection_target_weights(
+                hp, x, v, w, xt, vt; L, V, density = unit_dens, target = t)
+        end
+
+        # 3. Non-negative target whose hat interpolation vanishes or overflows at a target point
+        t_zero = ones(4, 5)
+        t_zero[1, 1] = 0.0
+        xt_z, vt_z = copy(xt), copy(vt)
+        xt_z[1], vt_z[1] = 0.0, -V
+        e = thrown(() -> projection_target_weights(
+            hp, x, v, w, xt_z, vt_z; L, V, density = unit_dens, target = t_zero))
+        @test e isa DomainError
+        @test e isa DomainError && e.val == 0
+        @test occursin(
+            r"^DomainError(?s:.)*the target marker density at the target points must be finite and positive",
+            sprint(showerror, e))
+
+        t_inf = fill(floatmax(Float64), 4, 5)
+        xt_i, vt_i = copy(xt), copy(vt)
+        xt_i[1], vt_i[1] = 0.1, -2.7
+        e_ginf = thrown(() -> projection_target_weights(
+            hp, x, v, w, xt_i, vt_i; L, V, density = unit_dens, target = t_inf))
+        @test e_ginf isa DomainError
+        @test e_ginf isa DomainError && !isfinite(e_ginf.val)
+        @test occursin(
+            r"^DomainError(?s:.)*the target marker density at the target points must be finite and positive",
+            sprint(showerror, e_ginf))
+
+        # 4. All-zero, overflowing, or negative sum(raw_w) with positive target
+        t_pos = ones(4, 5)
+        e_zero = thrown(() -> projection_target_weights(
+            hp, x, v, w, xt, vt; L, V, density = (xs, vs) -> zero.(xs), target = t_pos))
+        @test e_zero isa DomainError
+        @test e_zero isa DomainError && e_zero.val == 0
+        @test occursin(
+            r"^DomainError(?s:.)*the total of the target weights must be finite and positive",
+            sprint(showerror, e_zero))
+
+        e_inf = thrown(() -> projection_target_weights(
+            hp, x, v, w, xt, vt; L, V,
+            density = (xs, vs) -> fill(floatmax(Float64), length(xs)),
+            target = fill(1e-10, 4, 5)))
+        @test e_inf isa DomainError
+        @test e_inf isa DomainError && !isfinite(e_inf.val)
+        @test occursin(
+            r"^DomainError(?s:.)*the total of the target weights must be finite and positive",
+            sprint(showerror, e_inf))
+
+        e_neg = thrown(() -> projection_target_weights(
+            hp, x, v, w, xt, vt; L, V,
+            density = (xs, vs) -> fill(-1.0, length(xs)), target = t_pos))
+        @test e_neg isa DomainError
+        @test e_neg isa DomainError && e_neg.val < 0
+        @test occursin(
+            r"^DomainError(?s:.)*the total of the target weights must be finite and positive",
+            sprint(showerror, e_neg))
     end
 end

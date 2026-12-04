@@ -1051,6 +1051,16 @@ fit_tolerance(code) = code isa AbstractString ? 1e-3 : 1e-6
     @test fit_tolerance(nothing) == 1e-6
 end
 
+# The keys whose lines of the committed summary hold target weights `w* ∝ f` rather than the
+# consistent target weights `w* ∝ f / g*_h` for `target_exponent > 0`; their fast-subset rows are
+# skipped until the committed benchmark tables are refreshed.
+const PRE_CONSISTENT_WEIGHT_KEYS = (:projection, :nonseparable)
+
+@testset "the committed summary predates consistent target weights" begin
+    @test run_of(TABLES["W144/summary.csv"].head).date == "2026-12-01"
+    @test PRE_CONSISTENT_WEIGHT_KEYS == (:projection, :nonseparable)
+end
+
 @testset "the fast subset again against the committed summary" begin
     rows = B.benchmark_rows(B.benchmark_plan(:W; subset = :fast))
     @test length(rows) == 22
@@ -1073,6 +1083,9 @@ end
             (; key = f[:key], variant = f[:variant], N = 144, T = f[:T], V = f[:V]))
         @test c !== nothing
         c === nothing && continue
+        # the committed summary holds these keys with the pre-consistent target weights (the
+        # testset above)
+        f[:key] in PRE_CONSISTENT_WEIGHT_KEYS && continue
         push!(classes, (f[:key], f[:variant], f[:T], string(f[:class]), c[:class]))
         # a fit that ends on its iteration budget stops at a point that moves under rounding,
         # between Julia versions and platforms: only its class is compared
@@ -1092,10 +1105,14 @@ end
             end
         end
     end
-    # every line has its class compared, and each class of the run agrees with that of the
-    # summary
-    @test length(classes) == 22
+    # every line of the other keys has its class compared, and each class of the run agrees with
+    # that of the summary
+    current = count(f -> !(f[:key] in PRE_CONSISTENT_WEIGHT_KEYS), lines)
+    @test length(classes) == current == 14
     @test isempty(filter(x -> x[4] != x[5], classes))
-    # every line whose fit does not end on its budget has its measures compared
-    @test compared == count(v -> !isequal(v, "MAXITERS"), values(code))
+    # every line of the other keys whose fit does not end on its budget has its measures compared
+    @test compared ==
+          count(
+        ((k, v),) -> !(k[1] in PRE_CONSISTENT_WEIGHT_KEYS) && !isequal(v, "MAXITERS"),
+        code)
 end

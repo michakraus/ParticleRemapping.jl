@@ -371,7 +371,38 @@
 - **found:** 2026-12-02; the scenario *the examples of the manual* of the requirement *The records
   of the main example*
 
-### K56 · `mean_field_step_frames` does not validate interior `s`, `hold`, `every`, `Z0` or `τ`
+### K53 · `projection_target_weights` does not guard offset axes, mismatched target lengths, mixed-sign `fval`, or non-finite inputs
+
+- **location:** `src/projection/targets.jl:219-244`
+- **problem:** `projection_target_weights` checks `size(target) == (hp.nX, hp.nV)` without
+  checking 1-based axes (`hat_interpolate` indexes `1:hp.nX` and `1:hp.nV`), iterates over
+  `eachindex(xt)` without checking `eachindex(xt) == eachindex(vt)` (a shorter `xt` silently drops
+  the tail of `vt`), checks only `isfinite(total) && total > 0` on `total = sum(raw_w)` (allowing
+  individual negative `fval` entries when `sum(raw_w) > 0`; `remap` refuses non-positive weights
+  downstream), and does not guard non-finite `xt`/`vt` or non-positive `L`/`V`.
+- **evidence:** `src/projection/targets.jl:222` checks `size(target)` only while
+  `hat_interpolate` (`:64`) uses 1-based indices from `_hat_weights` (`:31-33`); `:230-231` and
+  `:236` iterate `k in eachindex(xt)` and index `vt[k]`; `:241-243` guards `total = sum(raw_w)`
+  rather than `all(>=(0), raw_w)`; `_hat_weights` (`:25-29`) passes `xt[k] / L` and `vt[k] / V`
+  directly to `floor(Int, ...)`.
+- **kind:** found late
+- **found:** 2026-12-04; the decided guards of the requirement *Consistent target weights
+  `w* ∝ f / g*_h`*
+
+### K54 · `projection_target_weights` normalises via `(sum(w) / total) .* raw_w`, which overflows or underflows on extreme weight scales
+
+- **location:** `src/projection/targets.jl:235, 244`
+- **problem:** `projection_target_weights` computes `(sum(w) / sum(fval)) .* fval` (`target ===
+  nothing`) and `(sum(w) / total) .* raw_w` (`target !== nothing`); when `sum(w)` and `total`
+  span extreme exponents (such as `1e±200`), the intermediate ratio `sum(w) / total` overflows to
+  `Inf` or underflows to `0.0` even when `sum(w) .* (raw_w ./ total)` is finite and positive.
+- **evidence:** `src/projection/targets.jl:235` (`(sum(w) / sum(fval)) .* fval`) and `:244`
+  (`(sum(w) / total) .* raw_w`).
+- **kind:** found late
+- **found:** 2026-12-04; the decided normalisation formula `(sum(w) / sum(raw_w)) .* raw_w` of the
+  requirement *Consistent target weights `w* ∝ f / g*_h`*
+
+### K58 · `mean_field_step_frames` does not validate interior `s`, `hold`, `every`, `Z0` or `τ`
 
 - **location:** `src/projection/structure.jl:193`
 - **problem:** `mean_field_step_frames` guards only `!isempty(s) && first(s) == 0 && last(s) == 1`,
@@ -390,7 +421,7 @@
 - **found:** 2026-12-04; the guard "refuse `s` that does not run from 0 to 1" of the requirement
   *The frames of the mean-field step*
 
-### K57 · `mean_field_step_frames` slices `s[2:end]` with 1-based indexing
+### K59 · `mean_field_step_frames` slices `s[2:end]` with 1-based indexing
 
 - **location:** `src/projection/structure.jl:202`
 - **problem:** `mean_field_step_frames` iterates over `s[2:end]`, which assumes 1-based indexing on
@@ -405,7 +436,7 @@
 - **found:** 2026-12-04; the `s[2:end]` convention of the requirement *The frames of the mean-field
   step*
 
-### K58 · `animate_mean_field_step` lacks guards for empty inputs, non-finite or extreme coordinates, and `framerate <= 0`
+### K60 · `animate_mean_field_step` lacks guards for empty inputs, non-finite or extreme coordinates, and `framerate <= 0`
 
 - **location:** `ext/ParticleRemappingMakieExt/projection.jl:236`
 - **problem:** `animate_mean_field_step` reduces over `frames` and indexes `boundary` inside
@@ -479,7 +510,7 @@
 - **kind:** found late
 - **found:** 2026-12-03
 
-### K54 · `lift_frames` does not validate counts, plan length, weights, mass or finite coordinates
+### K56 · `lift_frames` does not validate counts, plan length, weights, mass or finite coordinates
 
 - **location:** `src/sliced/frames.jl:115`
 - **problem:** `lift_frames` guards only that `before.x` is an `AbstractVector`; negative
@@ -497,7 +528,7 @@
   states only, as the sliced `remap_frames` does; no guard" and the requirement *The frames of the
   sliced lifts alone*
 
-### K55 · `position_plane_frames` throws `BoundsError` on 0-based `AbstractMatrix` markers
+### K57 · `position_plane_frames` throws `BoundsError` on 0-based `AbstractMatrix` markers
 
 - **location:** `src/sliced/frames.jl:167`
 - **problem:** `position_plane_frames` checks `mk.x isa AbstractMatrix && size(mk.x, 1) == 2` and
@@ -508,7 +539,7 @@
 - **kind:** found late
 - **found:** 2026-12-04; the requirement *The position plane of 2D-2V frames*
 
-### K59 · `lift_frames` throws `MethodError` when `before` holds `SubArray` fields
+### K61 · `lift_frames` throws `MethodError` when `before` holds `SubArray` fields
 
 - **location:** `src/sliced/frames.jl:125`
 - **problem:** `lift_frames` allocates `frames = fill(RemapStage(before, _STAGE_LABELS[1]), hold)`,
@@ -523,7 +554,7 @@
 - **kind:** found late
 - **found:** 2026-12-04; the requirement *The frames of the sliced lifts alone*
 
-### K60 · `position_plane_frames` returns an `OffsetVector` on a 0-based `AbstractVector` of stages
+### K62 · `position_plane_frames` returns an `OffsetVector` on a 0-based `AbstractVector` of stages
 
 - **location:** `src/sliced/frames.jl:164`
 - **problem:** `position_plane_frames` builds its result with a typed comprehension over `frames`,
@@ -536,7 +567,7 @@
 - **kind:** found late
 - **found:** 2026-12-04; the requirement *The position plane of 2D-2V frames*
 
-### K61 · `lift_frames` overflows or underflows `m * w` at extreme scales
+### K63 · `lift_frames` overflows or underflows `m * w` at extreme scales
 
 - **location:** `src/sliced/frames.jl:122`
 - **problem:** `lift_frames` computes `momentum(before)` (`m .* w .* v`) and `p ./ (m .* w)`
@@ -549,6 +580,31 @@
   `fill(nextfloat(0.0), ...)` with `m = 1.0`, produces `Inf` velocities in `fr[end].markers.v`.
 - **kind:** found late
 - **found:** 2026-12-04; the requirement *The frames of the sliced lifts alone*
+
+### K64 · `test/sliced/frames.jl` does not separate the `AbstractMatrix` guard from `size(mk.x, 1) == 2` in `position_plane_frames`
+
+- **location:** `test/sliced/frames.jl:235-242`
+- **problem:** `test/sliced/frames.jl` tests 1D-1V refusal in `position_plane_frames` only on the
+  100-marker `before` (whose `size(before.x, 1)` is `100`, not `2`), so dropping
+  `mk.x isa AbstractMatrix &&` at `src/sliced/frames.jl:160` passes all tests.
+- **evidence:** mutating `mk.x isa AbstractMatrix && size(mk.x, 1) == 2` to `size(mk.x, 1) == 2`
+  at `src/sliced/frames.jl:160` survives `test/sliced/frames.jl`.
+- **kind:** missing test
+- **found:** 2026-12-04; the scenario *the plane of a 2D-2V remap* of the requirement *The position
+  plane of 2D-2V frames*
+
+### K65 · `test/sliced/frames.jl` does not test an empty typed vector of 1D-1V stages in `position_plane_frames`
+
+- **location:** `test/sliced/frames.jl:185-233`
+- **problem:** `test/sliced/frames.jl` tests empty typed vectors of `2 × N` stages and
+  `RemapStage[]` in `position_plane_frames`, but no empty typed vector of 1D-1V stages
+  (`[RemapStage(before, "1d")][1:0]`), so widening the `A <: AbstractMatrix` bound in
+  `_plane_stage_type` at `src/sliced/frames.jl:144` passes all tests.
+- **evidence:** mutating `T, A <: AbstractMatrix, W` to `T, A, W` at `src/sliced/frames.jl:144`
+  survives `test/sliced/frames.jl`.
+- **kind:** missing test
+- **found:** 2026-12-04; the scenario *the plane of a 2D-2V remap* of the requirement *The position
+  plane of 2D-2V frames*
 
 ## Common
 
@@ -823,7 +879,7 @@
 
 ## Manual
 
-### K53 · The empty-cell count of the clustering example counts markers outside its grid
+### K55 · The empty-cell count of the clustering example counts markers outside its grid
 
 - **location:** `docs/src/background.md:98`
 - **problem:** `empty_cells` subtracts from `16^2` the number of distinct cells over all markers,
