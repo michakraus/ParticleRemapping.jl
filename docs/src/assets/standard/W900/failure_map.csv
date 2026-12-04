@@ -1,11 +1,11 @@
-# benchmark 2026-12-01 julia 1.13.4 ParticleRemapping 0.1.0 VlasovMethods 0.5.1 subset full
+# benchmark 2026-12-04 julia 1.13.4 ParticleRemapping 0.1.0 VlasovMethods 0.5.1 subset full
 family,key,variant,case,seeds,rung,strength,class
-W,projection,positive,N=900 V=2.5,0,2.5,0.1658290705530362,outside
-W,projection,positive,N=900 V=2.5,0:4,0.0,0.12809839833294742,fit
+W,projection,positive,N=900 V=2.5,0,0.0,0.1632993161855452,evenness
+W,projection,positive,N=900 V=2.5,0:4,0.0,0.12809839833294742,evenness
 W,projection,represented,N=900 V=2.5,0,1.25,0.13812091629256554,throws
 W,projection,represented,N=900 V=2.5,0:4,0.0,0.12809839833294742,throws
-W,nonseparable,positive,N=900 V=2.5,0,0.0,0.1632993161855452,fit
-W,nonseparable,positive,N=900 V=2.5,0:4,0.0,0.12809839833294742,fit
+W,nonseparable,positive,N=900 V=2.5,0,1.25,0.13812091629256554,evenness
+W,nonseparable,positive,N=900 V=2.5,0:4,0.0,0.12809839833294742,evenness
 W,nonseparable,represented,N=900 V=2.5,0,1.25,0.13812091629256554,throws
 W,nonseparable,represented,N=900 V=2.5,0:4,0.0,0.12809839833294742,throws
 W,spline,positive,N=900 V=2.5,0,1.25,0.13812091629256554,throws
@@ -24,12 +24,12 @@ W,grid_exact,positive,N=900 V=2.5,0,,,pass
 W,grid_exact,positive,N=900 V=2.5,0:4,,,pass
 W,grid_exact,represented,N=900 V=2.5,0,,,pass
 W,grid_exact,represented,N=900 V=2.5,0:4,,,pass
-W,projection,positive,N=900 V=3.0,0,2.5,0.17071824521491075,outside
-W,projection,positive,N=900 V=3.0,0:4,2.5,0.1805988776387409,outside
+W,projection,positive,N=900 V=3.0,0,0.0,0.07692307692307693,evenness
+W,projection,positive,N=900 V=3.0,0:4,0.0,0.05427172735711137,evenness
 W,projection,represented,N=900 V=3.0,0,0.0,0.07692307692307693,throws
 W,projection,represented,N=900 V=3.0,0:4,0.0,0.05427172735711137,throws
-W,nonseparable,positive,N=900 V=3.0,0,0.0,0.07692307692307693,fit
-W,nonseparable,positive,N=900 V=3.0,0:4,0.0,0.05427172735711137,fit
+W,nonseparable,positive,N=900 V=3.0,0,2.5,0.17071824521491075,outside
+W,nonseparable,positive,N=900 V=3.0,0:4,2.5,0.1805988776387409,outside
 W,nonseparable,represented,N=900 V=3.0,0,0.0,0.07692307692307693,throws
 W,nonseparable,represented,N=900 V=3.0,0:4,0.0,0.05427172735711137,throws
 W,spline,positive,N=900 V=3.0,0,0.0,0.07692307692307693,throws
@@ -52,8 +52,8 @@ W,projection,positive,N=900 V=3.5,0,2.5,0.1641682658499965,outside
 W,projection,positive,N=900 V=3.5,0:4,0.0,0.042453563058653915,fit
 W,projection,represented,N=900 V=3.5,0,0.0,0.06666666666666667,throws
 W,projection,represented,N=900 V=3.5,0:4,0.0,0.042453563058653915,throws
-W,nonseparable,positive,N=900 V=3.5,0,0.0,0.06666666666666667,fit
-W,nonseparable,positive,N=900 V=3.5,0:4,0.0,0.042453563058653915,fit
+W,nonseparable,positive,N=900 V=3.5,0,2.5,0.1641682658499965,outside
+W,nonseparable,positive,N=900 V=3.5,0:4,2.5,0.18961003605103646,outside
 W,nonseparable,represented,N=900 V=3.5,0,0.0,0.06666666666666667,throws
 W,nonseparable,represented,N=900 V=3.5,0:4,0.0,0.042453563058653915,throws
 W,spline,positive,N=900 V=3.5,0,0.0,0.06666666666666667,throws
@@ -72,12 +72,12 @@ W,grid_exact,positive,N=900 V=3.5,0,,,pass
 W,grid_exact,positive,N=900 V=3.5,0:4,,,pass
 W,grid_exact,represented,N=900 V=3.5,0,,,pass
 W,grid_exact,represented,N=900 V=3.5,0:4,,,pass
-W,projection,positive,N=900 V=4.0,0,5.0,0.20660464898276532,outside
+W,projection,positive,N=900 V=4.0,0,2.5,0.21590769767193896,outside
 W,projection,positive,N=900 V=4.0,0:4,0.0,0.15424072149310275,fit
 W,projection,represented,N=900 V=4.0,0,1.25,0.17473890433999342,throws
 W,projection,represented,N=900 V=4.0,0:4,0.0,0.15424072149310275,throws
-W,nonseparable,positive,N=900 V=4.0,0,0.0,0.2,fit
-W,nonseparable,positive,N=900 V=4.0,0:4,0.0,0.15424072149310275,fit
+W,nonseparable,positive,N=900 V=4.0,0,5.0,0.20660464898276532,outside
+W,nonseparable,positive,N=900 V=4.0,0:4,5.0,0.21452680583136036,outside
 W,nonseparable,represented,N=900 V=4.0,0,1.25,0.17473890433999342,throws
 W,nonseparable,represented,N=900 V=4.0,0:4,0.0,0.15424072149310275,throws
 W,spline,positive,N=900 V=4.0,0,1.25,0.17473890433999342,throws

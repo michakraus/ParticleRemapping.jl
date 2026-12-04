@@ -18,8 +18,10 @@ mechanism of its construction, and links to its section here.
 weights ``\propto f_0(x, v)`` (``\sum w = 1``, ``m = 1.2``), pushed by 100 drift–kick–drift steps
 of ``\Delta t = 0.05`` through the two-wave field of the
 [long run](@ref standard-long-time) to ``T = 5``, at the default seed 0 on the box ``L = 2\pi``,
-``V = 3``. ``T_b = 5`` is the latest rung of the wave ladder at which every construction except
-the spline-projection redistribution passes on the box ``V = 3`` at each of the seeds 0 to 4
+``V = 3``. At seed 0 on the box ``V = 3``, every construction except the spline-projection
+redistribution passes at ``T = 5`` (``T_b = 25`` at seed 0); across the seeds 0 to 4, no rung
+qualifies on any box, and ``T = 5`` is the rung on ``V = 3`` with the fewest failing constructions
+— only the non-separable stages fail, at 3 of 5 seeds
 ([results of the benchmark](@ref standard-results)). The positions lie in ``[-\pi, \pi)``.
 
 ```@example basic
@@ -182,7 +184,7 @@ nothing # hide
 
 ## The measures
 
-The summary line of each construction on its case, from the run of 2026-12-01, Julia 1.13.4,
+The summary line of each construction on its case, from the run of 2026-12-04, Julia 1.13.4,
 ParticleRemapping 0.1.0 and VlasovMethods 0.5.1 ([results of the benchmark](@ref standard-results)),
 with the positive density on the box ``V = 3`` at ``T = 5``: the class at seed 0, the number of
 the seeds 0 to 4 that fail, the number of markers outside the box after the remap at seed 0, the
@@ -193,8 +195,8 @@ spline-projection redistribution runs on 16 markers, every other construction on
 
 | construction | markers | class | failing seeds | outside | largest ``\lvert v \rvert`` | relative standard deviation |
 |:--|:--|:--|:--|:--|:--|:--|
-| kick–drift projection | 144 | `pass` | 0 of 5 | 0 | 2.22 (2.12–2.25) | 0.91245 (0.91–1.04) |
-| non-separable stages | 144 | `pass` | 0 of 5 | 0 | 2.46 (2.06–2.94) | 0.9934 (0.993–1.086) |
+| kick–drift projection | 144 | `pass` | 0 of 5 | 0 | 2.37 (2.13–2.37) | 0.9385 (0.94–1.07) |
+| non-separable stages | 144 | `pass` | 3 of 5 | 0 | 2.42 (2.0–3.1) | 1.04 (1.04–1.16) |
 | spline-projection redistribution | 16 | `pass` | 0 of 5 | 0 | 1.754 (1.65–2.09) | 2.456 (2.29–2.46) |
 | gauge rezoning | 144 | `pass` | 0 of 5 | 0 | 2.22 (2.06–2.34) | 1.02 (1.02–1.14) |
 | canonical transport | 144 | `pass` | 0 of 5 | 0 | 2.38 (2.32–2.53) | 0.750 (0.72–0.86) |

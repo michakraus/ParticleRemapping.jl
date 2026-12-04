@@ -10,7 +10,7 @@ The [standard experiments](@ref standard-experiments) with the spline-projection
 `wave_case(; N = 900, T = 25)`, and the long run at the sizes 16 and 144 of the wave ladder,
 each on the box of the case. The method is that of
 [`case_method`](@ref ParticleRemapping.case_method) for the case. The numbers are those of the run
-of 2026-12-01, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1
+of 2026-12-04, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1
 ([results of the benchmark](@ref standard-results)): the value at the default seed, and in
 parentheses the range over the five seeds of the case. The class of each row is that of the
 [failure map](@ref standard-failure-map). The [comparison](@ref comparison-standard) sets the
