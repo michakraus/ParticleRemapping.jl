@@ -736,7 +736,7 @@ function check_tex_benchmark_sync(raw_tex::AbstractString, note_name::AbstractSt
     end
 
     # Check `% sync-check: <table> k=v ... col=<col> quoted=<val>` directives
-    csv_cache = Dict{String, NamedTuple}()
+    csv_cache = Dict{String, Vector{Dict{String, String}}}()
     for line in split(raw, '\n')
         m = match(r"%\s*sync-check:\s*(.+)$", line)
         m === nothing && continue
@@ -781,10 +781,10 @@ function check_tex_benchmark_sync(raw_tex::AbstractString, note_name::AbstractSt
                 "$note_name: % sync-check references missing CSV '$table_rel'")
             continue
         end
-        tbl = get!(csv_cache, table_rel) do
-            _read_benchmark_csv(csv_path)
+        rows = get!(csv_cache, table_rel) do
+            _read_benchmark_csv(csv_path).rows
         end
-        matched = filter(r -> all(get(r, k, nothing) == v for (k, v) in selector), tbl.rows)
+        matched = filter(r -> all(get(r, k, nothing) == v for (k, v) in selector), rows)
         if length(matched) != 1
             push!(mismatches,
                 "$note_name: % sync-check selector for '$table_rel' matched $(length(matched)) rows (expected 1)")
