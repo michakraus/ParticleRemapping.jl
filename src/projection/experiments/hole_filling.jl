@@ -65,14 +65,17 @@ end
         variants = (:weight_dependent, :control_A, :control_B, :non_separable, :control_C),
         problem = hole_filling_problem(; hole_x), projection = HatProjection(32, 33),
         moser_steps = 40, ncharge = 32, β = 1e-3, maxit = 40, solver = :gauss_newton,
-        seed = nothing, targets = nothing, verbose = false)
+        seed = nothing, targets = nothing, nξ = nothing, nv = nothing, nw = nothing,
+        nℓ = nothing, stages = nothing, verbose = false)
 
 The hole-filling experiment: the targets of the markers of `problem` ([`projection_targets`](@ref),
 with the target weights `c f` for `weights = :exact` or from the lumped projection for
 `weights = :projected`), then for each variant ([`hole_remap_method`](@ref), with `solver` and
 `seed`) the fit, the map, the reweighting with the target weights and the charge-conserving
 reweighting on `ncharge` periodic cubic B-splines against the grid charge `ρ0` of the markers
-before the map. Precomputed `targets`, a `NamedTuple` `(; x, v, w)` as `projection_targets`
+before the map. Optional `nξ`, `nv`, `nw` (kick–drift variants), `nℓ` (non-separable variants)
+and `stages` override the default spline resolution of [`KickDriftRemap`](@ref) and
+[`NonSeparableRemap`](@ref). Precomputed `targets`, a `NamedTuple` `(; x, v, w)` as `projection_targets`
 returns it, replace its call, and `weights` then has no effect; `projection` still enters the
 diagnostics. With `verbose = true` one line per variant, with the return code of its fit, is
 printed while the experiment runs.
@@ -93,7 +96,8 @@ function hole_filling_experiment(; hole_x = π, weights::Symbol = :exact,
         variants = (:weight_dependent, :control_A, :control_B, :non_separable, :control_C),
         problem = hole_filling_problem(; hole_x), projection = HatProjection(32, 33),
         moser_steps = 40, ncharge = 32, β = 1e-3, maxit = 40, solver = :gauss_newton,
-        seed = nothing, targets = nothing, verbose = false)
+        seed = nothing, targets = nothing, nξ = nothing, nv = nothing, nw = nothing,
+        nℓ = nothing, stages = nothing, verbose = false)
     prob = problem
     L, V, m = prob.L, prob.V, prob.m
     density = weights === :exact ? (xs, vs) -> prob.density.(xs, vs) : nothing
@@ -116,9 +120,15 @@ function hole_filling_experiment(; hole_x = π, weights::Symbol = :exact,
             diagnostics_charge = _hole_diagnostics(prob, projection, X, vc))
     end
     results = Dict{Symbol, Any}(:θ0 => charge_conserving(prob.x0, prob.p0))
-    method_kwargs = (; L, V, projection, moser_steps, β, maxit, solver, seed)
+    common_kwargs = (; L, V, projection, moser_steps, β, maxit, solver, seed)
+    nξ === nothing || (common_kwargs = merge(common_kwargs, (; nξ)))
+    nv === nothing || (common_kwargs = merge(common_kwargs, (; nv)))
+    stages === nothing || (common_kwargs = merge(common_kwargs, (; stages)))
+    kd_kwargs = nw === nothing ? common_kwargs : merge(common_kwargs, (; nw))
+    ns_kwargs = nℓ === nothing ? common_kwargs : merge(common_kwargs, (; nℓ))
     for variant in variants
-        method = hole_remap_method(variant; method_kwargs...)
+        kw = variant in (:weight_dependent, :control_A, :control_B) ? kd_kwargs : ns_kwargs
+        method = hole_remap_method(variant; kw...)
         res = remap(method, prob.markers; targets)
         i = res.info
         r = (;

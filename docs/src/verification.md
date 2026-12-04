@@ -23,18 +23,22 @@ numbers of the notes and scripts that the package does not reproduce.
 From the package root:
 
 ```
-julia --startup-file=no --project=test test/runtests.jl              # all test files
-julia --startup-file=no --project=test test/runtests.jl core         # without the slow files
-julia --startup-file=no --project=test test/runtests.jl slow         # the three slow files
+julia --startup-file=no --project=test test/runtests.jl              # all test groups (parallel)
+julia --startup-file=no --project=test test/runtests.jl core         # fast unit and functional tests
+julia --startup-file=no --project=test test/runtests.jl quality      # Aqua and explicit imports
+julia --startup-file=no --project=test test/runtests.jl slow         # algorithm figures and standard checks
 julia --startup-file=no --project=test test/<construction>/<file>.jl # one test file
 julia --startup-file=no --project=scripts scripts/<construction>/<file>.jl
 ```
 
-`test/runtests.jl` runs every file in a `@safetestset` of its own. The group `slow` holds the two
-experiments of the Hamiltonian particle projection, `test/projection/experiments/hole_filling.jl`
-and `test/projection/experiments/dlra_weights.jl`, and the standard experiments,
-`test/standard.jl`, and runs in about 21 minutes; the group `core` holds every other file and runs
-in about 5 minutes.
+`test/runtests.jl` runs every file in its own worker process through `ParallelTestRunner`, split
+across the three CI groups in `test/ci-groups.toml` (`groups = ["core", "quality", "slow"]`,
+`split = true`, `once = ["quality"]`). The group `core` holds the fast unit, invariance,
+conservation, and reduced-size functional experiment tests (each under 60 s); `quality` holds
+`Aqua` and `ExplicitImports`; `slow` holds `test/algorithm_figures.jl`, `test/standard.jl`, and
+the four standard-benchmark driver and table checks. Full-resolution simulations that verify every
+published table number (`scripts/projection/hole_filling.jl`, `scripts/projection/dlra_weights.jl`,
+`scripts/standard/benchmark.jl`) run as standalone scripts under `scripts/`.
 
 A cold run of both groups with Julia 1.13.4 (aarch64) passes every check:
 

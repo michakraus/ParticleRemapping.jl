@@ -64,11 +64,11 @@ julia --startup-file=no --project=test test/runtests.jl core
 julia --startup-file=no --project=docs docs/make.jl
 ```
 
-The test group `core` runs in about 5 minutes. The group `slow` holds the two experiments of the
-Hamiltonian particle projection and the standard experiments, and runs in about 21 minutes. Each
-construction has scripts in `scripts/<construction>/` that print the numbers of its chapter next
-to the values of its source note and check them, and a `make_figures.jl` that writes figures and
-animations to `results/<construction>/`. Run them with `--project=scripts`.
+`test/runtests.jl` runs in parallel through `ParallelTestRunner` in three CI groups (`test/ci-groups.toml`):
+`core` (unit, invariance, conservation, and reduced-size functional experiment tests), `quality`
+(Aqua and explicit imports), and `slow` (algorithm figures and standard-benchmark checks). Full-resolution
+simulations that reproduce every published table and figure live in `scripts/<construction>/` and
+`scripts/standard/` and run with `--project=scripts`.
 
 ## The manual
 
