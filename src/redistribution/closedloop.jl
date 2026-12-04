@@ -120,12 +120,26 @@ end
     cotangent_lift_modes(q, p, M) -> (Ψ, ∂qΨ, ∂pΨ)
 
 The `M` translation-invariant cotangent-lift generators
-`Ψ_k(q, p) = −N⁻¹ Σ_{a,b} (p_a − p_b) sin(k (q_a − q_b))`, `k = 1, …, M` (repulsive kernels with
-`∇ψ_k(Δq) = sin(k Δq)`), and their `N × M` gradient matrices.
+`Ψ_k(q, p) = N⁻¹ Σ_{a,b} (p_a − p_b) sin(k (q_a − q_b))`, `k = 1, …, M`, and their `N × M`
+gradient matrices. Each mode arises from the even repulsive pairwise kernel
+`ψ_k(Δq) = k⁻¹ cos(k Δq)` whose gradient `∇ψ_k(Δq) = −sin(k Δq)` is odd:
+`−∇ψ_k(Δq) = sin(k Δq)` pushes nearby markers apart when `θ_k > 0`, while the oddness of
+`∇ψ_k` gives `Σ_a ∂q_a Ψ_k = 0` and `Σ_a ∂p_a Ψ_k = 0` (translation invariance and momentum
+conservation).
+
+Throws `DimensionMismatch` if `length(q) != length(p)`, and `ArgumentError` if `q` is empty,
+`M < 0`, or `q` or `p` does not have 1-based indexing.
 """
 function cotangent_lift_modes(q::AbstractVector, p::AbstractVector, M::Integer)
+    length(q) == length(p) ||
+        throw(DimensionMismatch(
+            "cotangent_lift_modes: q has length $(length(q)), p has length $(length(p))"))
+    isempty(q) && throw(ArgumentError("cotangent_lift_modes: q and p must be non-empty"))
+    M >= 0 || throw(ArgumentError("cotangent_lift_modes: M must be non-negative, got $M"))
+    Base.require_one_based_indexing(q, p)
     n = length(q)
-    T = promote_type(eltype(q), eltype(p))
+    T = float(promote_type(eltype(q), eltype(p)))
+    inv_n = one(T) / n
     vals = zeros(T, M)
     dq_mat = zeros(T, n, M)
     dp_mat = zeros(T, n, M)
@@ -134,11 +148,11 @@ function cotangent_lift_modes(q::AbstractVector, p::AbstractVector, M::Integer)
 
             s = sin(k * (q[a] - q[b]))
             c = cos(k * (q[a] - q[b]))
-            vals[k] += -(1 / n) * (p[a] - p[b]) * s
-            g_q = -(1 / n) * (p[a] - p[b]) * k * c
+            vals[k] += inv_n * (p[a] - p[b]) * s
+            g_q = inv_n * (p[a] - p[b]) * k * c
             dq_mat[a, k] += g_q
             dq_mat[b, k] -= g_q
-            g_p = -(1 / n) * s
+            g_p = inv_n * s
             dp_mat[a, k] += g_p
             dp_mat[b, k] -= g_p
         end
