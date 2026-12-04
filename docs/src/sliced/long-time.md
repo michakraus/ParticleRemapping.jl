@@ -58,13 +58,14 @@ nothing # hide
 `scripts/sliced/long_time_experiment.jl` runs the same remap with other parameters. Columns:
 empty cells, fewest and most markers per cell and relative std after the remap; the ``L^2``
 difference; the smallest eigenvalues ``\lambda_q``, ``\lambda_p`` of the two Hessians; the largest
-distance of ``\hat{x}`` and of ``\bar{x}`` from the anchors (the fields `q̂`, `q̄` and `q_anc`);
-the largest ``|\bar{v}|``.
+distance of ``\hat{x}`` (`info.q̂`) and of the final positions ``\bar{x}`` (`after.x`, equal to
+`info.q̄` with the squeeze and `info.q̂` without it) from the anchors (`q_anc`); the largest
+``|\bar{v}|``.
 
 | variant | empty | min | max | rstd | ``L^2`` | ``\lambda_q`` | ``\lambda_p`` | ``\lvert\hat{x} - x^{\mathrm{anc}}\rvert`` | ``\lvert\bar{x} - x^{\mathrm{anc}}\rvert`` | ``\lvert\bar{v}\rvert`` |
 |:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
 | defaults | 0 | 1 | 15 | 0.367 | 0.104 | 0.2226 | 0.2187 | 0.361 | 3.46 | 2.87 |
-| no squeeze (control) | 3 | 0 | 18 | 0.740 | 0.337 | 0.2226 | 0.2187 | 0.361 | 3.46 | 31.9 |
+| no squeeze (control) | 3 | 0 | 18 | 0.740 | 0.337 | 0.2226 | 0.2187 | 0.361 | 0.361 | 31.9 |
 | ``\beta_{\mathrm{mean}} = \beta_{\mathrm{intra}} = 0.88`` | 0 | 3 | 18 | 0.337 | 0.096 | 0.1200 | 0.1200 | 0.921 | 13.2 | 2.88 |
 | ``\varepsilon`` = 0.1 spacings | 1 | 0 | 17 | 0.398 | 0.097 | 0.2200 | 0.2000 | 0.559 | 2.48 | 2.74 |
 | ``\varepsilon`` = 0.5 spacings | 1 | 0 | 16 | 0.369 | 0.096 | 0.2202 | 0.2006 | 0.438 | 1.98 | 2.72 |

@@ -70,6 +70,98 @@ end
     @test vl.θ ≈ [0.06, 0.03, 0.015] .+ Ψ ./ 2 rtol = 1e-14
 end
 
+@testset "cotangent_lift_modes: repulsion, AD gradients, parity and edges" begin
+    # Two nearby markers: repulsive sign gives dp_mat[1, 1] < 0 < dp_mat[2, 1] and increases separation
+    q2 = [0.5, 0.9]
+    p2 = [0.0, 0.0]
+    vals2, dq2, dp2 = cotangent_lift_modes(q2, p2, 1)
+    @test vals2 == [0.0]
+    @test iszero(dq2)
+    @test dp2[1, 1] < 0 < dp2[2, 1]
+    @test isapprox(dp2[1, 1], sin(q2[1] - q2[2]); rtol = 8 * eps())
+    @test isapprox(dp2[2, 1], sin(q2[2] - q2[1]); rtol = 8 * eps())
+    vl2 = variational_closed_loop(vcat(q2, p2); θ0 = [0.06], κ = 2.0)
+    @test vl2.z[2] - vl2.z[1] > (q2[2] - q2[1]) + 0.04
+    DΦ2, _ = vl2.jacobians
+    J2 = canonical_J(2)
+    @test norm(transpose(DΦ2) * J2 * DΦ2 - J2) < 1e-12
+    @test abs(sum(vl2.z[3:4]) - sum(p2)) < 1e-15
+
+    # Closed-form sign, AD gradients and even-kernel translation invariance on the 4-marker state
+    q = z[1:n]
+    p = z[(n + 1):(2n)]
+    vals, dq_mat, dp_mat = cotangent_lift_modes(q, p, 3)
+    vals_ref = [(1 / n) *
+                sum((p[a] - p[b]) * sin(k * (q[a] - q[b])) for a in 1:n, b in 1:n)
+                for k in 1:3]
+    @test isapprox(vals, vals_ref; rtol = 8 * eps())
+    J_ad = ForwardDiff.jacobian(
+        y -> cotangent_lift_modes(y[1:n], y[(n + 1):(2n)], 3)[1], z)
+    @test maximum(abs, dq_mat .- transpose(J_ad[:, 1:n])) < 1e-14
+    @test maximum(abs, dp_mat .- transpose(J_ad[:, (n + 1):(2n)])) < 1e-14
+    @test maximum(abs, sum(dq_mat; dims = 1)) < 1e-14
+    @test maximum(abs, sum(dp_mat; dims = 1)) < 1e-14
+    vals_s, dq_s, dp_s = cotangent_lift_modes(q .+ 0.73, p, 3)
+    @test maximum(abs, vals_s .- vals) < 1e-14
+    @test maximum(abs, dq_s .- dq_mat) < 1e-14
+    @test maximum(abs, dp_s .- dp_mat) < 1e-14
+
+    # Coincident markers: sin(0) == 0 gives vals == 0 and dp_mat == 0 identically
+    vc, dqc, dpc = cotangent_lift_modes([1.2, 1.2], [0.3, -0.5], 3)
+    @test iszero(vc)
+    @test iszero(dpc)
+    Jc_ad = ForwardDiff.jacobian(
+        y -> cotangent_lift_modes(y[1:2], y[3:4], 3)[1], [1.2, 1.2, 0.3, -0.5])
+    @test maximum(abs, dqc .- transpose(Jc_ad[:, 1:2])) < 1e-14
+
+    # Generic precision: Float32, BigFloat, Int and mixed Float32/Float64
+    v32, dq32, dp32 = cotangent_lift_modes(Float32.(q), Float32.(p), 3)
+    @test eltype(v32) === Float32 && eltype(dq32) === Float32 && eltype(dp32) === Float32
+    @test isapprox(v32, Float32.(vals); rtol = 16 * eps(Float32))
+    @test isapprox(dq32, Float32.(dq_mat); rtol = 16 * eps(Float32))
+    @test isapprox(dp32, Float32.(dp_mat); rtol = 16 * eps(Float32))
+    vbig, dqbig, dpbig = cotangent_lift_modes(BigFloat.(q), BigFloat.(p), 2)
+    @test eltype(vbig) === BigFloat && eltype(dqbig) === BigFloat &&
+          eltype(dpbig) === BigFloat
+    @test maximum(abs, vbig .- vals[1:2]) < 1e-14
+    # Non-power-of-two N = 3 checks full BigFloat accuracy of 1/N
+    q3b = BigFloat[0, 1, 3]
+    p3b = BigFloat[0, 1, 2]
+    v3b, _, _ = cotangent_lift_modes(q3b, p3b, 1)
+    v3b_ref = (one(BigFloat) / 3) *
+              sum((p3b[a] - p3b[b]) * sin(q3b[a] - q3b[b]) for a in 1:3, b in 1:3)
+    @test abs(v3b_ref) > 0.1
+    @test isapprox(v3b[1], v3b_ref; rtol = 16 * eps(BigFloat))
+    vint, dqint, dpint = cotangent_lift_modes([0, 1], [1, 2], 1)
+    @test eltype(vint) === Float64 && eltype(dqint) === Float64 &&
+          eltype(dpint) === Float64
+    @test isapprox(vint[1], sin(1.0); rtol = 8 * eps())
+    vmix, dqmix, dpmix = cotangent_lift_modes(Float32.(q), p, 2)
+    @test eltype(vmix) === Float64 && eltype(dqmix) === Float64 &&
+          eltype(dpmix) === Float64
+    @test isapprox(vmix, vals[1:2]; rtol = 16 * eps(Float32))
+    @test isapprox(dqmix, dq_mat[:, 1:2]; rtol = 16 * eps(Float32))
+    @test isapprox(dpmix, dp_mat[:, 1:2]; rtol = 16 * eps(Float32))
+
+    # Edge cases and input guards
+    v0, dq0, dp0 = cotangent_lift_modes(q, p, 0)
+    @test isempty(v0) && size(dq0) == (n, 0) && size(dp0) == (n, 0)
+    @test_throws r"^ArgumentError: cotangent_lift_modes: M must be non-negative" cotangent_lift_modes(
+        q, p, -1)
+    @test_throws r"^DimensionMismatch: cotangent_lift_modes: q has length 2, p has length 3" cotangent_lift_modes(
+        [0.5, 0.9], [0.0, 0.0, 0.0], 1)
+    @test_throws r"^DimensionMismatch: cotangent_lift_modes: q has length 3, p has length 2" cotangent_lift_modes(
+        [0.5, 0.9, 1.2], [0.0, 0.0], 1)
+    @test_throws r"^ArgumentError: cotangent_lift_modes: q and p must be non-empty" cotangent_lift_modes(
+        Float64[], Float64[], 1)
+    @test_throws r"^ArgumentError: cotangent_lift_modes: q and p must be non-empty" cotangent_lift_modes(
+        Float64[], Float64[], 0)
+    @test_throws r"^ArgumentError: offset arrays are not supported" cotangent_lift_modes(
+        Base.IdentityUnitRange(0:1), [0.0, 0.0], 1)
+    @test_throws r"^ArgumentError: offset arrays are not supported" cotangent_lift_modes(
+        [0.5, 0.9], Base.IdentityUnitRange(0:1), 1)
+end
+
 @testset "Corollary (i): positions reset onto a fixed grid" begin
     q_grid = collect(range(0, 2π; length = n + 1)[1:n])
     D = [zeros(n, 2n); zeros(n, n) I(n)]

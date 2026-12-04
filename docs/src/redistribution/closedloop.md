@@ -41,7 +41,7 @@ two closed loops.
     (p_a - p_b) \cdot \nabla\psi_m(x_a - x_b) , \qquad
     \mathcal{V}(\theta) = \frac{\kappa}{2} \| \theta - \theta_0 \|_2^2 ,
     ```
-    where ``\psi_m`` are repulsive kernels and ``\theta_{0,m} > 0``. At leading order
+    where ``\psi_m`` are even repulsive kernels and ``\theta_{0,m} > 0``. At leading order
     ``\dot{x}_a \approx -\tfrac{2}{N} \sum_{m,b} \theta_{0,m} \nabla\psi_m(x_a - x_b)`` drives a
     repulsive gradient flow on ``x``, while the conjugate update
     ``\dot{p}_a = -\nabla_{x_a} H_{\mathrm{var}}`` and the stationarity closure
@@ -72,7 +72,8 @@ admissible number.
    solution of the midpoint parameter system ([`target_matching_parameters`](@ref)). The map is
    one midpoint step with ``\Theta(z)``.
 2. *Variational closure* ([`variational_closed_loop`](@ref)): one midpoint step of
-   ``H_{\mathrm{var}}`` with the three modes ``\nabla\psi_k(\Delta x) = \sin(k \Delta x)``
+   ``H_{\mathrm{var}}`` with the three even repulsive modes
+   ``\psi_m(\Delta x) = m^{-1}\cos(m \Delta x)``, so ``-\nabla\psi_m(\Delta x) = \sin(m \Delta x)``
    ([`cotangent_lift_modes`](@ref)), ``\theta_0 = (0.06, 0.03, 0.015)`` and ``\kappa = 2``,
    solved by Newton's method jointly with the closure.
 
@@ -105,7 +106,7 @@ The script `scripts/redistribution/verify_symplectic_redistribution.jl` gives a 
 identity of ``3.6 \cdot 10^{-15}`` with the exact Jacobians and ``6.0 \cdot 10^{-10}`` with
 fourth-order differences (the bound is ``10^{-8}``), and for the symplectic Euler version of
 Control E a defect of ``0.395`` and a relative error of ``1.7 \cdot 10^{-15}``. The variational
-closure has ``\|D\Theta\| = 1.04`` and a closed-loop defect of ``6.5 \cdot 10^{-16}`` with the
-exact Jacobian; with fourth-order differences the defect is ``5.3 \cdot 10^{-10}``, the round-off
+closure has ``\|D\Theta\| = 1.01`` and a closed-loop defect of ``6.4 \cdot 10^{-16}`` with the
+exact Jacobian; with fourth-order differences the defect is ``2.4 \cdot 10^{-10}``, the round-off
 of the differences. [The verification](@ref rd-verification) compares these numbers with the
 bounds of the sources.

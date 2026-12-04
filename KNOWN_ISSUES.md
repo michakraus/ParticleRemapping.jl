@@ -175,6 +175,93 @@
 - **found:** 2026-11-29; the perturbation probe of the quoting rule on the pages of the
   standard benchmark
 
+### K67 · `cotangent_lift_modes` evaluates element differences and trig calls in the input types rather than `T`
+
+- **location:** `src/redistribution/closedloop.jl:149-155`
+- **problem:** `cotangent_lift_modes` computes `q[a] - q[b]`, `sin`/`cos` and `p[a] - p[b]` in the
+  input element types before multiplying by `inv_n::T`, so mixed-precision arguments lose precision
+  or overflow in the narrower type and extreme signed integers wrap in `q[a] - q[b]`.
+- **evidence:** on Julia 1.13.4:
+  `cotangent_lift_modes(Float32[0.5, 1.0], Float64[1.0, 2.0], 1)[1]` differs from
+  `cotangent_lift_modes(Float64[0.5, 1.0], Float64[1.0, 2.0], 1)[1]` by `1.09e-8`;
+  `cotangent_lift_modes([0, 1], BigFloat[1, 2], 1)[1][1]` differs from `sin(BigFloat(1))` by
+  `1.78e-18`; `cotangent_lift_modes(Float64[0.5, 0.9], Float32[2.0f38, -2.0f38], 1)[1]` returns
+  `[-Inf]`; `cotangent_lift_modes([typemax(Int), -1], [1, 2], 1)[1]` wraps to `[0.0]` where
+  `BigInt` inputs give `[-0.9999303766734422]`.
+- **kind:** found late
+- **found:** 2026-12-04; the formula of the requirement *Repulsive `cotangent_lift_modes` and
+  even-kernel docstring*
+
+### K68 · `cotangent_lift_modes` overflows near `floatmax(T)` and underflows subnormal `p` before scaling
+
+- **location:** `src/redistribution/closedloop.jl:149-155`
+- **problem:** `cotangent_lift_modes` forms `(p[a] - p[b])`, `inv_n * (p[a] - p[b]) * k` and
+  `k * (q[a] - q[b])` without power-of-two scaling, so extreme `p` overflows to `±Inf` before
+  `* c` or `* inv_n`, subnormal `p` underflows in `inv_n * (p[a] - p[b])` before `* k * c`, and
+  `q` near `floatmax(T)` overflows `k * (q[a] - q[b])` to `Inf` and throws `DomainError` in `sin`.
+- **evidence:** on Julia 1.13.4:
+  `cotangent_lift_modes([0.0, acos(0.1) / 5], [floatmax(Float64) / 2, 0.0], 5)[2][1, 5]` returns
+  `Inf`; `cotangent_lift_modes([0.0, acos(0.5)], [0.7 * floatmax(Float64), -0.7 * floatmax(Float64)], 1)[2][1, 1]`
+  returns `Inf`; `cotangent_lift_modes([0.5, 0.9], [nextfloat(0.0), 0.0], 5)[2][1, 5]` returns
+  `0.0`; `cotangent_lift_modes([floatmax(Float64) / 2, 0.0], [0.0, 1.0], 3)` throws
+  `DomainError with Inf`.
+- **kind:** found late
+- **found:** 2026-12-04; the formula of the requirement *Repulsive `cotangent_lift_modes` and
+  even-kernel docstring*
+
+### K69 · `cotangent_lift_modes` does not guard non-finite inputs or skip self-pairs `a == b`
+
+- **location:** `src/redistribution/closedloop.jl:147-158`
+- **problem:** `cotangent_lift_modes` neither refuses non-finite `q` or `p` at entry nor documents
+  propagation, and its full `a in 1:n, b in 1:n` loop forms `(p[a] - p[a]) = Inf - Inf = NaN` on
+  self-pairs `a == b`.
+- **evidence:** on Julia 1.13.4:
+  `cotangent_lift_modes([0.5, 0.9], [Inf, 0.0], 1)` returns `vals = [NaN]` and
+  `dq = [NaN; -Inf;;]`; `cotangent_lift_modes([Inf, 0.0], [0.0, 1.0], 1)` throws
+  `DomainError with Inf`; `cotangent_lift_modes([NaN, 0.0], [0.0, 1.0], 1)[1]` returns `[NaN]`.
+- **kind:** found late
+- **found:** 2026-12-04; the decided edge guards of the requirement *Repulsive
+  `cotangent_lift_modes` and even-kernel docstring*
+
+### K70 · `variational_closed_loop` does not infer a concrete return type
+
+- **location:** `src/redistribution/closedloop.jl:184`
+- **problem:** `variational_closed_loop` returns `jacobians = nothing` or `jacobians = (DΦ, DΘ)`
+  from the runtime `Bool` keyword `jacobians`, and its Jacobian closures widen `(DΦ, DΘ)` to
+  `Tuple{Any, Any}`, so `@inferred variational_closed_loop(z)` fails.
+- **evidence:** on Julia 1.13.4 with `z = closed_loop_example().z`,
+  `Base.return_types(variational_closed_loop, (typeof(z),))` returns
+  `Any[Union{@NamedTuple{z::Vector{Float64}, θ::Vector{Float64}, jacobians::Nothing}, NamedTuple{(:z, :θ, :jacobians), <:Tuple{Vector{Float64}, Vector{Float64}, Tuple{Any, Any}}}}]`.
+- **kind:** defect
+- **found:** 2026-12-04
+
+### K71 · `test/redistribution/method.jl` draws random numbers with no fixed seed
+
+- **location:** `test/redistribution/method.jl:59`
+- **problem:** the multi-dimensional rejection testset in `test/redistribution/method.jl` builds
+  its test markers with unseeded `rand(2, 4)` calls from the global RNG.
+- **evidence:** `test-layout.jl --check` exits 1 with
+  `[seed] redistribution/method.jl draws random numbers with no fixed seed` on
+  `Markers(rand(2, 4), rand(2, 4), ones(4))` at `test/redistribution/method.jl:59`.
+- **kind:** missing test
+- **found:** 2026-12-04
+
+### K72 · `test/redistribution/closedloop.jl` checks mixed precision only in `(Float32.(q), p)` order
+
+- **location:** `test/redistribution/closedloop.jl:139-144`
+- **problem:** `test/redistribution/closedloop.jl` tests mixed `Float32`/`Float64` inputs to
+  `cotangent_lift_modes` only with `(Float32.(q), p)` and not `(q, Float32.(p))`, so replacing
+  `T = float(promote_type(eltype(q), eltype(p)))` with `T = float(eltype(p))` at
+  `src/redistribution/closedloop.jl:141` passes all tests.
+- **evidence:** mutating `T = float(promote_type(eltype(q), eltype(p)))` to
+  `T = float(eltype(p))` at `src/redistribution/closedloop.jl:141` survives
+  `test/redistribution/closedloop.jl`; `cotangent_lift_modes(q, Float32.(p), 2)` returns
+  `(Float64, Float64, Float64)` arrays matching the `Float64` reference to
+  `(2.77e-9, 3.75e-9, 0.0)`.
+- **kind:** missing test
+- **found:** 2026-12-04; the scenario *`cotangent_lift_modes` repulsion, AD gradients, parity, and
+  edge guards* of the requirement *Repulsive `cotangent_lift_modes` and even-kernel docstring*
+
 ## Projection
 
 ### K10 · The density-interpolation flow solves its Poisson problem with a dense pseudo-inverse
