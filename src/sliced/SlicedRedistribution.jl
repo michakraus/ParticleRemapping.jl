@@ -32,6 +32,7 @@ export canonical_weight_squeeze
 export kernel_density_ratio, squeeze_multipliers
 export SlicedLiftPlan, sliced_lift_plan, apply_sliced_lift, SlicedQuantileRemap
 export per_axis_sliced_lift
+export lift_frames, position_plane_frames
 export periodic_wrap, phase_quadrant_counts, phase_cell_statistics, cell_count_history,
        smoothed_density_difference
 export factorisation_pullback_experiment, pseudo_time_flow_experiment,

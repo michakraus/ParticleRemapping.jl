@@ -15,7 +15,9 @@ show_value(name, x) = (println("  ", rpad(name, 34), " ", x); flush(stdout))
     @testset "1. factorisation and pull-back on (x, v, w)" begin
         println("1. factorisation and pull-back on (x, v, w)")
         r = factorisation_pullback_experiment()
-        foreach(k -> show_number(string(k), r[k]), keys(r))
+        for k in (:err_full, :err_no_recoil, :err_on_leaf, :err_across_dw)
+            show_number(string(k), r[k])
+        end
         @test r.err_full < 1e-13
         @test r.err_no_recoil > 1e-1
         @test r.err_on_leaf < 1e-14
@@ -25,7 +27,9 @@ show_value(name, x) = (println("  ", rpad(name, 34), " ", x); flush(stdout))
     @testset "2. pseudo-time flow" begin
         println("2. pseudo-time flow with and without recoil")
         r = pseudo_time_flow_experiment()
-        foreach(k -> show_number(string(k), r[k]), keys(r))
+        for k in (:err_recoil, :err_no_recoil)
+            show_number(string(k), r[k])
+        end
         @test r.err_recoil < 1e-13
         @test r.err_no_recoil > 1e-2
         r3 = pseudo_time_flow_experiment(; iterations = 3)
@@ -50,7 +54,10 @@ show_value(name, x) = (println("  ", rpad(name, 34), " ", x); flush(stdout))
     @testset "4. composition" begin
         println("4. composition with a later flow step")
         r = composition_defect_experiment()
-        foreach(k -> show_number(string(k), r[k]), keys(r))
+        for k in (:defect, :err_formula, :err_const_w, :err_extended,
+            :err_extended_wrong_sign)
+            show_number(string(k), r[k])
+        end
         @test r.defect > 1e-2
         @test r.err_formula < 1e-14
         @test r.err_const_w < 1e-15
@@ -101,7 +108,8 @@ show_value(name, x) = (println("  ", rpad(name, 34), " ", x); flush(stdout))
         show_value("repulsion, no wall: first fold", repulsion_wall_probe(; k_w = 0.0).first_fold)
         @test r.first_fold.λ < 0
         q = rotated_frame_lift_probe()
-        show_value("one-slice lift in rotated frames", q)
+        show_value("one-slice lift in rotated frames",
+            (; q.quadrants_before, q.quadrants_after))
         @test q.quadrants_after[2] + q.quadrants_after[4] <= 2
         c = checkerboard_reweighting_control()
         show_value("reweighting at fixed p: w̄/w range", c.weight_ratio)

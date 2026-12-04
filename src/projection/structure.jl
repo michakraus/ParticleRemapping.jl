@@ -177,6 +177,39 @@ function mean_field_step_example(ex = mean_field_example(); every = 10)
     (; before = ex.Z0, after = Zn, ψ, circle, image = ψ.(circle))
 end
 
+"""
+    mean_field_step_frames(ex = mean_field_example(); s = range(0, 1; length = 31),
+        hold = 8, every = 10)
+
+Frames of one implicit-midpoint step of the mean-field example `ex` along the pseudo-time values
+`s` from 0 to 1, for [`animate_mean_field_step`](@ref). Computes the ensemble step and midpoint `M`
+once, freezes the single-particle Hamiltonian `Ψ = mean_field_single_hamiltonian(ex.h, ex.φ, M)`,
+and maps `ex.Z0` and `ex.circle[1:every:end]` by [`particle_implicit_midpoint`](@ref)`(Ψ, ζ, s τ)`
+for each `s`. Returns a vector of `(; points, boundary, label)` named tuples: `hold` copies of the
+input (`"before"`), one frame per `s` after the first (`"implicit midpoint, s = <s>"`), and `hold`
+copies of the ensemble step result with the mapped boundary at `s = 1` (`"after the step"`).
+Throws an `ArgumentError` if `s` does not run from 0 to 1.
+"""
+function mean_field_step_frames(ex = mean_field_example(); s = range(0, 1; length = 31),
+        hold::Integer = 8, every::Integer = 10)
+    (!isempty(s) && first(s) == 0 && last(s) == 1) || throw(ArgumentError(
+        "the pseudo-time values s must run from 0 to 1, got $(isempty(s) ? "empty" : extrema(s))"))
+    H = mean_field_hamiltonian(ex.h, ex.φ)
+    Zn, M = ensemble_implicit_midpoint(H, ex.Z0, ex.τ)
+    Ψ = mean_field_single_hamiltonian(ex.h, ex.φ, M)
+    circle = ex.circle[1:every:end]
+    frames = fill((; points = ex.Z0, boundary = circle, label = "before"), hold)
+    for si in s[2:end]
+        pts = particle_implicit_midpoint.(Ref(Ψ), ex.Z0, si * ex.τ)
+        bnd = particle_implicit_midpoint.(Ref(Ψ), circle, si * ex.τ)
+        push!(frames,
+            (; points = pts, boundary = bnd,
+                label = "implicit midpoint, s = $(round(si; digits = 2))"))
+    end
+    append!(frames,
+        fill((; points = Zn, boundary = frames[end].boundary, label = "after the step"), hold))
+end
+
 # ---- compressibility of a weight-dependent Hamiltonian ------------------------------------------
 
 """

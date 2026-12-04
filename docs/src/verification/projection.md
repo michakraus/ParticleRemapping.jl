@@ -32,7 +32,11 @@ The files of `test/projection/` are in the group `core` of `test/runtests.jl`; t
   below ``p_{\max}`` and none above; ``\nabla_{z_a} H = \nabla \Psi_\mu(z_a)`` and
   [one map for all markers](@ref one-map-for-all-markers) for one step of symplectic Euler and of
   the implicit midpoint rule on 274 markers, with the area of the hole unchanged and no marker in
-  its image ([holes persist](@ref holes-persist)). Cases that must fail: the bracket with the
+  its image ([holes persist](@ref holes-persist));
+  [`mean_field_step_frames`](@ref ParticleRemapping.Projection.mean_field_step_frames) along the
+  frozen single-particle Hamiltonian (frame counts, labels, midpoint displacement, end state and
+  hole boundary against `mean_field_step_example`, and the `ArgumentError` guard on `s`). Cases
+  that must fail: the bracket with the
   opposite sign and the divergence at frozen weight; ``f^d`` in place of ``f^{d-1}`` for
   ``d \geq 2``; two coincident markers of different weights under a weight-dependent Hamiltonian,
   which have no single map.

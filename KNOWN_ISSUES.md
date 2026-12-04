@@ -402,6 +402,76 @@
 - **found:** 2026-12-04; the decided normalisation formula `(sum(w) / sum(raw_w)) .* raw_w` of the
   requirement *Consistent target weights `w* ∝ f / g*_h`*
 
+### K58 · `mean_field_step_frames` does not validate interior `s`, `hold`, `every`, `Z0` or `τ`
+
+- **location:** `src/projection/structure.jl:193`
+- **problem:** `mean_field_step_frames` guards only `!isempty(s) && first(s) == 0 && last(s) == 1`,
+  so interior `s` values outside `[0, 1]` or `NaN` pass into `particle_implicit_midpoint`,
+  `every <= 0` gives an empty boundary slice, `hold < 0` throws an internal `GenericMemory` error
+  in `fill`, empty `ex.Z0` throws a reduction error, and `ex.τ = Inf` throws a `DomainError` in
+  `sincos`.
+- **evidence:** on Julia 1.13.4 with `ex = mean_field_example()`:
+  `mean_field_step_frames(ex; s = [0.0, NaN, 1.0], hold = 1)` returns non-finite points and label
+  `"implicit midpoint, s = NaN"`; `s = [0.0, -0.5, 1.0]` returns label
+  `"implicit midpoint, s = -0.5"`; `every = -1` returns 0 boundary points; `hold = -1` throws
+  `ArgumentError: invalid GenericMemory size`; empty `Z0` throws
+  `ArgumentError: reducing over an empty collection is not allowed`; `τ = Inf` throws
+  `DomainError with -Inf: sincos(x) is only defined for finite x.`.
+- **kind:** found late
+- **found:** 2026-12-04; the guard "refuse `s` that does not run from 0 to 1" of the requirement
+  *The frames of the mean-field step*
+
+### K59 · `mean_field_step_frames` slices `s[2:end]` with 1-based indexing
+
+- **location:** `src/projection/structure.jl:202`
+- **problem:** `mean_field_step_frames` iterates over `s[2:end]`, which assumes 1-based indexing on
+  `s`; for a 0-based `AbstractVector` such as `OffsetVector([0.0, 0.5, 1.0], 0:2)`, index `1`
+  (`0.5`) is silently dropped, and for a 2-element 0-based `s` with `hold = 0` `frames` is empty
+  so `frames[end].boundary` throws `BoundsError`.
+- **evidence:** on Julia 1.13.4 with a 0-based `AbstractVector` wrapping `[0.0, 0.5, 1.0]` and
+  `hold = 1`, `mean_field_step_frames` returns 3 frames with labels
+  `["before", "implicit midpoint, s = 1.0", "after the step"]` instead of 4; with `[0.0, 1.0]` and
+  `hold = 0` it throws `BoundsError: attempt to access 0-element Vector`.
+- **kind:** found late
+- **found:** 2026-12-04; the `s[2:end]` convention of the requirement *The frames of the mean-field
+  step*
+
+### K60 · `animate_mean_field_step` lacks guards for empty inputs, non-finite or extreme coordinates, and `framerate <= 0`
+
+- **location:** `ext/ParticleRemappingMakieExt/projection.jl:236`
+- **problem:** `animate_mean_field_step` reduces over `frames` and indexes `boundary` inside
+  `poly!` without empty-collection guards, computes `xmax - xmin` without scaling (overflowing to
+  `Inf` for `±floatmax` coordinates so `limits!` fails), passes `NaN` limits to Makie, and forwards
+  `framerate = 0` to `record` where ffmpeg fails with `EPIPE`.
+- **evidence:** on Julia 1.13.4 with CairoMakie 0.15.17: empty `frames` throws
+  `ArgumentError: reducing over an empty collection is not allowed`; empty `boundary` throws
+  `BoundsError: attempt to access 0-element Vector{Point{2, Float32}} at index [1]`; a `NaN` point
+  throws `ErrorException: Invalid x-limits as xlims[1] <= xlims[2] is not met for (NaN, NaN).`;
+  `[-floatmax(Float64), floatmax(Float64)]` throws `ErrorException: Invalid x-limits (-Inf, NaN)`;
+  `framerate = 0` throws `Base.IOError: write: broken pipe (EPIPE)`.
+- **kind:** found late
+- **found:** 2026-12-04; the requirement *The record of the mean-field step and the x label*
+
+### K66 · `ensemble_implicit_midpoint` and `particle_implicit_midpoint` infer `Any`, propagating into `mean_field_step_frames`
+
+- **location:** `src/projection/structure.jl:198,203-204`
+- **problem:** `ensemble_implicit_midpoint` infers `Tuple{Any, Vector}` and
+  `particle_implicit_midpoint` infers `Any`, propagating `Any` SSA values into
+  `mean_field_step_frames` (`src/projection/structure.jl:198,203-204`), although
+  `mean_field_step_frames` still infers its concrete return type
+  `Vector{@NamedTuple{points::Vector{Vector{Float64}}, boundary::Vector{Vector{Float64}}, label::String}}`.
+- **evidence:** on Julia 1.13.4 with `ex = mean_field_example()`,
+  `H = mean_field_hamiltonian(ex.h, ex.φ)`, `_, M = ensemble_implicit_midpoint(H, ex.Z0, ex.τ)`,
+  and `Ψ = mean_field_single_hamiltonian(ex.h, ex.φ, M)`:
+  `Base.return_types(ensemble_implicit_midpoint, (typeof(H), typeof(ex.Z0), typeof(ex.τ)))`
+  returns `Any[Tuple{Any, Vector}]`,
+  `Base.return_types(particle_implicit_midpoint, (typeof(Ψ), typeof(ex.Z0[1]), typeof(ex.τ)))`
+  returns `Any[Any]`, and `code_typed(mean_field_step_frames, (typeof(ex),))[1].first.ssavaluetypes`
+  contains `Any`, while `Base.return_types(mean_field_step_frames, (typeof(ex),))` returns
+  `Any[Vector{@NamedTuple{points::Vector{Vector{Float64}}, boundary::Vector{Vector{Float64}}, label::String}}]`.
+- **kind:** defect
+- **found:** 2026-12-04
+
 ## SlicedRedistribution
 
 ### K5 · The long-time sliced remap is canonical only for frozen multipliers
@@ -459,6 +529,102 @@
   `ErrorException: Can't set y limits to the same value 0.` (Julia 1.13.4, CairoMakie 0.15.17).
 - **kind:** found late
 - **found:** 2026-12-03
+
+### K56 · `lift_frames` does not validate counts, plan length, weights, mass or finite coordinates
+
+- **location:** `src/sliced/frames.jl:115`
+- **problem:** `lift_frames` guards only that `before.x` is an `AbstractVector`; negative
+  `frames_per_stage` is silently treated as `0`, negative `hold` throws an internal `GenericMemory`
+  error in `fill`, a marker length that does not match `plan` throws `BoundsError` inside the lift,
+  and zero weights, zero mass or non-finite positions propagate `NaN`/`Inf` into the returned
+  frames.
+- **evidence:** on Julia 1.13.4 with `ex = checkerboard_experiment()`:
+  `lift_frames(ex.plan, ex.before; frames_per_stage = -1, hold = 2)` returns 6 frames without error;
+  `hold = -1` throws `ArgumentError: invalid GenericMemory size`; 10 markers against the 400-marker
+  `plan` throw `BoundsError: attempt to access 10-element Vector{Float64}`; zero weights, `m = 0.0`
+  and `x[1] = Inf` all return non-finite coordinates or velocities.
+- **kind:** found late
+- **found:** 2026-12-04; the decided edge "`frames_per_stage = 0` in `lift_frames` gives the held
+  states only, as the sliced `remap_frames` does; no guard" and the requirement *The frames of the
+  sliced lifts alone*
+
+### K57 · `position_plane_frames` throws `BoundsError` on 0-based `AbstractMatrix` markers
+
+- **location:** `src/sliced/frames.jl:167`
+- **problem:** `position_plane_frames` checks `mk.x isa AbstractMatrix && size(mk.x, 1) == 2` and
+  then slices `mk.x[1, :]` and `mk.x[2, :]` with 1-based row indices, throwing `BoundsError` when
+  `mk.x` is a 0-based `AbstractMatrix`.
+- **evidence:** on Julia 1.13.4, passing `[RemapStage(Markers(x, v, ones(4)), "zb")]` with a `2 × 4`
+  0-based `AbstractMatrix` (`axes = (0:1, 0:3)`) throws `BoundsError: attempt to access 2×4 ...`.
+- **kind:** found late
+- **found:** 2026-12-04; the requirement *The position plane of 2D-2V frames*
+
+### K61 · `lift_frames` throws `MethodError` when `before` holds `SubArray` fields
+
+- **location:** `src/sliced/frames.jl:125`
+- **problem:** `lift_frames` allocates `frames = fill(RemapStage(before, _STAGE_LABELS[1]), hold)`,
+  so when `before` is constructed with `SubArray` (`view`) fields,
+  `push!(frames, RemapStage(state(q, p), label))` throws `MethodError: Cannot convert` because
+  `state(q, p)` returns `Vector`-backed `Markers`.
+- **evidence:** on Julia 1.13.4 with `ex = checkerboard_experiment()` and
+  `mk_view = Markers(view(ex.before.x, :), view(ex.before.v, :), view(ex.before.w, :), ex.before.m)`,
+  `lift_frames(ex.plan, mk_view; frames_per_stage = 2, hold = 1)` throws
+  `MethodError: Cannot convert an object of type RemapStage{Markers{Float64, Vector{Float64},
+  Vector{Float64}}} to an object of type RemapStage{Markers{Float64, SubArray{...}, SubArray{...}}}`.
+- **kind:** found late
+- **found:** 2026-12-04; the requirement *The frames of the sliced lifts alone*
+
+### K62 · `position_plane_frames` returns an `OffsetVector` on a 0-based `AbstractVector` of stages
+
+- **location:** `src/sliced/frames.jl:164`
+- **problem:** `position_plane_frames` builds its result with a typed comprehension over `frames`,
+  which preserves non-1-based axes and returns an `OffsetArrays.OffsetVector` (rather than a
+  `Vector`) when `frames` is a 0-based `AbstractVector` of `RemapStage`.
+- **evidence:** on Julia 1.13.4, passing a 1-element 0-based `AbstractVector` wrapping
+  `[RemapStage(Markers(ones(2, 4), ones(2, 4), ones(4), 1.0), "a")]` returns an
+  `OffsetArrays.OffsetVector{RemapStage{Markers{Float64, Vector{Float64}, Vector{Float64}}}, ...}`
+  with `axes = (0:0,)` (`isa Vector` is `false`).
+- **kind:** found late
+- **found:** 2026-12-04; the requirement *The position plane of 2D-2V frames*
+
+### K63 · `lift_frames` overflows or underflows `m * w` at extreme scales
+
+- **location:** `src/sliced/frames.jl:122`
+- **problem:** `lift_frames` computes `momentum(before)` (`m .* w .* v`) and `p ./ (m .* w)`
+  without scaling, so extreme mass and weight products overflow `m * w` to `Inf` (throwing
+  `ArgumentError: matrix contains Infs or NaNs` inside the lift's LU solve) and underflow `m * w`
+  to `0` (producing `Inf` velocities).
+- **evidence:** on Julia 1.13.4 with `ex = checkerboard_experiment()`:
+  `Markers(copy(ex.before.x), copy(ex.before.v), fill(1e200, length(ex.before)), 1e200)` throws
+  `ArgumentError: matrix contains Infs or NaNs`; `fill(1e-200, ...)` with `m = 1e-200`, or
+  `fill(nextfloat(0.0), ...)` with `m = 1.0`, produces `Inf` velocities in `fr[end].markers.v`.
+- **kind:** found late
+- **found:** 2026-12-04; the requirement *The frames of the sliced lifts alone*
+
+### K64 · `test/sliced/frames.jl` does not separate the `AbstractMatrix` guard from `size(mk.x, 1) == 2` in `position_plane_frames`
+
+- **location:** `test/sliced/frames.jl:235-242`
+- **problem:** `test/sliced/frames.jl` tests 1D-1V refusal in `position_plane_frames` only on the
+  100-marker `before` (whose `size(before.x, 1)` is `100`, not `2`), so dropping
+  `mk.x isa AbstractMatrix &&` at `src/sliced/frames.jl:160` passes all tests.
+- **evidence:** mutating `mk.x isa AbstractMatrix && size(mk.x, 1) == 2` to `size(mk.x, 1) == 2`
+  at `src/sliced/frames.jl:160` survives `test/sliced/frames.jl`.
+- **kind:** missing test
+- **found:** 2026-12-04; the scenario *the plane of a 2D-2V remap* of the requirement *The position
+  plane of 2D-2V frames*
+
+### K65 · `test/sliced/frames.jl` does not test an empty typed vector of 1D-1V stages in `position_plane_frames`
+
+- **location:** `test/sliced/frames.jl:185-233`
+- **problem:** `test/sliced/frames.jl` tests empty typed vectors of `2 × N` stages and
+  `RemapStage[]` in `position_plane_frames`, but no empty typed vector of 1D-1V stages
+  (`[RemapStage(before, "1d")][1:0]`), so widening the `A <: AbstractMatrix` bound in
+  `_plane_stage_type` at `src/sliced/frames.jl:144` passes all tests.
+- **evidence:** mutating `T, A <: AbstractMatrix, W` to `T, A, W` at `src/sliced/frames.jl:144`
+  survives `test/sliced/frames.jl`.
+- **kind:** missing test
+- **found:** 2026-12-04; the scenario *the plane of a 2D-2V remap* of the requirement *The position
+  plane of 2D-2V frames*
 
 ## Common
 
@@ -730,3 +896,18 @@
 - **kind:** docs
 - **found:** 2026-12-03; the requirement that `docs/src/figures.md` adds lines only with zero
   deleted lines against its parent branch
+
+## Manual
+
+### K55 · The empty-cell count of the clustering example counts markers outside its grid
+
+- **location:** `docs/src/background.md:98`
+- **problem:** `empty_cells` subtracts from `16^2` the number of distinct cells over all markers,
+  including markers with `|v| >= 4` outside the `[0, 2π) × [-4, 4]` grid, so those markers count
+  as extra occupied cells and the panel titles read `0`, `-8` and `-12` empty cells at
+  `t = 0, 10, 40`, while every one of the 256 cells of the grid holds a marker at all three times.
+- **evidence:** running the `background.md` push on Julia 1.13.4 with `empty_cells` restricted to
+  `-4 <= v < 4` gives `0` empty grid cells at `t = 0.0, 10.0, 40.0`, while `empty_cells` gives
+  `0`, `-8` and `-12`, with `0`, `30` and `26` markers at `|v| >= 4` (largest `|v|` `4.14`).
+- **kind:** docs
+- **found:** 2026-12-03

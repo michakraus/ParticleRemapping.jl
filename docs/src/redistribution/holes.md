@@ -31,3 +31,24 @@ The contraction number ``4.85 \cdot 10^{8}`` puts ``\theta^*`` far outside the r
 converge: the end point is not a step of the scheme, so neither the targets
 nor the total momentum are reached, and only the KKT weights keep the total weight. `remap` does
 not report the failure; only `info.target_error` and `info.residual` show it (K3).
+
+The animation interpolates linearly between the four states of this hole-filling remap — before,
+relaxed targets, symplectic step at the old weights and gauge step — on the fixed lattice window
+with the hole outline dashed.
+
+```@example rd-holes
+using ParticleRemapping, CairoMakie
+set_theme!(remap_theme())
+prob = hole_filling_problem(; nL = 16, hole_a = 0.9, hole_b = 0.8)
+m3 = SplineRedistribution(;
+    Vmax = 4.0, relax_step = 0.006 * 16 / 256)
+r3 = remap(m3, prob.markers)
+fr = interpolate_stages(remap_states(m3, prob.markers, r3); period = (0, 2π))
+animate_stages("redistribution-hole.mp4", fr; period = (0, 2π), window = (0, 2π, -4, 4),
+    decorate! = (ax, _) -> plot_hole_outline!(ax, prob.hole))
+nothing # hide
+```
+
+```@raw html
+<video src="./redistribution-hole.mp4" controls loop muted playsinline style="width:100%"></video>
+```

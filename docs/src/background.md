@@ -108,6 +108,26 @@ end
 fig
 ```
 
+The animation follows the leapfrog push of the lattice markers in the fixed field from the initial
+state to the end of the run.
+
+```@example background
+let x = x0, v = v0
+    states = [RemapStage(Markers(x, v, w0), "t = 0.0")]
+    for k in 1:160
+        x, v = push(x, v, 0.25)
+        push!(states, RemapStage(Markers(x, v, w0), "t = $(k / 4)"))
+    end
+    frames = [fill(states[1], 8); states; fill(states[end], 8)]
+    animate_stages("background-clustering.mp4", frames; window = (0, 2π, -4, 4))
+end
+nothing # hide
+```
+
+```@raw html
+<video src="./background-clustering.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
 ## Remapping
 
 A **redistribution** (remapping, resampling) step moves the markers back towards a regular

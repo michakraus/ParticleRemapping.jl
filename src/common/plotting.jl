@@ -37,14 +37,14 @@ function plot_stages end
 
 """
     animate_stages(path, frames; framerate = 20, targets = nothing, target_frames,
-        window = nothing, period = nothing, decorate! = nothing)
+        window = nothing, period = nothing, decorate! = nothing, xlabel = L"x", ylabel = L"v")
 
 Writes an animation of the [`RemapStage`](@ref) frames to `path` (an `.mp4` file), with the
 markers coloured and sized by weight on one scale for all frames and the label of each frame as
 the title. [`interpolate_stages`](@ref) makes frames from the stages of a remap. The targets show
 in the frames whose index is in `target_frames`, by default from the first frame with a label
-other than the first one on. The other keywords are those of [`plot_stages`](@ref). Needs a
-Makie backend.
+other than the first one on. `xlabel` and `ylabel` set the axis labels (defaults `L"x"` and
+`L"v"`); the other keywords are those of [`plot_stages`](@ref). Needs a Makie backend.
 """
 function animate_stages end
 

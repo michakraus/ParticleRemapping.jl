@@ -50,6 +50,8 @@ remap(::SlicedQuantileRemap, ::Markers{T, <:AbstractMatrix}) where {T}
 ```@docs
 remap_states(::SlicedQuantileRemap, ::Markers, ::RemapResult)
 ParticleRemapping.remap_frames(::SlicedQuantileRemap, ::Markers, ::RemapResult)
+lift_frames
+position_plane_frames
 ```
 
 ## Diagnostics

@@ -172,4 +172,46 @@ H = mean_field_hamiltonian(ex.h, ex.φ)
         @printf("  control: images of two coincident markers differ by %.2f\n", gap)
         @test gap > 0.1                    # the note quotes 0.14
     end
+
+    @testset "mean_field_step_frames" begin
+        data = mean_field_step_example(ex)
+        sgrid = range(0, 1; length = 11)
+        fr = mean_field_step_frames(ex; s = sgrid, hold = 2)
+        @test length(fr) == 2 * 2 + 10
+        @test all(length(f.points) == 274 && length(f.boundary) == 400 for f in fr)
+        @test all(f.label == "before" && f.points == ex.Z0 &&
+                      f.boundary == ex.circle[1:10:end] for f in fr[1:2])
+        @test [fr[2 + j].label for j in 1:10] ==
+              ["implicit midpoint, s = $(round(si; digits = 2))" for si in sgrid[2:end]]
+        @test maximum(norm.(fr[12].points .- data.after)) < 8 * eps()
+        @test maximum(norm.(fr[12].boundary .- data.image)) < 8 * eps()
+        @test count(z -> inside_polygon(fr[12].boundary, z), fr[12].points) == 0
+        @test all(f.label == "after the step" && f.points == data.after &&
+                      f.boundary == fr[12].boundary for f in fr[13:14])
+        full_disp = maximum(norm.(data.after .- ex.Z0))
+        half_disp = maximum(norm.(fr[7].points .- ex.Z0))
+        @test 0.4 < half_disp / full_disp < 0.6
+        full_bdisp = maximum(norm.(data.image .- ex.circle[1:10:end]))
+        half_bdisp = maximum(norm.(fr[7].boundary .- ex.circle[1:10:end]))
+        @test 0.4 < half_bdisp / full_bdisp < 0.6
+        # two-digit formatting and custom `every`
+        fr_q = mean_field_step_frames(ex; s = [0.0, 0.25, 1.0], hold = 1, every = 20)
+        @test length(fr_q) == 4
+        @test fr_q[2].label == "implicit midpoint, s = 0.25"
+        @test length(fr_q[1].boundary) == 200
+        # default arguments: s of length 31, hold = 8, every = 10 -> 2 * 8 + 30 = 46 frames
+        fr_def = mean_field_step_frames()
+        @test length(fr_def) == 46
+        @test length(fr_def[1].boundary) == 400
+        @test count(f -> f.label == "before", fr_def) == 8
+        @test count(f -> f.label == "after the step", fr_def) == 8
+        @test fr_def[9].label == "implicit midpoint, s = 0.03"
+        # refused pseudo-time grids
+        @test_throws r"^ArgumentError: the pseudo-time values s must run from 0 to 1" mean_field_step_frames(
+            ex; s = range(0, 0.5; length = 3))
+        @test_throws r"^ArgumentError: the pseudo-time values s must run from 0 to 1" mean_field_step_frames(
+            ex; s = range(0.1, 1.0; length = 3))
+        @test_throws r"^ArgumentError: the pseudo-time values s must run from 0 to 1" mean_field_step_frames(
+            ex; s = Float64[])
+    end
 end

@@ -41,6 +41,18 @@ ex = long_time_remap_experiment()
 plot_wave_remap(ex)
 ```
 
+The animation follows this single remap through its velocity-slice lift, position-slice lift,
+weight squeeze and gauge step, coloured by slice.
+
+```@example sliced-experiments
+animate_sliced_stages("long-time-remap.mp4", ex.before, RemapResult(ex.after, ex.info))
+nothing # hide
+```
+
+```@raw html
+<video src="./long-time-remap.mp4" controls loop muted playsinline style="width:100%"></video>
+```
+
 ### Variants
 
 `scripts/sliced/long_time_experiment.jl` runs the same remap with other parameters. Columns:
