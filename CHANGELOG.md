@@ -513,6 +513,20 @@
   to reduced-size functional tests in `core`, while full-resolution verification of every published
   table number remains in `scripts/projection/hole_filling.jl` and
   `scripts/projection/dlra_weights.jl`.
+- Refreshed all 16 committed standard benchmark tables in `docs/src/assets/standard/` from the
+  2026-12-04 full run (Julia 1.13.4, ParticleRemapping 0.1.0, VlasovMethods 0.5.1) using
+  consistent target weights `w* ∝ f / g*_h` for `target_exponent = 0.25`, and updated the run
+  dates, failure maps, class tables, `T_b` table and paragraph, quoted numbers, and prose across
+  the seven benchmark and experiment pages (`standard.md`, `basic.md`, `comparison.md`, and the
+  four `*/experiments.md` pages). Across seeds 0 to 4, no rung of `W(144)` now qualifies for
+  `T_b` on any velocity box (`V = 2.5, 3, 3.5, 4`), while seed 0 keeps `T_b = 2.5, 25, 25, 25`;
+  `basic.md` keeps `wave_case(; N = 144, T = 5)` (`N = 16` for `:spline`), where all five
+  non-spline constructions pass at seed 0 and only the non-separable stages fail across seeds 0
+  to 4 (3 of 5 seeds). `test/standard/results.jl` removes `PRE_CONSISTENT_WEIGHT_KEYS` and the
+  temporary pre-consistent testset, restores the full 22-row fast-subset comparison against
+  `W144/summary.csv`, asserts that `docs/src/assets/standard/` holds only the 16 files of
+  `TABLE_NAMES`, generalizes `tb_empty_sentence` and `tb_paragraph` for all four empty
+  `seeds = 0:4` boxes on LF and CRLF line ends, and updates the `basic.md` assertions to match.
 
 ### Removed
 

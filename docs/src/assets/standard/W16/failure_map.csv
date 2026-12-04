@@ -1,4 +1,4 @@
-# benchmark 2026-12-01 julia 1.13.4 ParticleRemapping 0.1.0 VlasovMethods 0.5.1 subset full
+# benchmark 2026-12-04 julia 1.13.4 ParticleRemapping 0.1.0 VlasovMethods 0.5.1 subset full
 family,key,variant,case,seeds,rung,strength,class
 W,projection,positive,N=16 V=2.5,0,1.25,1.5811388300841895,evenness
 W,projection,positive,N=16 V=2.5,0:4,0.0,1.6583123951777001,evenness

@@ -10,7 +10,7 @@ on the two members of the [standard test set](@ref standard-test-set) that hold 
 checkerboard `hole_case(; k = 2)` at its seed 505 and the long run
 `wave_case(; N = 900, T = 25)` at its seed 0, each on the box of the case. Each map is the
 method of [`case_method`](@ref ParticleRemapping.case_method) for the case. The numbers are those
-of the run of 2026-12-01, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1
+of the run of 2026-12-04, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1
 ([results of the benchmark](@ref standard-results)): the value at the default seed, and in
 parentheses the range over the five seeds of the case; a cell with a range alone holds a value
 that moves under the quoting rule below. The class of each row is that of the
@@ -41,7 +41,7 @@ A time is the measurement of one run, with two significant digits.
 ``V = 1``. Before the remap, 32 of the ``8 \times 8`` cells are empty, and the relative standard
 deviation of the counts is 1.06. With the represented density, both maps stop before the fit:
 the target points of the density-interpolation flow cover the whole box, and the target weights
-``c f`` vanish at the targets in ``Q_2`` and ``Q_4``, where the represented density is zero. The
+``c f / g^*_h`` vanish at the targets in ``Q_2`` and ``Q_4``, where the represented density is zero. The
 construction needs a density that is positive on its box.
 
 ```@example projection-standard
@@ -62,22 +62,24 @@ With the positive density ``1/4``, both maps move markers into the empty quadran
 
 | map | class | markers outside the box | weight in ``Q_2 \cup Q_4`` | empty cells of 64 | relative std | ``F/F_0`` |
 |:--|:--|--:|--:|--:|--:|--:|
-| kick–drift, positive | `pass` | 0 | 0.0475 (0.035–0.070) | 23 (17–25) | 0.934–1.005 | 0.410 |
+| kick–drift, positive | `outside` | 4 (4–14) | 0.0687 (0.050–0.087) | 19 (16–22) | 0.932–0.979 | 0.346 |
 | kick–drift, represented | `throws` | | | | | |
-| non-separable, positive | `fit` | 0 | 0.0275 (0.023–0.045) | 25 (21–26) | 1.0245 (0.972–1.046) | 0.557 |
+| non-separable, positive | `outside` | 3 (2–14) | 0.0558 (0.037–0.061) | 22 (20–24) | 0.980 (0.963–1.043) | 0.248 |
 | non-separable, represented | `throws` | | | | | |
 
 The exact weight in ``Q_2 \cup Q_4`` is ``1/2``. The total weight and the total momentum are kept
-to round-off. The kick–drift map keeps every marker in the velocity box ``|v| \le 1`` at seed
-505 and fails at 1 of the five seeds, where markers end outside the box. The fit of the
-non-separable map ends on its budget with ``F/F_0 > 0.5`` at 4 of the five seeds, the class
-`fit`; it keeps every marker in the box at every seed.
-The markers have equal weights, so the stage Hamiltonians do not depend on the weight of a
-marker, and each map is the same area-preserving map for every marker
+to round-off. Both maps reduce ``F/F_0`` below ``0.5``, but both leave markers outside the velocity
+box ``|v| \le 1`` at every seed (the class `outside`): the kick–drift map leaves markers outside
+the velocity box ``|v| \le 1`` at 5 of the five seeds with the largest speed 1.066–1.096 after the
+kick–drift map, and the non-separable map leaves markers outside at 5 of the five seeds with the
+largest speed 1.009–1.080 after the non-separable map.
+Before the remap the markers have equal weights, so the stage Hamiltonians do not depend on the
+weight of a marker, and each map is the same area-preserving map for every marker
 ([one map for all markers](@ref one-map-for-all-markers)). It cannot shrink the area of the empty
 region, but it can fold the occupied region into filaments that reach into every quadrant, which
-fills cells but leaves empty cells between the filaments. The target weights are those of the
-positive density, so every marker keeps the weight ``1/400``.
+fills cells but leaves empty cells between the filaments. The gauge step then assigns consistent
+target weights ``w^* \propto f / g^*_h`` for `target_exponent = 0.25`, so markers in denser regions
+of ``g^*_h`` take smaller weights than ``1/400`` and markers in sparser regions take larger ones.
 
 ```@example projection-standard
 m_kd = case_method(:projection, board)
@@ -128,17 +130,17 @@ checkerboard. With the positive density:
 
 | map | class | markers outside the box | box: empty cells | box: relative std | window: empty cells | window: relative std | ``F/F_0`` | largest ``\lvert v \rvert`` |
 |:--|:--|--:|--:|--:|--:|--:|--:|--:|
-| kick–drift, positive | `outside` | 10–29 | 7–10 | 0.712–0.786 | 2–5 | 0.531–0.593 | 0.34–0.48 | 4.34–5.33 |
+| kick–drift, positive | `outside` | 8–22 | 13–18 | 0.784–0.816 | 7–9 | 0.590–0.610 | 0.47–0.61 | 4.18–4.60 |
 | kick–drift, represented | `throws` | | | | | | | |
-| non-separable, positive | `outside` | 39 (30–39) | 8 (7–10) | 0.815 (0.793–0.820) | 2 (1–5) | 0.62 (0.595–0.655) | 0.7255 | 8.83 |
+| non-separable, positive | `outside` | 25 (11–25) | 10 (8–14) | 0.787 (0.787–0.843) | 5 (2–5) | 0.614 (0.598–0.634) | 0.753 | 6.18 |
 | non-separable, represented | `throws` | | | | | | | |
 
 Both maps leave a few percent of the markers outside the box and spread the counts on the box
-more evenly than before. On the window the kick–drift map evens the counts too, and the
-non-separable map spreads them a little more unevenly than before. The velocity of a marker
+more evenly than before. On the window both maps reduce the empty cells while keeping the relative
+standard deviation near or slightly above the starting value of 0.598. The velocity of a marker
 after the map is ``p^S / (m w^*)``, its momentum after the map over its mass and its target
 weight, so a momentum that misses its target at a small target weight gives a large velocity: a
-largest speed of 4.34–5.33 over the five seeds after the kick–drift map, and up to 8.83 at seed
+largest speed of 4.18–4.60 over the five seeds after the kick–drift map, and up to 6.18 at seed
 0 after the non-separable map with its ``6 \times 7 \times 3`` splines and five fit iterations.
 
 ```@example projection-standard

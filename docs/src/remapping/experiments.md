@@ -11,7 +11,7 @@ canonical transport with the identity map (`:transport`) of
 `hole_case(; k = 2)` at its seed 505 and the long run `wave_case(; N = 900, T = 25)` at its
 seed 0, each on the box of the case. Each construction is the method of
 [`case_method`](@ref ParticleRemapping.case_method) for the case. The numbers are those of the run
-of 2026-12-01, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1
+of 2026-12-04, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1
 ([results of the benchmark](@ref standard-results)): the value at the default seed, and in
 parentheses the range over the five seeds of the case. The class of each row is that of the
 [failure map](@ref standard-failure-map). The [comparison](@ref comparison-standard) sets the

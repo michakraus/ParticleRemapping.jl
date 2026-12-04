@@ -13,7 +13,7 @@ the markers of a long run in a two-wave electric field. Both are members of the
 ([`hole_case`](@ref)) and the long run is `wave_case(; N = 900, T = 25)`
 ([`wave_case`](@ref)), each at its default seed and on its default box. The
 [results of the benchmark](@ref standard-results) give every construction on the whole test set,
-from the run of 2026-12-01, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1. They
+from the run of 2026-12-04, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1. They
 show the behaviour that the
 [obstructions](@ref obstructions) predict: a map that is the same for every marker keeps the area
 of a hole, a construction that keeps the positions cannot fill a hole in ``x``, and a construction
@@ -227,7 +227,7 @@ the box after each remap; and the conservation of each remap.
 `scripts/standard/benchmark.jl` runs every construction and the two references of
 [`REFERENCE_METHODS`](@ref) on the families W, C, E, S and P, with the seeds, the sizes and the
 boxes of the test set, and judges each row by the failure map. The results below are those of
-the run of 2026-12-01, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1, one
+the run of 2026-12-04, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1, one
 single-threaded process per family and per size of W. The directory
 `docs/src/assets/standard/` of the repository holds its tables: for each run directory the
 summary with one line per configuration, the value at the first seed and the smallest and the
@@ -264,9 +264,9 @@ spline-projection redistribution runs at 576 markers at seed 0 only, so it has n
 
 | construction | ``N = 16`` | ``N = 144`` | ``N = 576`` | ``N = 900`` |
 |:--|:--|:--|:--|:--|
-| kick–drift projection, positive | `evenness` at 0 | `pass` | `evenness` at 0 | `outside` at 2.5 |
+| kick–drift projection, positive | `evenness` at 0 | `evenness` at 0 | `evenness` at 0 | `evenness` at 0 |
 | kick–drift projection, represented | `evenness` at 0 | `throws` at 0 | `throws` at 0 | `throws` at 0 |
-| non-separable stages, positive | `evenness` at 0 | `fit` at 0 | `fit` at 0 | `fit` at 0 |
+| non-separable stages, positive | `evenness` at 0 | `fit` at 0 | `outside` at 2.5 | `outside` at 2.5 |
 | non-separable stages, represented | `evenness` at 0 | `throws` at 0 | `throws` at 0 | `throws` at 0 |
 | spline-projection redistribution | `evenness` at 0 | `outside` at 0 | — | `throws` at 0 |
 | gauge rezoning | `throws` at 0 | `fit` at 1.25 | `evenness` at 0 | `evenness` at 0 |
@@ -288,9 +288,9 @@ fail, for each ``k``.
 
 | construction | ``k = 1`` | ``k = 2`` | ``k = 4`` | ``k = 8`` |
 |:--|:--|:--|:--|:--|
-| kick–drift projection, positive | `outside` (5/5) | `pass` (1/5) | `outside` (5/5) | `fit` (5/5) |
+| kick–drift projection, positive | `outside` (5/5) | `outside` (5/5) | `outside` (5/5) | `outside` (5/5) |
 | kick–drift projection, represented | `outside` (5/5) | `throws` (5/5) | `throws` (5/5) | `throws` (5/5) |
-| non-separable stages, positive | `outside` (5/5) | `fit` (4/5) | `fit` (5/5) | `outside` (5/5) |
+| non-separable stages, positive | `outside` (5/5) | `outside` (5/5) | `outside` (5/5) | `outside` (5/5) |
 | non-separable stages, represented | `outside` (5/5) | `throws` (5/5) | `throws` (5/5) | `throws` (5/5) |
 | spline-projection redistribution | `throws` (5/5) | `throws` (5/5) | `throws` (5/5) | `throws` (5/5) |
 | gauge rezoning | `outside` (5/5) | `outside` (5/5) | `outside` (5/5) | `outside` (5/5) |
@@ -312,9 +312,9 @@ spline-projection redistribution runs on P at 900 markers only.
 
 | construction | W | C | E | S1 | S2 | S3 | S4 | P1 | P2 |
 |:--|:--|:--|:--|:--|:--|:--|:--|:--|:--|
-| kick–drift projection, positive | `outside` | `pass` | `evenness` | `throws` | `evenness` | `throws` | `evenness` | `outside` | `throws` |
+| kick–drift projection, positive | `outside` | `outside` | `evenness` | `throws` | `evenness` | `throws` | `evenness` | `outside` | `throws` |
 | kick–drift projection, represented | `throws` | `throws` | — | — | — | — | — | — | — |
-| non-separable stages, positive | `outside` | `fit` | `fit` | `throws` | `outside` | `throws` | `outside` | `outside` | `throws` |
+| non-separable stages, positive | `outside` | `outside` | `fit` | `throws` | `outside` | `throws` | `evenness` | `outside` | `throws` |
 | non-separable stages, represented | `throws` | `throws` | — | — | — | — | — | — | — |
 | spline-projection redistribution | `throws` | `throws` | `outside` | `outside` | `outside` | `outside` | `outside` | `throws` | — |
 | gauge rezoning | `pass` | `outside` | `pass` | `fit` | `pass` | `throws` | `outside` | `outside` | `outside` |
@@ -337,20 +337,23 @@ the first failing seed, "—" where none fails.
 
 | ``T`` | ``V = 2.5``, seed 0 | ``V = 2.5``, seeds 0–4 | ``V = 3``, seed 0 | ``V = 3``, seeds 0–4 | ``V = 3.5``, seed 0 | ``V = 3.5``, seeds 0–4 | ``V = 4``, seed 0 | ``V = 4``, seeds 0–4 |
 |:--|:--|:--|:--|:--|:--|:--|:--|:--|
-| ``T_b`` | 2.5 | — | 25 | 5 | 25 | 5 | 25 | — |
-| 0 | non-separable stages `fit`, sliced redistribution `evenness` | kick–drift projection `evenness`, non-separable stages `fit`, gauge rezoning `evenness`, sliced redistribution `evenness` | non-separable stages `fit`, sliced redistribution `evenness` | non-separable stages `fit`, sliced redistribution `evenness` | non-separable stages `fit` | non-separable stages `fit` | kick–drift projection `evenness`, non-separable stages `fit` | kick–drift projection `evenness`, non-separable stages `fit`, gauge rezoning `evenness` |
-| 1.25 | gauge rezoning `outside`, sliced redistribution `evenness` | gauge rezoning `outside`, sliced redistribution `evenness` | gauge rezoning `fit`, sliced redistribution `evenness` | gauge rezoning `fit`, sliced redistribution `evenness` | gauge rezoning `fit` | gauge rezoning `fit`, sliced redistribution `evenness` | gauge rezoning `fit` | gauge rezoning `fit` |
-| 2.5 | — | gauge rezoning `outside`, sliced redistribution `evenness` | — | sliced redistribution `evenness` | — | sliced redistribution `evenness` | — | gauge rezoning `evenness`, sliced redistribution `evenness` |
-| 5 | non-separable stages `outside` | non-separable stages `outside`, gauge rezoning `evenness`, sliced redistribution `outside` | — | — | — | — | — | non-separable stages `evenness`, gauge rezoning `evenness` |
-| 10 | non-separable stages `outside` | non-separable stages `outside`, gauge rezoning `outside`, sliced redistribution `outside` | non-separable stages `outside` | non-separable stages `outside`, sliced redistribution `evenness` | — | gauge rezoning `evenness`, sliced redistribution `evenness` | — | non-separable stages `fit` |
-| 15 | non-separable stages `outside`, gauge rezoning `outside`, sliced redistribution `outside` | non-separable stages `outside`, gauge rezoning `outside`, sliced redistribution `outside` | — | sliced redistribution `evenness` | non-separable stages `outside` | non-separable stages `outside`, sliced redistribution `evenness` | gauge rezoning `evenness` | non-separable stages `evenness`, gauge rezoning `evenness`, sliced redistribution `evenness` |
-| 25 | sliced redistribution `outside` | non-separable stages `outside`, gauge rezoning `outside`, sliced redistribution `outside` | — | non-separable stages `outside`, gauge rezoning `fit` | — | kick–drift projection `outside`, non-separable stages `outside`, gauge rezoning `fit` | — | non-separable stages `outside`, gauge rezoning `fit` |
+| ``T_b`` | 2.5 | — | 25 | — | 25 | — | 25 | — |
+| 0 | kick–drift projection `evenness`, sliced redistribution `evenness` | kick–drift projection `evenness`, non-separable stages `evenness`, gauge rezoning `evenness`, sliced redistribution `evenness` | kick–drift projection `evenness`, sliced redistribution `evenness` | kick–drift projection `evenness`, non-separable stages `fit`, sliced redistribution `evenness` | — | non-separable stages `fit` | kick–drift projection `evenness` | kick–drift projection `evenness`, non-separable stages `fit`, gauge rezoning `evenness` |
+| 1.25 | gauge rezoning `outside`, sliced redistribution `evenness` | non-separable stages `evenness`, gauge rezoning `outside`, sliced redistribution `evenness` | gauge rezoning `fit`, sliced redistribution `evenness` | gauge rezoning `fit`, sliced redistribution `evenness` | gauge rezoning `fit` | gauge rezoning `fit`, sliced redistribution `evenness` | gauge rezoning `fit` | gauge rezoning `fit` |
+| 2.5 | — | gauge rezoning `outside`, sliced redistribution `evenness` | — | kick–drift projection `evenness`, sliced redistribution `evenness` | — | non-separable stages `fit`, sliced redistribution `evenness` | — | kick–drift projection `evenness`, non-separable stages `evenness`, gauge rezoning `evenness`, sliced redistribution `evenness` |
+| 5 | non-separable stages `outside` | non-separable stages `outside`, gauge rezoning `evenness`, sliced redistribution `outside` | — | non-separable stages `evenness` | non-separable stages `evenness` | non-separable stages `evenness` | — | non-separable stages `fit`, gauge rezoning `evenness` |
+| 10 | non-separable stages `outside` | non-separable stages `outside`, gauge rezoning `outside`, sliced redistribution `outside` | non-separable stages `evenness` | non-separable stages `evenness`, sliced redistribution `evenness` | — | non-separable stages `fit`, gauge rezoning `evenness`, sliced redistribution `evenness` | non-separable stages `evenness` | non-separable stages `evenness` |
+| 15 | non-separable stages `outside`, gauge rezoning `outside`, sliced redistribution `outside` | kick–drift projection `evenness`, non-separable stages `outside`, gauge rezoning `outside`, sliced redistribution `outside` | — | non-separable stages `evenness`, sliced redistribution `evenness` | — | non-separable stages `fit`, sliced redistribution `evenness` | non-separable stages `evenness`, gauge rezoning `evenness` | non-separable stages `evenness`, gauge rezoning `evenness`, sliced redistribution `evenness` |
+| 25 | non-separable stages `outside`, sliced redistribution `outside` | kick–drift projection `outside`, non-separable stages `outside`, gauge rezoning `outside`, sliced redistribution `outside` | — | kick–drift projection `outside`, non-separable stages `outside`, gauge rezoning `fit` | — | non-separable stages `outside`, gauge rezoning `fit` | — | kick–drift projection `outside`, non-separable stages `fit`, gauge rezoning `fit` |
 
-On ``V = 3`` with the seeds 0 to 4, ``T_b`` lies between failing rungs: the rungs 0, 1.25 and
-2.5 below it fail, and so do the rungs 10, 15 and 25 above it. On ``V = 2.5`` with the seeds 0
-to 4 there is no ``T_b``: the gauge rezoning and the sliced redistribution fail at every rung.
-On ``V = 4`` with the seeds 0 to 4 there is no ``T_b``: the gauge rezoning fails at every rung
-but 10, where the non-separable stages fail.
+On ``V = 2.5`` with the seeds 0 to 4 there is no ``T_b``: the gauge rezoning and the sliced
+redistribution fail at every rung. On ``V = 3`` with the seeds 0 to 4 there is no ``T_b``: the
+non-separable stages fail at every rung but 1.25 and 2.5; at 1.25 the gauge rezoning and the
+sliced redistribution fail, and at 2.5 the kick–drift projection and the sliced redistribution
+fail. On ``V = 3.5`` with the seeds 0 to 4 there is no ``T_b``: the non-separable stages fail at
+every rung but 1.25, where the gauge rezoning and the sliced redistribution fail. On ``V = 4``
+with the seeds 0 to 4 there is no ``T_b``: the non-separable stages fail at every rung but 1.25,
+where the gauge rezoning fails.
 
 ### Family P
 
@@ -359,8 +362,8 @@ P1 on the lattice of 900 markers with a remap every 40 steps; the run without re
 
 | construction | class | ``\gamma`` with remaps | markers outside the box after the first remap |
 |:--|:--|--:|--:|
-| kick–drift projection | `outside` | 0.047 | 0 |
-| non-separable stages | `outside` | -0.0474 | 0 |
+| kick–drift projection | `outside` | 0.00250 | 0 |
+| non-separable stages | `outside` | 0.0959 | 0 |
 | spline-projection redistribution | `throws` at step 40 | | |
 | gauge rezoning | `outside` | 0.0981 | 10 |
 | sliced redistribution | `outside` | 0.0287 | 240 |
@@ -413,12 +416,12 @@ significant digits. A remap that throws has no time of a remap.
 
 | construction | ``N = 16`` | ``N = 144`` | ``N = 576`` | ``N = 900`` |
 |:--|--:|--:|--:|--:|
-| kick–drift projection | 10 | 14 | 25 | 30 |
-| non-separable stages | 0.033 | 0.21 | 0.85 | 1.2 |
-| spline-projection redistribution | 0.027 | 14 | ``1.9 \cdot 10^{2}`` | `throws` |
-| gauge rezoning | `throws` | 0.016 | 0.024 | 0.033 |
-| canonical transport | ``1.1 \cdot 10^{-5}`` | ``2.7 \cdot 10^{-5}`` | ``5.8 \cdot 10^{-5}`` | ``7.6 \cdot 10^{-5}`` |
-| sliced redistribution | ``3.4 \cdot 10^{-5}`` | 0.017 | 0.036 | 0.095 |
+| kick–drift projection | 10 | 14 | 26 | 29 |
+| non-separable stages | 0.061 | 0.26 | 0.90 | 1.1 |
+| spline-projection redistribution | 0.034 | 14 | ``2.9 \cdot 10^{2}`` | `throws` |
+| gauge rezoning | `throws` | 0.017 | 0.059 | 0.032 |
+| canonical transport | ``1.2 \cdot 10^{-5}`` | ``2.8 \cdot 10^{-5}`` | ``5.4 \cdot 10^{-5}`` | ``8.1 \cdot 10^{-5}`` |
+| sliced redistribution | ``3.5 \cdot 10^{-5}`` | 0.0022 | 0.059 | 0.096 |
 
 The gauge rezoning throws at 16 markers: a node of its grid holds no marker, and the gauge
 rezoning refuses the constraint of zero scale at that empty node with an `ArgumentError`, as on

@@ -20,7 +20,7 @@ Every construction remaps the same cases of the [standard test set](@ref standar
 chapter gives the figures and the measures on the checkerboard `hole_case(; k = 2)` and the long
 run `wave_case(; N = 900, T = 25)`. The table gives, per construction, the class of the
 [failure map](@ref standard-failure-map) on each family at its default point, from the run of
-2026-12-01, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1. A class names the
+2026-12-04, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1. A class names the
 first condition that a row does not meet, in the order of the failure map, and `pass` a row that
 meets every condition; it is the class at one seed of the case. The columns are W, the long run
 `wave_case(; N = 900, T = 25)` at seed 0 on ``V = 3``; C, the checkerboard `hole_case(; k = 2)`
@@ -35,9 +35,9 @@ references of the test set, resamples that keep the total weight and are not sym
 
 | construction | W | C | E | S1 | S2 | S3 | S4 | P1 | P2 |
 |:--|:--|:--|:--|:--|:--|:--|:--|:--|:--|
-| kick–drift projection, positive | `outside` | `pass` | `evenness` | `throws` | `evenness` | `throws` | `evenness` | `outside` | `throws` |
+| kick–drift projection, positive | `outside` | `outside` | `evenness` | `throws` | `evenness` | `throws` | `evenness` | `outside` | `throws` |
 | kick–drift projection, represented | `throws` | `throws` | — | — | — | — | — | — | — |
-| non-separable stages, positive | `outside` | `fit` | `fit` | `throws` | `outside` | `throws` | `outside` | `outside` | `throws` |
+| non-separable stages, positive | `outside` | `outside` | `fit` | `throws` | `outside` | `throws` | `evenness` | `outside` | `throws` |
 | non-separable stages, represented | `throws` | `throws` | — | — | — | — | — | — | — |
 | spline-projection redistribution | `throws` | `throws` | `outside` | `outside` | `outside` | `outside` | `outside` | `throws` | — |
 | gauge rezoning | `pass` | `outside` | `pass` | `fit` | `pass` | `throws` | `outside` | `outside` | `outside` |

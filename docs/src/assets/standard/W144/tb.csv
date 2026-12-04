@@ -1,58 +1,58 @@
-# benchmark 2026-12-01 julia 1.13.4 ParticleRemapping 0.1.0 VlasovMethods 0.5.1 subset full
+# benchmark 2026-12-04 julia 1.13.4 ParticleRemapping 0.1.0 VlasovMethods 0.5.1 subset full
 V,seeds,T_b,T,failing
-2.5,0,2.5,0.0,nonseparable:fit sliced:evenness
+2.5,0,2.5,0.0,projection:evenness sliced:evenness
 2.5,0,2.5,1.25,gauge:outside sliced:evenness
 2.5,0,2.5,2.5,
 2.5,0,2.5,5.0,nonseparable:outside
 2.5,0,2.5,10.0,nonseparable:outside
 2.5,0,2.5,15.0,nonseparable:outside gauge:outside sliced:outside
-2.5,0,2.5,25.0,sliced:outside
-2.5,0:4,,0.0,projection:evenness nonseparable:fit gauge:evenness sliced:evenness
-2.5,0:4,,1.25,gauge:outside sliced:evenness
+2.5,0,2.5,25.0,nonseparable:outside sliced:outside
+2.5,0:4,,0.0,projection:evenness nonseparable:evenness gauge:evenness sliced:evenness
+2.5,0:4,,1.25,nonseparable:evenness gauge:outside sliced:evenness
 2.5,0:4,,2.5,gauge:outside sliced:evenness
 2.5,0:4,,5.0,nonseparable:outside gauge:evenness sliced:outside
 2.5,0:4,,10.0,nonseparable:outside gauge:outside sliced:outside
-2.5,0:4,,15.0,nonseparable:outside gauge:outside sliced:outside
-2.5,0:4,,25.0,nonseparable:outside gauge:outside sliced:outside
-3.0,0,25.0,0.0,nonseparable:fit sliced:evenness
+2.5,0:4,,15.0,projection:evenness nonseparable:outside gauge:outside sliced:outside
+2.5,0:4,,25.0,projection:outside nonseparable:outside gauge:outside sliced:outside
+3.0,0,25.0,0.0,projection:evenness sliced:evenness
 3.0,0,25.0,1.25,gauge:fit sliced:evenness
 3.0,0,25.0,2.5,
 3.0,0,25.0,5.0,
-3.0,0,25.0,10.0,nonseparable:outside
+3.0,0,25.0,10.0,nonseparable:evenness
 3.0,0,25.0,15.0,
 3.0,0,25.0,25.0,
-3.0,0:4,5.0,0.0,nonseparable:fit sliced:evenness
-3.0,0:4,5.0,1.25,gauge:fit sliced:evenness
-3.0,0:4,5.0,2.5,sliced:evenness
-3.0,0:4,5.0,5.0,
-3.0,0:4,5.0,10.0,nonseparable:outside sliced:evenness
-3.0,0:4,5.0,15.0,sliced:evenness
-3.0,0:4,5.0,25.0,nonseparable:outside gauge:fit
-3.5,0,25.0,0.0,nonseparable:fit
+3.0,0:4,,0.0,projection:evenness nonseparable:fit sliced:evenness
+3.0,0:4,,1.25,gauge:fit sliced:evenness
+3.0,0:4,,2.5,projection:evenness sliced:evenness
+3.0,0:4,,5.0,nonseparable:evenness
+3.0,0:4,,10.0,nonseparable:evenness sliced:evenness
+3.0,0:4,,15.0,nonseparable:evenness sliced:evenness
+3.0,0:4,,25.0,projection:outside nonseparable:outside gauge:fit
+3.5,0,25.0,0.0,
 3.5,0,25.0,1.25,gauge:fit
 3.5,0,25.0,2.5,
-3.5,0,25.0,5.0,
+3.5,0,25.0,5.0,nonseparable:evenness
 3.5,0,25.0,10.0,
-3.5,0,25.0,15.0,nonseparable:outside
+3.5,0,25.0,15.0,
 3.5,0,25.0,25.0,
-3.5,0:4,5.0,0.0,nonseparable:fit
-3.5,0:4,5.0,1.25,gauge:fit sliced:evenness
-3.5,0:4,5.0,2.5,sliced:evenness
-3.5,0:4,5.0,5.0,
-3.5,0:4,5.0,10.0,gauge:evenness sliced:evenness
-3.5,0:4,5.0,15.0,nonseparable:outside sliced:evenness
-3.5,0:4,5.0,25.0,projection:outside nonseparable:outside gauge:fit
-4.0,0,25.0,0.0,projection:evenness nonseparable:fit
+3.5,0:4,,0.0,nonseparable:fit
+3.5,0:4,,1.25,gauge:fit sliced:evenness
+3.5,0:4,,2.5,nonseparable:fit sliced:evenness
+3.5,0:4,,5.0,nonseparable:evenness
+3.5,0:4,,10.0,nonseparable:fit gauge:evenness sliced:evenness
+3.5,0:4,,15.0,nonseparable:fit sliced:evenness
+3.5,0:4,,25.0,nonseparable:outside gauge:fit
+4.0,0,25.0,0.0,projection:evenness
 4.0,0,25.0,1.25,gauge:fit
 4.0,0,25.0,2.5,
 4.0,0,25.0,5.0,
-4.0,0,25.0,10.0,
-4.0,0,25.0,15.0,gauge:evenness
+4.0,0,25.0,10.0,nonseparable:evenness
+4.0,0,25.0,15.0,nonseparable:evenness gauge:evenness
 4.0,0,25.0,25.0,
 4.0,0:4,,0.0,projection:evenness nonseparable:fit gauge:evenness
 4.0,0:4,,1.25,gauge:fit
-4.0,0:4,,2.5,gauge:evenness sliced:evenness
-4.0,0:4,,5.0,nonseparable:evenness gauge:evenness
-4.0,0:4,,10.0,nonseparable:fit
+4.0,0:4,,2.5,projection:evenness nonseparable:evenness gauge:evenness sliced:evenness
+4.0,0:4,,5.0,nonseparable:fit gauge:evenness
+4.0,0:4,,10.0,nonseparable:evenness
 4.0,0:4,,15.0,nonseparable:evenness gauge:evenness sliced:evenness
-4.0,0:4,,25.0,nonseparable:outside gauge:fit
+4.0,0:4,,25.0,projection:outside nonseparable:fit gauge:fit
