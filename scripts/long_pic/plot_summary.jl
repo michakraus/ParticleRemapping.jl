@@ -1037,12 +1037,18 @@ function render_trigger_comparison(fixed_runs::AbstractVector,
         ylabel = "max |ΔE / E₀|", yscale = log10,
         xticks = (xs_pos, x_labels), xticklabelrotation = pi / 6,
         limits = ((0.4, n + 0.6), yl_dE), yticks = safe_ticks_log(yl_dE[1], yl_dE[2]))
-    _plot_safe_scatter!(ax_de, xs_pos .- 0.14, dE_fix;
+    p_df = _plot_safe_scatter!(ax_de, xs_pos .- 0.14, dE_fix;
         color = :steelblue, marker = :circle, markersize = 10, label = "Fixed")
-    _plot_safe_scatter!(ax_de, xs_pos .+ 0.14, dE_adp;
+    p_da = _plot_safe_scatter!(ax_de, xs_pos .+ 0.14, dE_adp;
         color = :darkorange, marker = :diamond, markersize = 10, label = "Adaptive")
-    axislegend(ax_de; position = :rb, framevisible = true,
-        backgroundcolor = (:white, 0.85))
+    if any(!isnothing, (p_df, p_da))
+        axislegend(ax_de; position = :rb, framevisible = true,
+            backgroundcolor = (:white, 0.85))
+    else
+        text!(ax_de, 0.5 * (n + 1), sqrt(yl_dE[1] * yl_dE[2]);
+            text = "No finite energy error data", align = (:center, :center),
+            color = :gray40)
+    end
 
     ax_sy = Axis(fig[2, 1]; title = "(c) Final Cumulative Symplectic Defect",
         ylabel = "Final defect", yscale = log10,

@@ -354,12 +354,28 @@ function render_single_animation(run, outpath::AbstractString;
     String(outpath)
 end
 
+function _master_run_key(run)
+    t_last = -Inf
+    for v in run.t
+        fv = Float64(v)
+        if isfinite(fv) && fv > t_last
+            t_last = fv
+        end
+    end
+    (t_last, length(run.t))
+end
+
+function _select_master_run_index(runs::AbstractVector)
+    argmax(i -> _master_run_key(runs[i]), eachindex(runs))
+end
+
 """
     render_overview_animation(runs, outpath; fmax, fps = 12) -> String
 
 Render a multi-panel overview MP4 comparing all loaded `runs` (remapping methods, `none`,
-and continuum reference when present). Uses the maximum frame count across runs and holds
-the final frame with a failure/timeout annotation for runs that terminated early.
+and continuum reference when present). Selects the master timeline from the run reaching
+the latest finite timestamp (breaking ties by frame count) and holds the final frame with
+a failure/timeout annotation for runs that terminated early.
 """
 function render_overview_animation(runs::AbstractVector, outpath::AbstractString;
         fmax::Float64, fps::Int = 12)
@@ -371,13 +387,12 @@ function render_overview_animation(runs::AbstractVector, outpath::AbstractString
     ncols = n <= 4 ? min(2, n) : (n <= 9 ? 3 : 4)
     nrows = cld(n, ncols)
 
-    # Master timeline from the run with the most recorded frames
-    master_idx = argmax([length(r.t) for r in runs])
+    # Master timeline: latest finite timestamp, tie-broken by frame count
+    master_idx = _select_master_run_index(runs)
     master_run = runs[master_idx]
     t_master = isempty(master_run.t) ? [0.0] : master_run.t
     nframes = length(t_master)
-    t_end_max = maximum(r -> isempty(r.t) ? 0.0 : r.t[end], runs)
-    t_end = max(t_end_max, t_master[end], 1e-6)
+    t_end = max(_master_run_key(master_run)[1], 1e-6)
 
     rel_Es = [clamp_error_trace(r.rel_energy) for r in runs]
     symp_cums = [clamp_error_trace(r.symp_cumulative) for r in runs]
