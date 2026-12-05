@@ -388,19 +388,24 @@ panel (c) compares ``\min_x f_h(x, v)`` across ``v``.
 
 ## Exercises
 
-1. **Quadratic reproduction and kinetic energy.** Differentiate Marsden's identity twice with
-   respect to ``y`` for a clamped B-spline basis of degree ``k \ge 2`` to derive the coefficients
-   ``\eta_j`` such that ``v^2 = \sum_j \eta_j B_{j,k}(v)``. Conclude that the Galerkin ``L^2``
-   projection also conserves continuous kinetic energy ``\int \tfrac{m}{2} v^2 f_h^{L^2}`` for
-   ``k_v \ge 2``, and write down the additional row of ``A`` required to enforce discrete kinetic
-   energy conservation in the KKT projection.
+1. **Quadratic reproduction and kinetic energy.** Differentiate Marsden's identity ``k - 2`` times
+   with respect to ``y`` and evaluate at ``y = 0`` (equivalently, equate the coefficients of
+   ``y^{k-2}``) for a clamped B-spline basis of degree ``k \ge 2`` to derive the coefficients
+   ``\eta_j = \binom{k}{2}^{-1} \sum_{1 \le r < s \le k} t_{j+r} t_{j+s}`` such that
+   ``v^2 = \sum_j \eta_j B_{j,k}(v)``. Conclude that the Galerkin ``L^2`` projection also conserves
+   continuous kinetic energy ``\int \tfrac{m}{2} v^2 f_h^{L^2}`` for ``k_v \ge 2``, and write down
+   the additional row of ``A`` required to enforce discrete kinetic energy conservation in the KKT
+   projection.
 2. **Relative-``L^2`` versus Euclidean metric.** Using the 16-marker example above, replace
    ``W = \operatorname{diag}((c^{\mathrm{pos}})^{-2})`` with ``W = I`` in the KKT formula
    ``c^{\mathrm{KKT}} = c^{\mathrm{pos}} - W^{-1} A^{\mathsf{T}} (A W^{-1} A^{\mathsf{T}})^{-1}
    (A c^{\mathrm{pos}} - \mu_{\mathrm{mom}})``. Compare ``\min_I c^{\mathrm{KKT}}_I`` and
    explain why tail coefficients are far more likely to turn negative under ``W = I``.
 3. **Rank deficiency of ``A``.** Suppose all ``N`` target velocities lie on a single hyperplane
-   ``u^{\mathsf{T}} \bar{v}_a = \alpha`` in ``\mathbb{R}^d`` (for ``d = 1``, all ``\bar{v}_a``
-   equal). Use the factorisation ``A \Gamma`` in the proof of [Proposition](@ref rd-kkt-projection)
-   to show that ``\operatorname{rank} A \le d`` and identify which linear combination of mass and
-   momentum constraints becomes inconsistent when ``\sum_a p_a \ne m \alpha \sum_a w_a``.
+   ``u^{\mathsf{T}} \bar{v}_a = \alpha`` with ``u \ne 0`` in ``\mathbb{R}^d`` (for ``d = 1``, all
+   ``\bar{v}_a`` equal). Verify that the empirical Gram matrix ``A \Gamma`` in the proof of
+   [Proposition](@ref rd-kkt-projection) is rank-deficient (``\operatorname{rank}(A \Gamma) \le d``),
+   and apply the left null vector ``(m \alpha, -u^{\mathsf{T}})`` directly to ``A`` (showing
+   ``(m \alpha, -u^{\mathsf{T}}) A = 0``) to conclude ``\operatorname{rank} A \le d`` and identify
+   the linear combination of mass and momentum constraints that becomes inconsistent when
+   ``u^{\mathsf{T}} \sum_a p_a \ne m \alpha \sum_a w_a``.

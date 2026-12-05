@@ -148,6 +148,60 @@ function rd_all_doc_anchors(docs_dir::AbstractString)
     anchors
 end
 
+function rd_all_doc_headings(docs_dir::AbstractString)
+    headings = Set{String}()
+    for (root, _, files) in walkdir(docs_dir)
+        for f in files
+            endswith(f, ".md") || continue
+            txt = rd_read_lf(joinpath(root, f))
+            cleaned = replace(txt, r"(?ms)^```.*?^```" => "")
+            for m in eachmatch(r"(?m)^#+\s+(.+?)\s*$", cleaned)
+                raw = strip(m.captures[1])
+                id_m = match(r"^\[(.+)\]\(@id\s+[^)\s]+\)$", raw)
+                push!(headings, id_m === nothing ? raw : strip(id_m.captures[1]))
+            end
+        end
+    end
+    headings
+end
+
+function rd_has_raw_double_backticks(node)
+    node isa AbstractString && return occursin("``", node)
+    node isa AbstractVector && return any(rd_has_raw_double_backticks, node)
+    hasproperty(node, :text) &&
+        rd_has_raw_double_backticks(getproperty(node, :text)) && return true
+    hasproperty(node, :content) &&
+        rd_has_raw_double_backticks(getproperty(node, :content)) && return true
+    false
+end
+
+function rd_parse_default_rows(section::AbstractString)
+    rows = Tuple{String, String}[]
+    for line in split(section, '\n')
+        s = strip(line)
+        startswith(s, '|') || continue
+        cols = [strip(c) for c in split(s, '|')[2:(end - 1)]]
+        length(cols) >= 2 || continue
+        cols[1] == "keyword" && continue
+        all(c -> c in (':', '-'), cols[1]) && continue
+        km = match(r"^`([^`]+)`$", cols[1])
+        km === nothing && error("Malformed defaults-table keyword cell: $(cols[1])")
+        push!(rows, (String(km.captures[1]), String(cols[2])))
+    end
+    rows
+end
+
+function rd_parse_default_value(raw::AbstractString, Lx::Real)
+    m = match(r"^``(.+)``$", strip(raw))
+    m === nothing && error("Expected inline math default, got: $raw")
+    expr = strip(m.captures[1])
+    expr == "2\\pi" && return 2 * Float64(π)
+    expr == "L_x / 4" && return Float64(Lx) / 4
+    pm = match(r"^10\^\{(-?\d+)\}$", expr)
+    pm !== nothing && return 10.0^parse(Int, pm.captures[1])
+    parse(Float64, expr)
+end
+
 @testset "Redistribution tutorial documentation" begin
     pages = Dict(f => rd_read_lf(joinpath(RD_DIR, f)) for f in RD_TUTORIAL_FILES)
     verif_txt = rd_read_lf(RD_VERIF_MD)
@@ -230,11 +284,27 @@ end
         @test "Marsden:1970" in proj_cites
         @test "deBoor:2001" in proj_cites
 
-        # Greville abscissae and Marsden's identity derivation
+        # Greville abscissae and Marsden's polynomial identity derivation
         @test occursin(r"Marsden"i, proj_txt)
         @test occursin(r"Greville"i, proj_txt)
+        @test occursin(
+            r"\(v\s*-\s*y\)\^k\s*=\s*\\sum_\{j=1\}\^\{n\}\s*\\psi_\{j,k\}\(y\)",
+            proj_txt)
+        @test occursin(
+            r"\\psi_\{j,k\}\(y\)\s*:?=\s*\\prod_\{r=1\}\^\{k\}\s*\(t_\{j\+r\}\s*-\s*y\)",
+            proj_txt)
         @test occursin(r"\\xi_j|\\gamma\^v", proj_txt)
         @test occursin(r"E\s*\\Gamma\s*=\s*\[\\mathbf\{1\}_N,\s*\\bar\{V\}\]", proj_txt)
+
+        # Exercise 1 uses (k - 2) derivatives at y = 0 and Exercise 3 uses the left null vector on A
+        proj_ex_sec = rd_extract_section(proj_txt, r"(?m)^##\s+Exercises\s*$")
+        @test !isempty(proj_ex_sec)
+        @test occursin(r"k\s*-\s*2", proj_ex_sec)
+        @test !occursin(r"Marsden's identity twice"i, proj_ex_sec)
+        @test occursin(
+            r"\\eta_j\s*=\s*\\binom\{k\}\{2\}\^\{-1\}\s*\\sum_\{1\s*\\le\s*r\s*<\s*s\s*\\le\s*k\}\s*t_\{j\+r\}\s*t_\{j\+s\}",
+            proj_ex_sec)
+        @test occursin(r"\(m\s*\\alpha,\s*-u\^\{\\mathsf\{T\}\}\)\s*A\s*=\s*0", proj_ex_sec)
 
         # Relative-L2 weighting derivation
         @test occursin(r"W\s*=\s*\\operatorname\{diag\}\(\(c\^\{\\mathrm\{pos\}\}\)\^\{-2\}\)", proj_txt)
@@ -273,10 +343,16 @@ end
         kv1 = SimpleSplines.knotvector(bv1)
         deg1 = SimpleSplines.degree(bv1)
         grev = [sum(kv1[(j + 1):(j + deg1)]) / deg1 for j in 1:SimpleSplines.nbasis(bv1)]
+        η_quad = [sum(kv1[j + r] * kv1[j + s]
+                  for r in 1:deg1 for s in (r + 1):deg1) / binomial(deg1, 2)
+                  for j in 1:SimpleSplines.nbasis(bv1)]
         for vt in (-1.7, -0.8, 0.0, 0.8, 1.9)
             @test sum(grev[j] * SimpleSplines.evaluate(bv1, j, vt, 0)
             for j in eachindex(grev)) ≈
                   vt atol = 8 * eps(Float64)
+            @test sum(η_quad[j] * SimpleSplines.evaluate(bv1, j, vt, 0)
+            for j in eachindex(η_quad)) ≈
+                  vt^2 atol = 8 * eps(Float64)
         end
         for printed in (
             @sprintf("%.2f", kkt1.weights[1]),
@@ -305,11 +381,12 @@ end
             sym_sec)
 
         # Explicit p_scale formula with default 2.5
-        @test occursin(r"p_\{\\mathrm\{scale\}\}", ham_txt)
+        @test occursin(
+            r"p_\{\\mathrm\{scale\}\}\s*=\s*p_\{\\mathrm\{scale,factor\}\}\s*\\max_\{?(?:1\s*\\le\s*)?a(?:\s*\\le\s*N)?\}?\s*\\max\(\\lvert\s*p_a\s*\\rvert,\s*\\lvert\s*\\bar\{p\}_a\s*\\rvert\)",
+            ham_txt)
         @test occursin(r"2\.5", ham_txt)
-        @test occursin(r"\\max_\{?(?:1\s*\\le\s*)?a(?:\s*\\le\s*N)?\}?\s*\\max", ham_txt)
 
-        # Research-log dual-relaxation digits moved to verification
+        # Dual-relaxation research-log digits live in verification/redistribution.md
         @test !occursin("4.86 \\cdot 10^{-17}", ham_txt)
         @test !occursin("2.10 \\cdot 10^{-16}", ham_txt)
 
@@ -361,21 +438,25 @@ end
             sol_txt)
         @test occursin(r"A\^\{\\mathsf\{T\}\}\s*\\mathbb\{J\}\s*\+\s*\\mathbb\{J\}\s*A\s*=\s*0", sol_txt)
 
-        # Symplectic Euler IFT Jacobian carries τ on every Hessian block
+        # Symplectic Euler IFT Jacobian and spectral-norm invertibility bound carry τ on every Hessian block
         @test occursin(r"I\s*\+\s*\\tau\s*H_\{x\\bar\{p\}\}", sol_txt)
         @test occursin(r"-\\tau\s*H_\{xx\}", sol_txt)
         @test occursin(r"I\s*\+\s*\\tau\s*H_\{\\bar\{p\}x\}", sol_txt)
         @test occursin(r"\\tau\s*H_\{\\bar\{p\}\\bar\{p\}\}", sol_txt)
+        @test occursin(r"\\tau\s*\\nabla_x\s*\\nabla_\{\\bar\{p\}\}\s*H", prop_sec)
+        @test occursin(r"\\tau\s*\\nabla_x\s*\\nabla_\{\\bar\{p\}\}\s*H", sol_txt)
+        @test !occursin(r"(?:\\lVert|\\\|)\s*\\nabla_x\s*\\nabla_\{\\bar\{p\}\}", sol_txt)
         @test !occursin("(I + H_{x\\bar{p}})", sol_txt)
         @test !occursin("(-H_{xx}, I)", sol_txt)
         @test !occursin("(I + H_{\\bar{p}x}, 0)", sol_txt)
 
         # Explicit p_scale formula with default 2.5
-        @test occursin(r"p_\{\\mathrm\{scale\}\}", sol_txt)
+        @test occursin(
+            r"p_\{\\mathrm\{scale\}\}\s*=\s*p_\{\\mathrm\{scale,factor\}\}\s*\\max_\{?(?:1\s*\\le\s*)?a(?:\s*\\le\s*N)?\}?\s*\\max\(\\lvert\s*p_a\s*\\rvert,\s*\\lvert\s*\\bar\{p\}_a\s*\\rvert\)",
+            sol_txt)
         @test occursin(r"2\.5", sol_txt)
-        @test occursin(r"\\max_\{?(?:1\s*\\le\s*)?a(?:\s*\\le\s*N)?\}?\s*\\max", sol_txt)
 
-        # Dual-relaxation research-log parenthetical digits removed from solver.md
+        # Dual-relaxation research-log parenthetical digits live in verification/redistribution.md
         @test !occursin("8.04 \\cdot 10^{-15}", sol_txt)
         @test !occursin("(2.01)", sol_txt)
         @test !occursin("(1.47)", sol_txt)
@@ -404,6 +485,14 @@ end
         @test occursin(
             r"\\psi_k\(\\Delta q\)\s*=\s*k\^\{-1\}\\cos\(k\s*\\Delta q\)|\\psi_m\(\\Delta x\)\s*=\s*m\^\{-1\}\\cos\(m\s*\\Delta x\)",
             cl_txt)
+        @test occursin(
+            r"-\\nabla\\psi_k\(\\Delta q\)\s*=\s*\+\\sin\(k\s*\\Delta q\)",
+            cl_txt)
+        @test occursin(
+            r"\\Psi_k\(q,\s*p\)\s*=\s*\+\\frac\{1\}\{N\}\s*\\sum_\{a,b=1\}\^\{N\}\s*\(p_a\s*-\s*p_b\)\s*\\sin",
+            cl_txt)
+        @test !occursin(r"-\\nabla\\psi_k\([^)]+\)\s*=\s*-\\sin", cl_txt)
+        @test !occursin(r"\\Psi_k\(q,\s*p\)\s*=\s*-\\t?frac\{1\}\{N\}[^\n]*\\sin", cl_txt)
         @test occursin(
             r"\\sin(?:\\!\\big)?\(k\(q_a\s*-\s*q_b\)(?:\\big)?\)|\\sin(?:\\!\\big)?\(m\(x_a\s*-\s*x_b\)(?:\\big)?\)",
             cl_txt)
@@ -446,24 +535,43 @@ end
     @testset "Algorithm: full equations and complete SplineRedistribution defaults table" begin
         alg_txt = pages["algorithm.md"]
 
-        # Full step-by-step equations
-        @test occursin(r"c\^\{\\mathrm\{pos\}\}_I", alg_txt)
-        @test occursin(r"U_\{\\mathrm\{wall\}\}", alg_txt)
-        @test occursin(r"c\^\{\\mathrm\{KKT\}\}", alg_txt)
-        @test occursin(r"p_\{\\mathrm\{scale\}\}", alg_txt)
+        # Full step-by-step equations including explicit p_scale formula
+        steps_sec = rd_extract_section(alg_txt, r"(?m)^##\s+Step-by-step equations\s*$")
+        @test !isempty(steps_sec)
+        p_scale_rx = r"p_\{\\mathrm\{scale\}\}\s*=\s*p_\{\\mathrm\{scale,factor\}\}\s*\\max_\{?(?:1\s*\\le\s*)?a(?:\s*\\le\s*N)?\}?\s*\\max\(\\lvert\s*p_a\s*\\rvert,\s*\\lvert\s*\\bar\{p\}_a\s*\\rvert\)"
+        @test occursin(r"c\^\{\\mathrm\{pos\}\}_I", steps_sec)
+        @test occursin(r"U_\{\\mathrm\{wall\}\}", steps_sec)
+        @test occursin(r"c\^\{\\mathrm\{KKT\}\}", steps_sec)
+        @test occursin(p_scale_rx, steps_sec)
+        @test occursin(p_scale_rx, alg_txt)
         @test occursin(r"2\.5", alg_txt)
-        @test occursin(r"\(S\s*G\)\^\+\s*S\s*\(\\bar\{z\}\s*-\s*z\)", alg_txt)
-        @test occursin(r"\\operatorname\{mod\}|mod", alg_txt)
+        @test occursin(r"\(S\s*G\)\^\+\s*S\s*\(\\bar\{z\}\s*-\s*z\)", steps_sec)
+        @test occursin(r"\\operatorname\{mod\}|mod", steps_sec)
 
-        # Complete parameter defaults table matching SplineRedistribution()
+        # Complete parameter defaults table verified row-by-row against SplineRedistribution()
+        defaults_sec = rd_extract_section(
+            alg_txt, r"(?m)^##\s+Parameter defaults of `SplineRedistribution`\s*$")
+        @test !isempty(defaults_sec)
+        rows = rd_parse_default_rows(defaults_sec)
         sr = SplineRedistribution()
+        expected_fields = String.(collect(fieldnames(SplineRedistribution)))
+        @test length(rows) == length(expected_fields)
+        @test first.(rows) == expected_fields
         @test sr.p_scale_factor == 2.5
-        for param in (
-            "Lx", "Vmax", "nx", "nv", "degree", "c_min", "ε_n", "σx", "σv",
-            "relax_step", "relax_iterations", "v_wall", "k_wall", "nx_cells",
-            "np_cells", "p_scale_factor", "scheme", "substeps", "τ"
-        )
-            @test occursin("`$param`", alg_txt)
+        @test SplineRedistribution(; Lx = 4.0).σx ≈ 1.0 rtol = 8 * eps(Float64)
+        for (param, raw_default) in rows
+            actual = getfield(sr, Symbol(param))
+            if param == "scheme"
+                @test raw_default == "`ImplicitMidpointStep()`"
+                @test actual isa ImplicitMidpointStep
+            else
+                parsed = rd_parse_default_value(raw_default, sr.Lx)
+                if actual isa Integer
+                    @test parsed == actual
+                else
+                    @test parsed ≈ float(actual) rtol = 8 * eps(Float64)
+                end
+            end
         end
     end
 
@@ -487,12 +595,18 @@ end
     end
 
     @testset "Verification page: R1 discrepancy explanation, dual-relaxation audit, and K-issue links" begin
-        # R1 5.14e-11 vs 3.9e-11 discrepancy explained via fd4 vs fd_jacobian(order=4)
-        @test occursin("5.14 \\cdot 10^{-11}", verif_txt)
-        @test occursin("3.9 \\cdot 10^{-11}", verif_txt) ||
-              occursin("3.94 \\cdot 10^{-11}", verif_txt)
-        @test occursin("fd4", verif_txt)
-        @test occursin("fd_jacobian", verif_txt)
+        # R1 5.14e-11 vs 3.9e-11 discrepancy explained in the cold-process section via fd4 vs fd_jacobian(order=4)
+        cold_sec = rd_extract_section(
+            verif_txt, r"(?m)^##\s+The note's script in a cold process\s*$")
+        @test !isempty(cold_sec)
+        @test occursin("5.14 \\cdot 10^{-11}", cold_sec)
+        @test occursin("3.9 \\cdot 10^{-11}", cold_sec) ||
+              occursin("3.94 \\cdot 10^{-11}", cold_sec)
+        @test occursin("fd4", cold_sec)
+        @test occursin("fd_jacobian", cold_sec)
+        @test occursin(r"h\s*=\s*10\^\{-5\}", cold_sec)
+        @test occursin(r"round[- ]off floor"i, cold_sec)
+        @test occursin(r"summation order|left-to-right|pairs symmetric"i, cold_sec)
 
         # Dual-relaxation audit details live here
         @test occursin("0.02", verif_txt)
@@ -507,18 +621,31 @@ end
     end
 
     @testset "Graduate exercises across the chapter" begin
+        exercise_pages = (
+            "projection.md" => 3,
+            "hamiltonians.md" => 3,
+            "solver.md" => 3,
+            "closedloop.md" => 3
+        )
         total_exercises = 0
-        for fname in RD_TUTORIAL_FILES
+        for (fname, expected_count) in exercise_pages
             ex_sec = rd_extract_section(
                 pages[fname], r"(?m)^##\s+(?:\[)?Exercises(?:\]\(@id [^)]+\))?\s*$")
-            isempty(ex_sec) && continue
-            total_exercises += length(collect(eachmatch(r"(?m)^\d+\.\s+", ex_sec)))
+            @test !isempty(ex_sec)
+            items = collect(eachmatch(r"(?m)^(\d+)\.\s+(.+)", ex_sec))
+            @test length(items) == expected_count
+            @test [parse(Int, m.captures[1]) for m in items] == collect(1:expected_count)
+            for m in items
+                @test length(strip(m.captures[2])) >= 20
+            end
+            total_exercises += length(items)
         end
         @test total_exercises >= 3
     end
 
     @testset "Cross-page invariants: zero K-codes, local paths, ranking words, table pipes, and links" begin
         anchors = rd_all_doc_anchors(RD_DOCS)
+        headings = rd_all_doc_headings(RD_DOCS)
 
         # Tutorial pages carry zero bare K-codes, zero local paths, zero ranking words, zero raw test/*.jl paths
         for fname in RD_TUTORIAL_FILES
@@ -544,7 +671,7 @@ end
                 for row in tbl.rows
                     @test length(row) == ncols
                     for cell in row
-                        @test !any(el -> el isa AbstractString && occursin("``", el), cell)
+                        @test !rd_has_raw_double_backticks(cell)
                     end
                 end
             end
@@ -556,15 +683,23 @@ end
             end
 
             cleaned = replace(txt, r"(?ms)^```.*?^```" => "")
-            for m in eachmatch(r"\[[^\]]+\]\(@ref\s+([a-z0-9][a-z0-9-]*)\)", cleaned)
-                @test m.captures[1] in anchors
-            end
-            for m in eachmatch(r"\[`([^`]+)`\]\(@ref(?:\s+([^)]+))?\)", cleaned)
-                spec = m.captures[2] !== nothing ? strip(m.captures[2]) :
-                       strip(m.captures[1])
-                ok_def, ok_doc = rd_binding_documented(spec)
-                @test ok_def
-                @test ok_doc
+            # Every inline LaTeX macro uses double backticks rather than single code backticks
+            @test !occursin(r"(?<!`)`\\[A-Za-z][^`\n]*`(?!`)", cleaned)
+
+            for m in eachmatch(r"\[([^\[\]]+)\]\(@ref(?:\s+([^)\s]+))?\)", cleaned)
+                label = strip(m.captures[1])
+                target = m.captures[2] === nothing ? nothing : strip(m.captures[2])
+                if startswith(label, "`") && endswith(label, "`") &&
+                   !startswith(label, "``")
+                    spec = target !== nothing ? target : strip(label[2:(end - 1)])
+                    ok_def, ok_doc = rd_binding_documented(spec)
+                    @test ok_def
+                    @test ok_doc
+                elseif target !== nothing
+                    @test target in anchors
+                else
+                    @test label in headings
+                end
             end
             for key in rd_extract_cite_keys(txt)
                 @test key in bib_keys
