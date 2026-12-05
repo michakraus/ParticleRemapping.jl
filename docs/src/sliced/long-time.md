@@ -4,22 +4,25 @@
 CurrentModule = ParticleRemapping.SlicedRedistribution
 ```
 
-This page gives the sliced-specific parts of the long-time run: the variants of the parameters
-and the run with repeated remaps. The [standard experiments](@ref sliced-experiments) compare the
-same run across all constructions.
+This page examines the sliced redistribution on the 900-marker long-time electric-wave problem: a
+single remap at ``T = 25`` with the default velocity box ``V_{\max} = 2.25``, a sensitivity study
+across relaxation, mollifier, and squeeze variants, and a simulation with repeated remaps every 100
+steps. The [numerical experiments](@ref sliced-experiments) page sets the same problem inside the
+shared benchmark box ``V = 3`` beside all other constructions.
 
 ## [The remap after the long run](@id sliced-long-time)
 
-[`long_time_remap_experiment`](@ref): ``30 \times 30`` markers at the cell centres of
-``[-\pi, \pi) \times [-1.4, 1.4]`` with weights ``\propto f_0(x, v)``,
-``f_0 = (1 + 0.35 \cos x)(0.40 + v^2) e^{-v^2/1.4}`` (``\sum w = 1``, ``m = 1.2``), pushed by 500
-drift–kick–drift steps of ``\Delta t = 0.05`` through the field
-``E(t, x) = -0.85 \sin x - 0.75 \sin(2x - 1.3 t)`` to ``T = 25``
-([`electric_wave_markers`](@ref), [`electric_wave_simulation`](@ref)), then one
-[`remap`](@ref) with the default [`SlicedQuantileRemap`](@ref). The statistics count the markers
-in the ``10 \times 10`` cells of ``[-\pi, \pi) \times [-2.25, 2.25]``
-([`phase_cell_statistics`](@ref)); the ``L^2`` difference compares kernel-smoothed densities on a
-``30 \times 30`` grid ([`smoothed_density_difference`](@ref), ``h_x = 0.45``, ``h_v = 0.35``).
+[`long_time_remap_experiment`](@ref) initialises ``30 \times 30`` markers at cell centres of
+``[-\pi, \pi) \times [-1.4, 1.4]`` with weights proportional to
+``f_0(x, v) = (1 + 0.35 \cos x)(0.40 + v^2) e^{-v^2/1.4}`` (``\sum_a w_a = 1``, ``m = 1.2``),
+advances them through 500 drift–kick–drift steps of ``\Delta t = 0.05`` in the two-wave electric
+field ``E(t, x) = -0.85 \sin x - 0.75 \sin(2x - 1.3 t)`` to ``T = 25``
+([`electric_wave_markers`](@ref), [`electric_wave_simulation`](@ref)), and applies one
+[`remap`](@ref) using the default [`SlicedQuantileRemap`](@ref) (``L_x = \pi``, ``V_{\max} = 2.25``,
+``B_v = 15``, ``B_x = 90``). Cell statistics count markers in the ``10 \times 10`` grid of
+``[-\pi, \pi) \times [-2.25, 2.25]`` ([`phase_cell_statistics`](@ref)), and the ``L^2`` density
+difference compares periodic kernel-smoothed densities on a ``30 \times 30`` grid
+([`smoothed_density_difference`](@ref), ``h_x = 0.45``, ``h_v = 0.35``):
 
 | quantity | before | after | threshold |
 |:--|--:|--:|:--|
@@ -31,8 +34,9 @@ in the ``10 \times 10`` cells of ``[-\pi, \pi) \times [-2.25, 2.25]``
 | total weight error | | 0 | ``< 10^{-15}`` |
 | smallest eigenvalue of ``\nabla^2 S_1``, ``\nabla^2 S_2`` | | 0.2226, 0.2187 | ``\ge 0.22``, ``\ge 0.20`` |
 
-The multipliers of this remap depend on the state; the map is canonical for the frozen
-multipliers ([theorem](@ref sliced-composed-map)).
+Because the multipliers ``\mu`` are computed from the state via [`squeeze_multipliers`](@ref), the
+remap is symplectic for those frozen multipliers ([theorem](@ref sliced-composed-map)) rather than
+as a closed-loop map of the state.
 
 ```@example sliced-experiments
 using ParticleRemapping, CairoMakie
@@ -41,8 +45,8 @@ ex = long_time_remap_experiment()
 plot_wave_remap(ex)
 ```
 
-The animation follows this single remap through its velocity-slice lift, position-slice lift,
-weight squeeze and gauge step, coloured by slice.
+The animation tracks this single remap through its velocity-slice lift, position-slice lift,
+weight squeeze, and gauge step, coloured by slice:
 
 ```@example sliced-experiments
 animate_sliced_stages("long-time-remap.mp4", ex.before, RemapResult(ex.after, ex.info))
@@ -55,12 +59,13 @@ nothing # hide
 
 ### Variants
 
-`scripts/sliced/long_time_experiment.jl` runs the same remap with other parameters. Columns:
-empty cells, fewest and most markers per cell and relative std after the remap; the ``L^2``
-difference; the smallest eigenvalues ``\lambda_q``, ``\lambda_p`` of the two Hessians; the largest
-distance of ``\hat{x}`` (`info.q̂`) and of the final positions ``\bar{x}`` (`after.x`, equal to
-`info.q̄` with the squeeze and `info.q̂` without it) from the anchors (`q_anc`); the largest
-``|\bar{v}|``.
+The script `scripts/sliced/long_time_experiment.jl` repeats the same ``T = 25`` remap across five
+parameter and ablation variants. Columns report empty cells, minimum and maximum count per cell,
+and relative standard deviation after the remap; the relative ``L^2`` density difference; the
+smallest eigenvalues ``\lambda_q``, ``\lambda_p`` of ``\nabla^2 S_1`` and ``\nabla^2 S_2``; the
+largest excursion from position anchors ``x^{\mathrm{anc}}`` (`q_anc`) after the lifts
+(``\hat{x} = \texttt{info.q̂}``) and at output (``\bar{x} = \texttt{after.x}``, equal to `info.q̄`
+with the squeeze and `info.q̂` without it); and the largest output speed ``\lvert \bar{v} \rvert``:
 
 | variant | empty | min | max | rstd | ``L^2`` | ``\lambda_q`` | ``\lambda_p`` | ``\lvert\hat{x} - x^{\mathrm{anc}}\rvert`` | ``\lvert\bar{x} - x^{\mathrm{anc}}\rvert`` | ``\lvert\bar{v}\rvert`` |
 |:--|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
@@ -71,18 +76,28 @@ distance of ``\hat{x}`` (`info.q̂`) and of the final positions ``\bar{x}`` (`af
 | ``\varepsilon`` = 0.5 spacings | 1 | 0 | 16 | 0.369 | 0.096 | 0.2202 | 0.2006 | 0.438 | 1.98 | 2.72 |
 | ``\varepsilon`` = 1 spacing | 0 | 1 | 16 | 0.353 | 0.097 | 0.2206 | 0.2034 | 0.374 | 2.48 | 2.77 |
 
-In the control without the squeeze the weights ``w_{\mathrm{ref}} \mu`` are set at the fixed
-momenta ``\hat{p}``, and ``\bar{v} = \hat{p}/(m\bar{w})`` stretches where the weights are small
-(the [failures](@ref sliced-failures) page). The other variants keep every cell occupied or leave
-one empty; they move the positions further from the anchors (``\beta = 0.88``) or the lifted
-positions (small ``\varepsilon``). The squeeze moves some markers by up to 3.46 from their anchors
-in the default run: the slots with small ``\mu_a``.
+Three physical mechanisms stand out in the table:
+
+- **Skipping the squeeze (`no squeeze`).** Setting ``\bar{w} = w_{\mathrm{ref}} \mu`` at fixed
+  momenta ``\hat{p}`` leaves positions unchanged (``\lvert \bar{x} - x^{\mathrm{anc}} \rvert = 0.361``)
+  but inflates ``\bar{v} = \hat{p} / (m \bar{w})`` up to ``31.9`` in low-weight tail slots,
+  re-emptying 3 cells and tripling the ``L^2`` density error
+  ([reweighting at fixed momenta](@ref sliced-failure-reweighting)).
+- **Stiff relaxation (``\beta = 0.88``).** Pushing ``\beta_{\mathrm{mean}}`` and
+  ``\beta_{\mathrm{intra}}`` towards ``1`` drops both minimum Hessian eigenvalues to
+  ``1 - 0.88 = 0.1200``, amplifying position excursions after ``\Psi_p`` from ``0.361`` to
+  ``0.921`` and after ``T_\mu`` to ``13.2``
+  ([stiff relaxation and narrow mollifiers](@ref sliced-failure-stiff)).
+- **Squeeze excursion at defaults.** Even at the default parameters, tail slots with small
+  ``\mu_a`` amplify ``\hat{x}_a - x^{\mathrm{anc}}_a`` by ``1/\mu_a`` up to ``3.46`` in Euclidean
+  ``\mathbb{R}^N`` ([limitations](@ref sliced-limitations)).
 
 ### Remaps during the run
 
-The same run with a remap after every 100 steps (``t = 5, 10, 15, 20``), statistics every 10
-steps. At ``t = 0`` the lattice covers ``|v| \le 1.4`` only, hence the empty cells of the
-statistics box ``|v| \le 2.25``.
+Applying the default [`SlicedQuantileRemap`](@ref) after every 100 steps (``t = 5, 10, 15, 20``)
+keeps phase-space coverage even throughout the simulation. At ``t = 0``, the initial lattice covers
+``\lvert v \rvert \le 1.4`` only, explaining the 20 initial empty cells in the ``\lvert v \rvert \le 2.25``
+statistics box:
 
 | ``t`` | empty cells, no remap | rstd, no remap | empty cells, remaps | rstd, remaps |
 |--:|--:|--:|--:|--:|
@@ -94,8 +109,8 @@ statistics box ``|v| \le 2.25``.
 | 20 | 13 | 0.600 | 0 | 0.315 |
 | 25 | 14 | 0.598 | 0 | 0.427 |
 
-The mean relative standard deviation for ``t \ge 5`` is 0.587 without and 0.365 with the remaps
-(`scripts/sliced/long_time_experiment.jl`).
+Averaged over snapshots with ``t \ge 5``, the mean relative standard deviation drops from ``0.587``
+without remaps to ``0.365`` with remaps every 100 steps (`scripts/sliced/long_time_experiment.jl`).
 
 ```@example sliced-experiments
 initial = electric_wave_markers()
@@ -108,8 +123,8 @@ plot_cell_count_history([h_plain, h_remap]; labels = ["no remap", "remap every 1
     remap_times = remapped.remap_times)
 ```
 
-The animations show the two runs (colour and size: weight; below: empty cells and ten times the
-relative standard deviation).
+The animations compare both runs (colour and size: marker weight; bottom panel: empty cells and ten
+times the relative standard deviation):
 
 ```@example sliced-experiments
 animate_long_time_run("long-time-run.mp4", remapped, h_remap)

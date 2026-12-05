@@ -4,36 +4,47 @@
 CurrentModule = ParticleRemapping.SlicedRedistribution
 ```
 
-Each section names a construction that fails, the reason it fails, and the control that shows
-it. The controls marked *port* run in the package (`test/sliced/experiments.jl`,
-`test/sliced/experiments_long_time.jl`); the observations marked *derivation* come from the
-probes of the derivation of the sliced map and have no reproduction in the package.
+Understanding why natural alternatives fail clarifies why every component of the sliced
+redistribution is necessary. Each section below identifies a failing construction, diagnoses the
+mathematical mechanism behind its failure, and gives a quantitative control. Controls marked *port*
+are implemented in [`SlicedRedistribution`](@ref) and checked automatically in the
+[verification ledger](@ref sliced-verification); remarks marked *derivation* summarise
+exploratory probes from the companion derivation.
 
 ## Maps that do not couple the markers
 
-A symplectic map applied to each marker on its own keeps every hole with its volume
-([uncoupled maps](@ref uncoupled-maps)). This holds for any single-marker map, however it is
-built.
+Any symplectic map applied identically and independently to each marker preserves single-marker
+phase-space volume and therefore cannot fill a phase-space hole
+([uncoupled maps](@ref uncoupled-maps)). This obstruction is topological and holds regardless of
+how the single-marker map is parametrised.
 
 ## [Lifts of the marginals](@id sliced-failure-marginal)
 
-A quantile lift of all markers in one slice couples them, but in the limit of many markers it
-acts on each marker's own coordinate. *Port*, two controls:
+A one-slice quantile lift couples all ``N`` markers globally, but as ``N`` grows each marker's rank
+approaches its marginal cumulative distribution function, so the lift reduces effectively to a
+one-dimensional marginal map. *Port*, two controls:
 
-- [`checkerboard_experiment`](@ref): one slice in each lift leaves the quadrant counts at
-  ``(200, 0, 200, 0)``, because both marginals of the checkerboard are already uniform. The
-  conjugate variables stretch by up to ``1/(1 - \beta_{\mathrm{intra}})`` (largest ``|x|`` 6.77).
-- [`rotated_frame_lift_probe`](@ref): a symplectic lift of the derivation. A convex quantile
-  lift of all 400 markers (``\beta = 0.25``, mollifier ``0.08 \sqrt{m/N}``, no target weights) in
-  six rotated frames ``(Q, P) = (\cos\theta \, x s + \sin\theta \, p/s, \, -\sin\theta \, x s + \cos\theta \, p/s)``
-  per pass, four passes. It moves two markers into the empty quadrants: ``(198, 2, 200, 0)``,
-  the counts that the derivation reports.
+- [`checkerboard_experiment`](@ref): applying a single slice in each lift leaves the quadrant
+  counts at ``(200, 0, 200, 0)``, because both one-dimensional marginals of the checkerboard are
+  already uniform. Moreover, without slice anchors the cotangent factor ``(\nabla^2 S)^{-1}`` has
+  ``\ell^2`` operator norm ``\lVert (\nabla^2 S)^{-1} \rVert_2 \le 1 / (1 - \beta_{\mathrm{intra}}) = 6.67``,
+  while its coordinatewise ``\ell^\infty`` amplification is larger (``12.30``), pushing individual
+  positions up to ``\lvert x \rvert = 6.77`` ([hole filling](@ref sliced-checkerboard)).
+- [`rotated_frame_lift_probe`](@ref): draws ``N = 400`` checkerboard markers (`seed = 42`,
+  ``m = 1``) in ``Q_1`` and ``Q_3`` with **non-uniform weights**
+  ``w_a = (1 + 0.5\cos(\pi x_a) e^{-v_a^2}) / N`` and action scale ``u_0 = \sqrt{m / N}``. It
+  applies a one-slice convex quantile lift (``\beta = 0.25``, mollifier ``0.08 u_0``, no target
+  weights) across four passes of the **six rotated canonical frames**
+  ``(Q, P) = (\cos\theta \, x u_0 + \sin\theta \, p / u_0, \, -\sin\theta \, x u_0 + \cos\theta \, p / u_0)``
+  at angles ``\theta \in \{0, \, \pi/4, \, \pi/2, \, 3\pi/4, \, \pi/6, \, 2\pi/3\}``. After all 24
+  sub-steps, only two markers enter the empty quadrants: ``(198, 2, 200, 0)``.
 
-The slices remove this: within a slice of small velocity range the positions are spread over the
-whole interval whatever their correlation with the velocity.
+Conditioning via velocity and position slices resolves this obstruction: within a narrow velocity
+slice the conditional position distribution is concentrated on one side of ``x = 0``, so ``\Psi_q``
+spreads markers across the entire interval regardless of their global correlation with ``v``.
 
 The animation follows the rotated-frame lift probe on the checkerboard through its four passes of
-six rotated frames.
+six rotated frames:
 
 ```@example sliced-failures
 using ParticleRemapping, CairoMakie
@@ -50,14 +61,19 @@ nothing # hide
 
 ## [A repulsion with a confining wall](@id sliced-failure-wall)
 
-A repulsive spread is the cotangent lift of ``\Phi(Q) = Q - \alpha \nabla U(Q)``
-with a Gaussian pair repulsion and the wall ``k_w Q^4 / 4``. The Jacobian
-``\mathrm{D}\Phi = I - \alpha \nabla^2 U`` has the diagonal entry
-``1 - \alpha (\dots + 3 k_w Q_a^2)``, which turns negative for large ``|Q_a|``: ``\Phi`` folds, is
-not a diffeomorphism, and its cotangent lift ``(\mathrm{D}\Phi)^{-\top} P`` blows up.
-*Port*, [`repulsion_wall_probe`](@ref) with the derivation's parameters
-(``\alpha = 0.12``, ``\sigma = 0.35``, ``k_w = 0.4`` in units of ``\sqrt{m/N}``, six rotated frames
-per pass, the checkerboard of 400 markers):
+A natural alternative to a convex quantile potential is a repulsive gradient step
+``\Phi(Q) = Q - \alpha \nabla U(Q)`` combining Gaussian pair repulsion (width ``\sigma``) with a
+quartic confining wall ``k_w Q^4 / 4``, lifted to ``(Q, P)`` via ``(\mathrm{D}\Phi)^{-\top} P``.
+Its symmetric Jacobian ``\mathrm{D}\Phi = I - \alpha \nabla^2 U`` has diagonal entries
+``1 - \alpha(\dots + 3 k_w Q_a^2)``, which turn negative whenever ``\lvert Q_a \rvert`` grows large
+enough: ``\Phi`` ceases to be a diffeomorphism (it folds), ``\mathrm{D}\Phi`` becomes singular or
+indefinite, and the cotangent lift blows up.
+
+*Port*, [`repulsion_wall_probe`](@ref) uses the same non-uniform checkerboard markers
+(`seed = 42`, ``N = 400``, ``m = 1``, weights ``w_a = (1 + 0.5\cos(\pi x_a) e^{-v_a^2}) / N``),
+action scale ``u_0 = \sqrt{m / N}``, rescaled parameters ``\alpha u_0^2``, ``\sigma u_0``, and
+``k_w / u_0^4`` (with ``\alpha = 0.12``, ``\sigma = 0.35``, ``k_w = 0.4``), and the six rotated
+frames ``\theta \in \{0, \, \pi/4, \, \pi/2, \, 3\pi/4, \, \pi/6, \, 2\pi/3\}`` per pass:
 
 | quantity | value |
 |:--|:--|
@@ -65,35 +81,39 @@ per pass, the checkerboard of 400 markers):
 | first sub-step with a non-finite ``\mathrm{D}\Phi`` | pass 4, frame 3 |
 | the same without the wall (``k_w = 0``), 12 passes | no fold |
 
-In the derivation the run stops with a linear solve on a matrix with non-finite entries. The
-sliced potential is strictly convex instead: its Hessian is bounded below by
-``1 - \max(\beta_{\mathrm{mean}}, \beta_{\mathrm{intra}}) > 0`` everywhere, and the gradient map is a
-global diffeomorphism ([proposition](@ref sliced-lift-structure)).
+By contrast, the sliced quantile potential ``S(u)`` is globally strongly convex with
+``\nabla^2 S \succeq (1 - \max(\beta_{\mathrm{mean}}, \beta_{\mathrm{intra}})) I \succ 0``
+everywhere on ``\mathbb{R}^N``, guaranteeing that ``\nabla S`` never folds
+([sliced-lift proposition](@ref sliced-lift-structure)).
 
 ## [Reweighting at fixed momenta](@id sliced-failure-reweighting)
 
-After the lifts the markers sit at ``(\hat{x}_a, \hat{p}_a)``. Setting the weights from the
-density at that point and the velocity from ``\bar{v}_a = \hat{p}_a / (m \bar{w}_a)`` is
-symplectic (a [gauge step](@ref gauge-step)), but the velocity grows where the weight is small, and the markers leave
-the region they were moved into.
+After the two lifts, markers sit at ``(\hat{x}_a, \hat{p}_a)``. Assigning density-consistent
+weights ``\bar{w}_a`` directly at fixed momenta ``\hat{p}_a`` and setting
+``\bar{v}_a = \hat{p}_a / (m \bar{w}_a)`` is symplectic (a [gauge step](@ref gauge-step)), but
+dividing ``\hat{p}_a`` by very small weights sends markers far out of the velocity box, recreating
+the holes just filled.
 
-- *Derivation*: on the checkerboard, whose density is a step function, a kernel estimate of the
-  input density vanished in the empty quadrants; the weights there went to zero and the velocities
-  diverged (that probe also had an error in the units of the density ratio).
-- *Port*, [`checkerboard_reweighting_control`](@ref): the sliced checkerboard reweighted by the
-  [`kernel_density_ratio`](@ref) of the input (width 0.25, periodic on ``[-1, 1)``). The weights
-  range over 0.171–2.35 times the input weight, and the largest speed is 5.69, against 1.04 after
-  the lifts.
-- *Derivation*: after a pilot pass that left no cell empty, a kernel reweighting at fixed momenta
-  emptied cells again. *Port*, the long-time run with `squeeze = false`
-  ([`long_time_remap_experiment`](@ref)): 3 empty cells, relative standard deviation 0.740 (0.598
-  before the remap, 0.367 with the squeeze), ``L^2`` difference 0.337, largest ``|\bar{v}|`` 31.9.
+- *Derivation*: on the checkerboard, the true step-function density is zero inside ``Q_2`` and
+  ``Q_4``. A Gaussian kernel density estimate is **strictly positive** everywhere on the phase
+  cylinder and never vanishes mathematically, but deep inside empty quadrants at narrow bandwidth it
+  becomes **exponentially small** (and underflows to floating-point zero), driving weights towards
+  zero and causing ``\bar{v}_a = \hat{p}_a / (m \bar{w}_a)`` to diverge.
+- *Port*, [`checkerboard_reweighting_control`](@ref): reweighting the lifted checkerboard with
+  [`kernel_density_ratio`](@ref) (``h_x = h_v = 0.25``, periodic on ``[-1, 1)``) gives strictly
+  positive weights ranging from ``0.171`` to ``2.35`` times the input weight, inflating the largest
+  speed to ``5.69`` (compared with ``1.04`` after the lifts alone).
+- *Port*, [`long_time_remap_experiment`](@ref)`(; squeeze = false)`: skipping the squeeze on the
+  900-marker long-time run leaves 3 empty cells, raises the relative standard deviation to ``0.740``
+  (worse than ``0.598`` before remapping, against ``0.367`` with the squeeze), triples the ``L^2``
+  density error to ``0.337``, and drives ``\lvert \bar{v} \rvert`` up to ``31.9``.
 
-This is why the [weight squeeze](@ref sliced-squeeze-structure) exists: it scales the momenta by
-the same factor ``\mu_a`` as the weights, so the velocity of a slot stays where the lifts put it.
+This failure mode motivates the [canonical weight squeeze](@ref sliced-squeeze-structure) ``T_\mu``:
+scaling ``\hat{p}_a`` by ``\mu_a`` before setting ``\bar{w}_a = w_{\mathrm{ref}}\mu_a`` cancels
+``\mu_a`` in ``\bar{v}_a = \bar{p}_a / (m \bar{w}_a)`` and keeps velocities in their target slots.
 
-The animation follows the reweighting control on the lifted checkerboard from the state after the
-sliced lifts to the reweighted state at fixed momenta.
+The animation follows the reweighting control on the lifted checkerboard from the post-lift state
+to the reweighted state at fixed momenta:
 
 ```@example sliced-failures
 ex = checkerboard_experiment()
@@ -110,40 +130,48 @@ nothing # hide
 
 ## [Stiff relaxation and narrow mollifiers](@id sliced-failure-stiff)
 
-The cotangent part ``(\nabla^2 S)^{-1}`` amplifies the conjugate variables in the soft directions
-of the Hessian. The slice-mean directions have the eigenvalue ``1 - \beta_{\mathrm{mean}}``
-exactly, for every ``\varepsilon`` ([proposition](@ref sliced-lift-structure)); the directions
-within a slice have ``1 - \beta_{\mathrm{intra}}`` plus the Laplacian of the mollified repulsion,
-whose edge weights ``\varepsilon^2 / ((u_r - u_s)^2 + \varepsilon^2)^{3/2}`` vanish for pairs much
-further apart than ``\varepsilon``.
+The cotangent factor ``(\nabla^2 S)^{-1}`` amplifies conjugate offsets most strongly along soft
+eigendirections of ``\nabla^2 S``. By the [sliced-lift proposition](@ref sliced-lift-structure),
+slice-mean contrasts in ``E_1`` have exact eigenvalue ``1 - \beta_{\mathrm{mean}}`` independent of
+``\varepsilon``, while intra-slice modes in ``E_2`` have eigenvalue ``1 - \beta_{\mathrm{intra}}``
+plus the graph Laplacian ``\Lambda_b``, whose edge weights
+``\propto \varepsilon^2 / ((u_r - u_s)^2 + \varepsilon^2)^{3/2}`` decay rapidly for separations
+exceeding ``\varepsilon``. Thus ``1 / (1 - \max(\beta_{\mathrm{mean}}, \beta_{\mathrm{intra}}))``
+bounds the ``\ell^2`` operator norm ``\lVert (\nabla^2 S)^{-1} \rVert_2``, while coordinatewise
+``\ell^\infty`` excursions can exceed that scalar bound.
 
-- *Derivation*: with ``\beta = 0.88`` for both parts and ``\varepsilon`` below the marker spacing,
-  the Hessian had the eigenvalue 0.12, the slice means were amplified by ``1/0.12 = 8.3``, and the
-  positions moved far from their anchors. The sliced map therefore separates
-  ``\beta_{\mathrm{mean}}`` from ``\beta_{\mathrm{intra}}`` and sets ``\varepsilon`` to 1.5–2
-  target spacings ([parameters](@ref sliced-parameters)).
-- *Port*, the long-time run (`scripts/sliced/long_time_experiment.jl`): with
-  ``\beta_{\mathrm{mean}} = \beta_{\mathrm{intra}} = 0.88`` both Hessians have the smallest
-  eigenvalue ``0.1200``, the largest ``|\hat{x} - x^{\mathrm{anc}}|`` is 0.921 against 0.361 with
-  the defaults, and ``|\bar{x} - x^{\mathrm{anc}}|`` reaches 13.2. With ``\varepsilon`` = 0.1 target
-  spacings ``|\hat{x} - x^{\mathrm{anc}}|`` reaches 0.559 and one cell stays empty. For
-  ``\varepsilon`` from 0.1 to 2 spacings the smallest eigenvalues grow only from 0.2200 to 0.2226
-  (``\Psi_q``, bound 0.22) and from 0.2000 to 0.2187 (``\Psi_p``, bound 0.20): a wider mollifier
-  stiffens most directions within a slice, and the softest ones little.
+- *Derivation*: setting ``\beta_{\mathrm{mean}} = \beta_{\mathrm{intra}} = 0.88`` with a narrow
+  mollifier produces minimum eigenvalue ``0.12`` (``\ell^2`` operator norm ``1 / 0.12 \approx 8.33``),
+  amplifying slice-mean offsets and displacing markers far from their anchors. Separating
+  ``\beta_{\mathrm{mean}}`` from ``\beta_{\mathrm{intra}}`` and setting ``\varepsilon`` to
+  ``1.5\text{--}2`` target spacings mitigates this stiffness ([parameters](@ref sliced-parameters)).
+- *Port*, `scripts/sliced/long_time_experiment.jl`: with
+  ``\beta_{\mathrm{mean}} = \beta_{\mathrm{intra}} = 0.88``, both Hessians reach minimum eigenvalue
+  ``0.1200``, ``\lvert \hat{x} - x^{\mathrm{anc}} \rvert`` grows from ``0.361`` to ``0.921``, and
+  ``\lvert \bar{x} - x^{\mathrm{anc}} \rvert`` reaches ``13.2``. With ``\varepsilon`` reduced to
+  ``0.1`` target spacings, ``\lvert \hat{x} - x^{\mathrm{anc}} \rvert`` rises to ``0.559`` and one
+  cell remains empty. Sweeping ``\varepsilon`` from ``0.1`` to ``2`` spacings increases the smallest
+  eigenvalues only modestly — from ``0.2200`` to ``0.2226`` for ``\Psi_q`` (floor ``0.22``) and
+  from ``0.2000`` to ``0.2187`` for ``\Psi_p`` (floor ``0.20``) — showing that a wider mollifier
+  stiffens most intra-slice modes while leaving the softest slice-mean directions governed by
+  ``1 - \beta_{\mathrm{mean}}``.
 
 ## [Multipliers that depend on the state](@id sliced-failure-state-mu)
 
-A squeeze whose multipliers are computed from the squeezed state is not the linear cotangent lift
-of a constant ``M``. *Port*, suite 3: multipliers
-``\mu \propto 0.3 + \exp(-\hat{x}^2/4 - (\hat{p}/L_p)^2/2)`` give the symplecticity defect 10.8.
-The density-ratio multipliers of [`SlicedQuantileRemap`](@ref) depend on the state too; that remap
-is canonical for frozen multipliers only
-([parameters that depend on the state](@ref state-dependent-parameters)). A choice that follows
-the density and keeps the map symplectic is an open question.
+A weight squeeze whose multipliers ``\mu`` are differentiated through the squeezed state is no
+longer a constant-matrix linear cotangent lift. *Port*, suite 3
+([autonomous map](@ref sliced-autonomous-suite)): evaluating
+``\mu \propto 0.3 + \exp(-\hat{x}^2/4 - (\hat{p}/L_p)^2/2)`` smoothly inside the Jacobian produces
+a symplecticity defect of ``10.8``. The density-ratio multipliers of [`SlicedQuantileRemap`](@ref)
+likewise depend on the input state, so the practical remap is canonical for frozen multipliers only
+([parameters that depend on the state](@ref state-dependent-parameters)). Designing state-dependent
+multipliers that remain symplectic in closed loop is an open question.
 
 ## Dropping a part of a canonical map
 
-*Port*, the controls of suites 1–3: the lifts without their cotangent parts (defect 0.760), the
-split ``\bar{v} = \bar{p}/(m w)`` without the recoil (0.507 for a map, 0.0306 for a flow step), a
-map that reads ``w`` at fixed ``(x, p)`` (0.974 across leaves). Each part of the construction is
-needed for the canonical form.
+*Port*, the negative controls of suites 1–3 ([structural suites](@ref sliced-suites)): omitting the
+cotangent factor ``(\nabla^2 S)^{-1}`` breaks symplecticity by ``0.760``; omitting the gauge
+velocity recoil ``\bar{v} = \bar{p}/(m\bar{w})`` produces defects ``0.507`` (for a map) and
+``0.0306`` (for a pseudo-time flow step); and reading ``w`` directly at fixed ``(x, p)`` breaks
+``\omega_N`` across weight leaves by ``0.974``. Every ingredient in
+``\mathcal{R} = \mathcal{F} \circ T_\mu \circ \Psi_p \circ \Psi_q`` is structurally essential.
