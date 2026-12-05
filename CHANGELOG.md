@@ -633,6 +633,29 @@
   mirror-symmetric saddle at `x_h = π`), three numerically verified worked examples, and 13
   graduate exercises. Added `test/verification/projection_docs.jl` under `"core"` in
   `test/runtests.jl`.
+- Rewrote the ten Spline-projection redistribution tutorial pages (`docs/src/redistribution/index.md`,
+  `projection.md`, `hamiltonians.md`, `solver.md`, `closedloop.md`, `algorithm.md`, `experiments.md`,
+  `setup.md`, `holes.md`, and `limitations.md`) as a graduate-level scientific computing tutorial
+  and updated `docs/src/verification/redistribution.md` while preserving all 27 existing `@id`
+  anchors, `<AlgorithmPlayer :player="spline" />`, all eight `<video>` embeds, and all standard
+  benchmark invariants: aligned the mean-field obstruction framing in `index.md`, `hamiltonians.md`,
+  and `experiments.md` with `obstructions.md` (pairwise Hamiltonians remain mean-field in `(x, p)`
+  and break translation-invariant decoupling, while `(x, v)` hole filling comes from the KKT gauge
+  step and stretching); derived Greville abscissae and Marsden's identity (`Marsden:1970`,
+  `deBoor:2001`), relative-`L^2` KKT weighting, repulsive `+`-sign `cotangent_lift_modes`
+  Fourier-moment gradients, and Cayley-transform symplecticity (`HairerLubichWanner:2006`); added
+  explicit domain hypotheses (`(\bar{x}_a, \bar{v}_a) \in \Omega` in `projection.md`, bounded
+  momentum box `[-p_scale, p_scale]^{Nd}` in `hamiltonians.md`), corrected the Banach contraction
+  statement to the implicit-midpoint fixed-point operator `T` in the spectral norm (`opnorm`) in
+  `solver.md`, added the `p_scale = 2.5 max_a max(|p_a|, |p̄_a|)` formula and `τ` factors on all
+  Hessian blocks of the symplectic Euler IFT Jacobian, reconciled the 3d3v cost expressions using
+  `k_H = 4` and `d^2` in `limitations.md`, expanded `algorithm.md` with full equations and all 19
+  `SplineRedistribution` defaults, added four hand-verifiable worked examples and 12 chapter
+  exercises, removed all bare `K`-codes and dual-relaxation research-log digits from the tutorial
+  pages, and consolidated the dual-relaxation audit, the R1 `5.14e-11` (`fd4`) versus `3.9e-11`
+  (`fd_jacobian(...; order = 4)`) explanation, and `K1`–`K4`, `K36`, and `K67`–`K72` pointers in
+  `docs/src/verification/redistribution.md`. Added `test/verification/redistribution_docs.jl` under
+  `"core"` in `test/runtests.jl`.
 
 ### Removed
 

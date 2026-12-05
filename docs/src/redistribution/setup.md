@@ -4,19 +4,22 @@
 CurrentModule = ParticleRemapping.Redistribution
 ```
 
-The defaults of [`SplineRedistribution`](@ref) fit the verification set-up of 16 markers: there
-every step of the construction does what the chapter states, and the symplectic step reaches its
-targets to round-off. This page runs that example step by step, compares the schemes and the
-substeps on it, and then shows a case outside it, where the relaxation fails
-([known issues](@ref redistribution-known-issues) K2). The page [hole filling](@ref rd-holes)
-shows the case where the symplectic step fails (K3). The script
-`scripts/redistribution/failure_cases.jl` prints every number of this page (Julia 1.13.4, about a
-minute).
+The default parameters of [`SplineRedistribution`](@ref) are calibrated for the 16-marker
+verification set-up [`redistribution_example`](@ref): in that regime every stage performs as
+analysed in the theory pages, and one implicit midpoint step reaches the relaxed targets to
+round-off. This page examines the 16-marker run in detail, compares implicit midpoint and
+symplectic Euler across single steps and substeps, and demonstrates why the default unscaled
+relaxation fails when the marker count increases. See [hole filling](@ref rd-holes) for a
+larger-scale single-step caustic failure, and
+[Verification: spline-projection redistribution](@ref rd-verification) together with
+[Known issues](@ref verification-known-issues) for reproducibility scripts and tracked issue
+entries.
 
 ## [The standard example in detail](@id rd-experiments-standard)
 
-[`redistribution_example`](@ref) starts from ``4 \times 4`` markers at the cell centres of a
-lattice and clusters them by 60 leapfrog steps in a static force:
+[`redistribution_example`](@ref) places ``4 \times 4`` markers at cell centres of a uniform
+lattice on ``[0, 2\pi) \times [-2.4, 2.4]`` and clusters them with 60 leapfrog steps in a static
+force field:
 
 ```@example rd-experiments
 using ParticleRemapping, CairoMakie
@@ -27,7 +30,8 @@ plot_remap(ex.initial, mk; period = (0, ex.Lx),
     titles = ("(a) lattice", "(b) after 60 leapfrog steps"))
 ```
 
-The leapfrog steps keep the weights. One remap with the defaults:
+The leapfrog push preserves the marker weights. Running [`SplineRedistribution`](@ref) with its
+defaults produces:
 
 ```@example rd-experiments
 method = SplineRedistribution()
@@ -38,18 +42,17 @@ i = res.info
  target_error = i.target_error)
 ```
 
-The relaxation lowers the coefficient of variation of the kernel density from ``0.2199`` to
-``0.1939`` ([de-clustering relaxation](@ref rd-projection)). The KKT weights are positive, from
-``0.0198`` to ``0.1232`` (before: ``0.0161`` to ``0.1318``). The contraction number of the
-implicit midpoint step at its stage point is ``2.266``, above the sufficient bound ``1`` of the
-[parameter solver](@ref rd-linear-parameter-solver) (K4); the Newton homotopy still reaches the
-targets, to the scaled distance ``9.87 \cdot 10^{-15}``. The changes of the conserved quantities
-are those of the [overview](@ref redistribution-overview): the total weight and the total momentum
-are kept to round-off, and the kinetic energy changes by ``0.1323`` of ``1.0812``, because no
-constraint of the construction holds it.
+De-clustering relaxation lowers the kernel-density coefficient of variation from ``0.2199`` to
+``0.1939`` ([Positive spline projection](@ref rd-projection)). The KKT weights remain strictly
+positive, spanning ``0.0198`` to ``0.1232`` (compared with ``0.0161`` to ``0.1318`` initially).
+At the implicit midpoint stage point, the spectral-norm contraction number is ``2.266`` — above
+the sufficient bound ``1`` of [Proposition](@ref rd-linear-parameter-solver) — yet the homotopy
+Newton solve still converges onto the target branch to scaled distance ``9.87 \cdot 10^{-15}``.
+Total weight and total momentum are conserved to round-off, while unconstrained kinetic energy
+changes by ``0.1323`` out of ``1.0812``.
 
-The animation of the [overview](@ref redistribution-overview) follows this default remap through
-its relaxed targets, implicit midpoint step in pseudo-time and gauge step.
+The animation from the [overview](@ref redistribution-overview) follows this default remap through
+its relaxed targets, implicit midpoint pseudo-time flow, and gauge step:
 
 ```@raw html
 <video src="./redistribution-stages.mp4" controls loop muted playsinline style="width:100%"></video>
@@ -57,8 +60,9 @@ its relaxed targets, implicit midpoint step in pseudo-time and gauge step.
 
 ## [Schemes and substeps](@id rd-experiments-schemes)
 
-The same markers with the two schemes, in one step and in substeps
-([`redistribution_substeps`](@ref)):
+Comparing [`ImplicitMidpointStep`](@ref) and [`SymplecticEulerStep`](@ref) in one step and in
+linearly interpolated substeps ([`redistribution_substeps`](@ref)) on the same 16 clustered
+markers:
 
 ```@example rd-experiments
 runs = ["midpoint, 1 step" => SplineRedistribution(),
@@ -78,10 +82,12 @@ runs = ["midpoint, 1 step" => SplineRedistribution(),
 | symplectic Euler, 1 step | ``0.184`` | ``1.391`` |
 | symplectic Euler, 2 substeps | ``2.18 \cdot 10^{-15}`` | ``0.782``, ``0.690`` |
 
-Every run keeps the total momentum to round-off (at most ``1.1 \cdot 10^{-16}``). The single symplectic Euler step converges to
-another root of its equations, a caustic of the [remark](@ref rd-coarse-basis) (a); the substeps
-keep each contraction number below one and reach the targets. Its stages show where the single
-step ends:
+Every run conserves total momentum to round-off (at most ``1.1 \cdot 10^{-16}``). With a single
+step of symplectic Euler, ``\lVert\tau \nabla_x \nabla_{\bar{p}} H_{\theta^*}\rVert_2 = 1.391 > 1``
+and the homotopy lands on a spurious root (a caustic as in [Remark](@ref rd-coarse-basis)); two
+substeps reduce both contraction numbers below ``1`` and hit the targets to round-off. Plotting
+the stages of the single symplectic Euler step shows the resulting velocity offset after the gauge
+step:
 
 ```@example rd-experiments
 se = SplineRedistribution(; scheme = SymplecticEulerStep())
@@ -90,11 +96,9 @@ plot_stages(remap_states(se, mk, rse); targets = (rse.info.targets_x, rse.info.t
     period = (0, ex.Lx))
 ```
 
-Panel (c) shows the end point of the step at the old weights; in (d) some markers sit away from
-their targets (open circles) after the gauge step.
-
-The animation follows the single symplectic Euler step on the verification markers in pseudo-time
-and then the gauge step, with the relaxed targets as open circles.
+Panel (c) displays the symplectic Euler end point at the old weights, and panel (d) shows markers
+stopping away from their target circles after the gauge step. The animation traces the single
+symplectic Euler step in pseudo-time followed by the gauge step:
 
 ```@example rd-experiments
 animate_stages("redistribution-setup-symplectic-euler.mp4", remap_frames(se, mk, rse);
@@ -108,12 +112,14 @@ nothing # hide
 
 ## [Outside the verification set-up](@id rd-experiments-failures)
 
-### More markers: the relaxation leaves the velocity box (K2)
+### More markers: unscaled relaxation leaves the velocity box
 
-The relaxation sums the repulsion over all pairs, and its step size ``0.006`` fits 16 markers.
-With 900 markers of uniform positions, standard normal velocities and equal weights, the same ten
-steps move the points by up to ``3.74`` and push ``309`` of the ``900`` targets out of the
-velocity box ``|v| \le 3.5`` of the spline basis, up to ``|\bar{v}| = 6.16``:
+Because [`declustering_relaxation`](@ref) sums pairwise repulsive forces over all ``N - 1`` other
+markers without dividing by ``N``, the force amplitude grows linearly with marker density. Applying
+the default step size ``0.006`` (calibrated for ``N = 16``) to ``N = 900`` markers with uniform
+positions on ``[0, 2\pi)``, standard normal velocities, and equal weights displaces points by up to
+``3.74`` over 10 steps and ejects ``309`` of the ``900`` targets outside the spline velocity box
+``\lvert v \rvert \le 3.5``, up to ``\lvert\bar{v}\rvert = 6.16``:
 
 ```@example rd-experiments
 using Random
@@ -125,11 +131,12 @@ hlines!(content(fig[1, 1]), [-method.Vmax, method.Vmax]; color = :gray25, linest
 fig
 ```
 
-The dashed lines bound the velocity box. `remap(SplineRedistribution(), markers)` on these
-markers stops in the KKT solve with `ArgumentError: matrix contains Infs or NaNs`.
+The dashed lines mark the clamped velocity boundary ``\pm V_{\max}``. Because all clamped velocity
+B-splines vanish outside ``[-V_{\max}, V_{\max}]``, the domain hypothesis of
+[Proposition](@ref rd-kkt-projection) fails and `remap(SplineRedistribution(), markers)` throws
+`ArgumentError: matrix contains Infs or NaNs` inside [`kkt_spline_projection`](@ref).
 
-The animation follows the de-clustering relaxation of the 900 markers step by step as targets
-leave the velocity box.
+The animation shows the 900 relaxed points crossing the velocity boundary step by step:
 
 ```@example rd-experiments
 animate_target_relaxation("redistribution-setup-relaxation-900.mp4", r9.history;
@@ -143,11 +150,11 @@ nothing # hide
 
 ## Summary
 
-On the verification set-up, each step of the construction holds: the relaxation reduces the
-clustering, the KKT weights are positive and keep the discrete moments, and the symplectic step
-reaches the targets, in one step for the midpoint rule and in two substeps for symplectic Euler.
-The contraction condition is sufficient, not necessary: the midpoint step reaches the targets with
-the contraction number ``2.266``, and the single symplectic Euler step with ``1.391`` does not.
-Outside the set-up, the relaxation parameters do not scale with the number of markers, and a
-single step to distant targets meets no root on the identity-connected branch. The
-[limitations](@ref redistribution-limitations) state the reasons.
+On the 16-marker verification set-up, every component of spline-projection redistribution works as
+analysed: relaxation lowers clustering, the KKT projection produces positive weights conserving
+discrete mass and momentum, and the canonical step reaches the targets in one implicit midpoint
+step or two symplectic Euler substeps. The contraction bound is sufficient rather than necessary
+(implicit midpoint converges at ``2.266``, whereas single-step symplectic Euler crosses a caustic
+at ``1.391``). At larger ``N``, unscaled pairwise relaxation pushes targets out of ``\Omega_v``,
+and single-step displacements across large ensembles exit the identity-connected branch
+([Limitations](@ref redistribution-limitations)).

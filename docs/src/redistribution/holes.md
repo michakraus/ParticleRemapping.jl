@@ -4,18 +4,23 @@
 CurrentModule = ParticleRemapping.Redistribution
 ```
 
-This page runs [`SplineRedistribution`](@ref) on a marker set with a hole, outside the
-[verification set-up](@ref rd-setup). Here the symplectic step misses its targets
-([known issues](@ref redistribution-known-issues) K3). The script
-`scripts/redistribution/failure_cases.jl` prints every number of this page.
+This page tests [`SplineRedistribution`](@ref) outside the 16-marker
+[verification set-up](@ref rd-setup) on a marker ensemble containing an elliptic phase-space hole.
+Even after scaling the relaxation step down proportionally to ``1/N`` so that all targets stay
+inside the velocity box, the single-step forward Newton solve loses convergence onto the
+identity-connected branch. Reproducibility scripts and tracked implementation issues are recorded
+in [Verification: spline-projection redistribution](@ref rd-verification) and
+[Known issues](@ref verification-known-issues).
 
-## A hole: the step misses its targets (K3)
+## Single-step failure on a 244-marker elliptic hole
 
-The 244 markers of [`hole_filling_problem`](@ref ParticleRemapping.Projection.hole_filling_problem)
-with `nL = 16`, `hole_a = 0.9` and `hole_b = 0.8` (a ``16 \times 16`` lattice on
-``[0, 2\pi) \times [-4, 4]`` with an elliptic hole), redistributed by
-`SplineRedistribution(; Vmax = 4.0, relax_step = 0.006 * 16 / 256)`, the relaxation step scaled
-down with the number of pairs. The remap takes 44 s and returns without an error:
+Consider the 244 markers of
+[`hole_filling_problem`](@ref ParticleRemapping.Projection.hole_filling_problem) with `nL = 16`,
+`hole_a = 0.9`, and `hole_b = 0.8` (a ``16 \times 16`` lattice on ``[0, 2\pi) \times [-4, 4]``
+with an elliptic hole removed). To prevent the unscaled relaxation blow-up seen in
+[Outside the verification set-up](@ref rd-experiments-failures), we set
+`SplineRedistribution(; Vmax = 4.0, relax_step = 0.006 * 16 / 256)`. On a single step, `remap`
+runs for about 44 s and returns without raising an error, leaving the diagnostics below:
 
 | quantity | value |
 |:--|:--|
@@ -26,15 +31,17 @@ down with the number of pairs. The remap takes 44 s and returns without an error
 | change of the total momentum | ``0.165`` |
 | change of the kinetic energy | ``3394`` (of ``2.933``) |
 
-The contraction number ``4.85 \cdot 10^{8}`` puts ``\theta^*`` far outside the regime of the
-[parameter solver](@ref rd-linear-parameter-solver), and the forward Newton solve does not
-converge: the end point is not a step of the scheme, so neither the targets
-nor the total momentum are reached, and only the KKT weights keep the total weight. `remap` does
-not report the failure; only `info.target_error` and `info.residual` show it (K3).
+The spectral-norm contraction number ``4.85 \cdot 10^{8}`` places ``\theta^*`` many orders of
+magnitude outside the contractive regime of [Proposition](@ref rd-linear-parameter-solver).
+Consequently, Newton's method diverges and the returned state ``(\hat{x}, \hat{p})`` does not
+solve the implicit midpoint equations: neither the targets nor total momentum conservation hold,
+and only the KKT target weights preserve total mass. Because `remap` does not throw on
+non-convergence, callers must inspect `res.info.target_error` and `res.info.residual` (tracked in
+[Known issues](@ref verification-known-issues)).
 
-The animation interpolates linearly between the four states of this hole-filling remap — before,
-relaxed targets, symplectic step at the old weights and gauge step — on the fixed lattice window
-with the hole outline dashed.
+The animation linearly interpolates across the four stages of this failed remap — input markers,
+relaxed targets, unconverged symplectic step at old weights, and final gauge step — on the fixed
+lattice window with the elliptic hole outlined:
 
 ```@example rd-holes
 using ParticleRemapping, CairoMakie
