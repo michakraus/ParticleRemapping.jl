@@ -3,7 +3,6 @@
 
 using Dates
 using HDF5
-using Statistics
 
 const VALID_RUN_STATUSES = ("success", "failure", "timeout")
 
@@ -62,7 +61,8 @@ end
 
 function _meta_get(meta, key::Symbol, default)
     if meta isa AbstractDict
-        return get(meta, key, get(meta, string(key), default))
+        val = get(meta, key, get(meta, string(key), default))
+        return val === nothing ? default : val
     elseif hasproperty(meta, key)
         val = getproperty(meta, key)
         return val === nothing ? default : val
@@ -115,6 +115,10 @@ end
 function _continuum_mode_spectrum(f::Array{Float32, 3}, x_eval::Vector{Float64},
         v_eval::Vector{Float64}, L::Float64, V::Float64, n_modes::Int = 4)
     nx_e, nv_e, nf = size(f)
+    length(x_eval) == nx_e || throw(DimensionMismatch(
+        "x_eval has length $(length(x_eval)), expected $nx_e"))
+    length(v_eval) == nv_e || throw(DimensionMismatch(
+        "v_eval has length $(length(v_eval)), expected $nv_e"))
     modes = zeros(Float64, nf, n_modes)
     (nx_e == 0 || nv_e == 0 || nf == 0) && return modes
     hx = L / nx_e
@@ -251,11 +255,15 @@ function _normalize_for_hdf5(result, meta)
         _result_get(result, :solver, "unknown")))
     case_str = string(_meta_get(meta, :case,
         _result_get(result, :case_name, _result_get(result, :case, "unknown"))))
-    case_title = string(_meta_get(meta, :case_title, _result_get(result, :title, case_str)))
+    case_title = string(_meta_get(meta, :case_title,
+        _result_get(result, :case_title, _result_get(result, :title, case_str))))
     tier_str = string(_meta_get(meta, :tier,
-        hasproperty(result, :solver) && !hasproperty(result, :remaps) ? "reference" : "A"))
-    trigger_str = string(_meta_get(meta, :trigger, "none"))
-    label_str = string(_meta_get(meta, :label, method_label(method_str)))
+        _result_get(result, :tier,
+            hasproperty(result, :solver) && !hasproperty(result, :remaps) ? "reference" :
+            "A")))
+    trigger_str = string(_meta_get(meta, :trigger, _result_get(result, :trigger, "none")))
+    label_str = string(_meta_get(meta, :label,
+        _result_get(result, :label, method_label(method_str))))
     error_class = _encode_optional_string(
         _meta_get(meta, :error_class, _result_get(result, :error_class, nothing)))
     error_message = _encode_optional_string(
@@ -269,7 +277,8 @@ function _normalize_for_hdf5(result, meta)
     tfinal_default = hasproperty(result, :tfinal) ? Float64(result.tfinal) :
                      (isempty(t) ? 0.0 : Float64(t[end]))
     tfinal_val = Float64(_meta_get(meta, :tfinal, tfinal_default))
-    k_wave = Float64(_meta_get(meta, :k_wave, _result_get(result, :k, NaN)))
+    k_wave = Float64(_meta_get(meta, :k_wave,
+        _result_get(result, :k_wave, _result_get(result, :k, NaN))))
     gamma_analytic = Float64(
         _meta_get(meta, :gamma_analytic, _result_get(result, :gamma_analytic, NaN)))
     wall_seconds = Float64(
@@ -277,19 +286,30 @@ function _normalize_for_hdf5(result, meta)
     time_push = Float64(_meta_get(meta, :time_push, _result_get(result, :time_push, NaN)))
     time_remap = Float64(_meta_get(meta, :time_remap, _result_get(result, :time_remap, NaN)))
     julia_version = string(_meta_get(meta, :julia_version,
-        _result_get(result, :julia, string(VERSION))))
+        _result_get(result, :julia_version, _result_get(result, :julia, string(VERSION)))))
     package_version = string(_meta_get(meta, :package_version,
-        _result_get(result, :package, "unknown")))
+        _result_get(result, :package_version, _result_get(result, :package, "unknown"))))
     vlasovmethods_version = string(_meta_get(meta, :vlasovmethods_version,
-        _result_get(result, :vlasovmethods, "unknown")))
-    smoke_flag = Bool(_meta_get(meta, :smoke, false))
+        _result_get(result, :vlasovmethods_version,
+            _result_get(result, :vlasovmethods, "unknown"))))
+    smoke_flag = Bool(_meta_get(meta, :smoke, _result_get(result, :smoke, false)))
     timestamp = string(_meta_get(meta, :timestamp,
-        Dates.format(now(), dateformat"yyyy-mm-ddTHH:MM:SS")))
+        _result_get(result, :timestamp,
+            Dates.format(now(), dateformat"yyyy-mm-ddTHH:MM:SS"))))
 
-    casimir_l2 = hasproperty(result, :casimir_l2) ?
-                 collect(Float64, result.casimir_l2) : nothing
-    entropy_boltzmann = hasproperty(result, :entropy_boltzmann) ?
-                        collect(Float64, result.entropy_boltzmann) : nothing
+    is_loaded = hasproperty(result, :remap_steps)
+    casimir_l2 = if hasproperty(result, :casimir_l2) &&
+                    !(is_loaded && isempty(result.casimir_l2))
+        collect(Float64, result.casimir_l2)
+    else
+        nothing
+    end
+    entropy_boltzmann = if hasproperty(result, :entropy_boltzmann) &&
+                           !(is_loaded && isempty(result.entropy_boltzmann))
+        collect(Float64, result.entropy_boltzmann)
+    else
+        nothing
+    end
     if casimir_l2 !== nothing && length(casimir_l2) != nf
         throw(DimensionMismatch(
             "casimir_l2 has length $(length(casimir_l2)), expected $nf"))
