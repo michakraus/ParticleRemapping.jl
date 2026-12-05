@@ -517,7 +517,7 @@ Four structural conclusions emerge from these 17 runs:
 4. **Saturation and cost trade-offs.** `grid_lumped` costs under a millisecond across all remaps
    but strongly damps late-time saturation in `bump_on_tail` (``\overline{W}_{\mathrm{late}} = 0.0441``
    versus ``0.583`` unremapped), while `moment_merge_split` tracks the unremapped bump-on-tail
-   saturation mean (``0.582`` vs ``0.583``) at ``0.023``–``0.182`` s total remap cost, at the price
+   saturation mean (``0.582`` vs ``0.583``) at ``0.0228``–``0.182`` s total remap cost, at the price
    of breaking symplecticity and showing larger momentum drift on `bump_on_tail` (``0.398`` vs
    ``0.0644``). `gauge` preserves symplecticity and keeps bump-on-tail momentum drift near the
    baseline (``0.0659``), but inflates the late-time field energy mean (``1.48``).

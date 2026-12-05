@@ -203,7 +203,7 @@ difference retained intentionally.
 
 - The lower bounds by which the first-order determinant and the determinant with
   ``(I - \tfrac12 \mathbb{J} K)^{-1}`` miss the non-separable stage are quoted as ``\ge 0.32`` and
-  ``\ge 0.48``; the measured minima are ``0.315`` and ``0.475``, so the note rounded the bounds up
+  ``\ge 0.48``; the measured minima are ``0.315`` and ``0.475``, so the note rounds the bounds up
   ([non-separable stages](@ref projection-nonseparable)).
 - The relative errors of the projected target weights are quoted without noting that they hold for
   the hole at ``x_h = \pi``; at ``x_h = \pi/2`` two velocity bands differ in the second digit
@@ -232,7 +232,7 @@ checks their agreement within ``\max(1, \max\lvert\alpha\rvert)\,\kappa(S)\,8\va
 ([eight markers on two nodes](@ref remap-eight-example)).
 
 **Sliced redistribution** (the derivation's verification script; the
-[sliced chapter](@ref sliced-overview) served as the first write-up from which
+[sliced chapter](@ref sliced-overview) serves as the write-up from which
 `Sliced-Symplectic-Particle-Redistribution.tex` is prepared).
 
 - The archival script misses a closing `]` at line 638; the repaired working copy passes its 23
