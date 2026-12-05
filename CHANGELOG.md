@@ -256,6 +256,25 @@
   style-override limits in `scripts/check_notes_sync.jl`, and sentence-ending period lookahead on
   un-backticked `V = ...` in `test/standard/results.jl`). Tests:
   `test/verification/notes_sync.jl` (registered under `"core"` in `test/runtests.jl`).
+- Long-time self-consistent Vlasov–Poisson baseline and moment-preserving non-symplectic
+  merging/splitting construction:
+  - `MomentMergeSplit(; L, V, nx = 16, nv = 8, max_per_cell = 2)` (`src/standard/pic.jl`):
+    cell-local Bhatia–Davis-bounded 2-point merge aligned to `PeriodicGrid(L, nx)` cells with
+    deterministic heaviest-marker splitting that restores marker count and conserves total weight,
+    total momentum, kinetic energy, and linear-hat grid charge to round-off while keeping all
+    remapped velocities inside `[−V, V]` and breaking symplecticity.
+  - Family `:P3` (`landau_damping_case`), `LONG_PIC_METHODS`, `long_pic_method`, and
+    `run_long_pic` (`ext/ParticleRemappingVlasovMethodsExt/long_run.jl`), recording `t`, `W`, `K`,
+    `E = K + W`, `P`, relative energy drift, momentum drift, discrete spatial Fourier mode
+    amplitudes `mode_spectrum`, `saturation = (; W_max, t_max, W_late_mean, W_late_std)`, and
+    per-remap conservation and energy diagnostics for `:P1`, `:P2`, and `:P3` while keeping
+    `PIC_METHODS`, `pic_method`, and `run_pic` unchanged.
+  - `scripts/standard/long_time_pic.jl` (`--subset=full|fast`, `--results-dir=...`) and committed
+    long-time baseline tables `docs/src/assets/standard/P_long/summary.csv` and
+    `docs/src/assets/standard/P_long/histories.csv` covering 17 `(case, method)` runs over
+    200–300 plasma periods (`landau` `T = 250`, `two_stream` `T = 300`, `bump_on_tail` `T = 200`,
+    all 17 succeeding on Julia 1.13.4, ParticleRemapping 0.1.0, VlasovMethods 0.5.1). Tests:
+    `test/standard/pic.jl` and `test/standard/pic_run.jl`.
 
 ### Fixed
 

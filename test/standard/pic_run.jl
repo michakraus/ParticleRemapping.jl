@@ -451,3 +451,274 @@ end
     @test r.remaps[1].step == 400
     @test length(final.xs) == 1
 end
+
+# Split one CSV line (respecting double-quoted fields).
+function parse_csv_line(line::AbstractString)
+    fields = String[]
+    buf = IOBuffer()
+    in_quotes = false
+    i = firstindex(line)
+    while i <= lastindex(line)
+        c = line[i]
+        if in_quotes
+            if c == '"'
+                nxt = nextind(line, i)
+                if nxt <= lastindex(line) && line[nxt] == '"'
+                    write(buf, '"')
+                    i = nextind(line, nxt)
+                    continue
+                else
+                    in_quotes = false
+                end
+            else
+                write(buf, c)
+            end
+        elseif c == '"'
+            in_quotes = true
+        elseif c == ','
+            push!(fields, String(take!(buf)))
+        else
+            write(buf, c)
+        end
+        i = nextind(line, i)
+    end
+    push!(fields, String(take!(buf)))
+    fields
+end
+
+function read_commented_csv(path::AbstractString)
+    lines = readlines(path)
+    length(lines) >= 2 || error("CSV too short: $path")
+    head = lines[1]
+    cols = Symbol.(parse_csv_line(lines[2]))
+    rows = [Dict(zip(cols, parse_csv_line(l))) for l in lines[3:end] if !isempty(strip(l))]
+    (; head, cols, rows)
+end
+
+@testset "run_long_pic: diagnostics, conservation, Fourier spectrum, and saturation" begin
+    @test !isempty(methods(run_long_pic))
+    # Plain runs across all three family P cases (:P3, :P1, :P2)
+    p3 = landau_damping_case(; N = 144, α = 0.5, k = 0.5)
+    p1 = two_stream_case(; N = 144)
+    p2 = bump_on_tail_case(; N = 200, seed = 1234)
+    for case in (p3, p1, p2)
+        r = run_long_pic(case; steps = 40, sample_every = 5, n_modes = 4)
+        @test r.status === :success
+        @test r.label == "none"
+        @test r.family === case.family
+        @test r.R === nothing
+        @test r.steps == 40
+        @test r.error_class === nothing && r.error_message === nothing
+        @test r.failed_at === nothing
+        @test isempty(r.remaps)
+        @test r.t ≈ (0:5:40) .* case.parameters.dt
+        @test length(r.W) == length(r.K) == length(r.E) == length(r.P) == 9
+        @test all(isfinite, r.W) && all(isfinite, r.K) && all(isfinite, r.E) &&
+              all(isfinite, r.P)
+        # Total energy includes field energy W in addition to kinetic energy K
+        @test all(isapprox.(r.E, r.K .+ r.W; rtol = 8eps()))
+        @test maximum(abs, r.E .- r.K) > 1e-6
+        @test all(isapprox.(r.energy_drift,
+            abs.(r.E .- r.E[1]) ./ max(abs(r.E[1]), eps()); rtol = 8eps()))
+        @test r.energy_drift[1] == 0.0
+        @test r.max_energy_drift == maximum(r.energy_drift)
+        @test r.final_energy_drift == r.energy_drift[end]
+        @test all(isapprox.(r.momentum_drift, abs.(r.P .- r.P[1]); rtol = 8eps()))
+        @test r.momentum_drift[1] == 0.0
+        @test r.max_momentum_drift == maximum(r.momentum_drift)
+        @test r.final_momentum_drift == r.momentum_drift[end]
+        # Exact complex Fourier sum with 2π / L wavenumber and marker weights w_a
+        @test size(r.mode_spectrum) == (9, 4)
+        mk0 = case.markers
+        for m in 1:4
+            ref_m = abs(sum(mk0.w .* exp.(-im * m * (2π / case.L) .* mk0.x))) / case.L
+            @test isapprox(r.mode_spectrum[1, m], ref_m; atol = 1e-13, rtol = 1e-13)
+        end
+        # Saturation summary
+        idx_max = argmax(r.W)
+        @test r.saturation.W_max == r.W[idx_max]
+        @test r.saturation.t_max == r.t[idx_max]
+        late_W = r.W[r.t .>= r.t[end] / 2]
+        late_mean = sum(late_W) / length(late_W)
+        late_std = sqrt(sum(abs2, late_W .- late_mean) / length(late_W))
+        @test isapprox(r.saturation.W_late_mean, late_mean; rtol = 8eps())
+        @test isapprox(r.saturation.W_late_std, late_std; rtol = 8eps())
+        @test r.time_push >= 0 && r.time_remap == 0
+        @test r.julia == string(VERSION)
+        @test r.package == string(pkgversion(ParticleRemapping))
+        @test r.vlasovmethods == string(pkgversion(VlasovMethods))
+    end
+
+    # Mode 1 of landau_damping_case has amplitude ≈ α / 2 = 0.25
+    r_p3 = run_long_pic(p3; steps = 20, sample_every = 7, n_modes = 3)
+    @test r_p3.t[end] ≈ 2.0  # final step included even when steps % sample_every != 0
+    @test isapprox(r_p3.mode_spectrum[1, 1], 0.25; rtol = 1e-3)
+
+    # Remapped runs across :gauge, :sliced, :grid_lumped, :moment_merge_split
+    for key in (:gauge, :sliced, :grid_lumped, :moment_merge_split)
+        r = run_long_pic(key, p3; R = 20, steps = 40, sample_every = 10, n_modes = 4)
+        @test r.status === :success
+        @test r.label == string(key)
+        @test r.R == 20
+        @test length(r.remaps) == 2
+        @test [m.step for m in r.remaps] == [20, 40]
+        @test r.time_remap > 0
+        @test all(isapprox.(r.E, r.K .+ r.W; rtol = 8eps()))
+        for rm in r.remaps
+            @test isapprox(rm.E_before, rm.K_before + rm.W_before; rtol = 8eps())
+            @test isapprox(rm.E_after, rm.K_after + rm.W_after; rtol = 8eps())
+            @test rm.conservation.weight < 1e-12
+        end
+        if key === :moment_merge_split
+            @test all(m -> m.conservation.momentum < 1e-12, r.remaps)
+            @test all(m -> m.conservation.kinetic_energy < 1e-12, r.remaps)
+            @test all(m -> m.conservation.charge < 1e-12, r.remaps)
+            @test all(m -> m.outside.count == 0, r.remaps)
+        elseif key === :grid_lumped
+            # GridResample changes E at R = 20; at step 30 (between remaps), |E(30) - E(0)|
+            # stays large while |E(30) - E(20)| is small, verifying drift is against E[1].
+            @test r.energy_drift[4] > 1e-3
+            @test isapprox(r.energy_drift[4],
+                abs(r.E[4] - r.E[1]) / max(abs(r.E[1]), eps()); rtol = 8eps())
+        end
+    end
+end
+
+@testset "run_long_pic: failure handling and guards" begin
+    case = landau_damping_case(; N = 144)
+    @test shown(ErrorException, () -> run_long_pic(Boom(), case; R = 10, steps = 20)) ==
+          "boom"
+    r_nan = run_long_pic(NaNVelocity(), case; R = 10, steps = 20, sample_every = 5)
+    @test r_nan.status === :failure
+    @test r_nan.error_class == "NonFiniteResult"
+    @test r_nan.failed_at == 10
+    @test isempty(r_nan.remaps)
+
+    r_huge = run_long_pic(HugeWeights(), case; R = 10, steps = 20, sample_every = 5)
+    @test r_huge.status === :failure
+    @test r_huge.error_class == "NonFiniteField"
+    @test r_huge.failed_at == 10
+
+    r_scr = run_long_pic(Scribble(), case; R = 10, steps = 20, sample_every = 5)
+    @test r_scr.status === :failure
+    @test r_scr.error_class == "ArgumentError"
+    @test r_scr.failed_at == 10
+    @test all(isfinite, r_scr.W)
+
+    r_drop = run_long_pic(DropLast(), case; R = 10, steps = 20, sample_every = 10)
+    @test r_drop.status === :success
+    @test length(r_drop.remaps) == 2
+
+    # Guards
+    wave = wave_case(; N = 16)
+    @test occursin(
+        r"^ArgumentError: run_long_pic needs a case of the family :P1, :P2 or :P3",
+        shown(ArgumentError, () -> run_long_pic(wave; steps = 10)))
+    @test occursin(
+        r"^ArgumentError: run_long_pic needs a case of the family :P1, :P2 or :P3",
+        shown(ArgumentError, () -> run_long_pic(:moment_merge_split, wave; R = 1, steps = 10)))
+    @test occursin(r"^ArgumentError: run_long_pic needs steps >= 1",
+        shown(ArgumentError, () -> run_long_pic(case; steps = 0)))
+    @test occursin(r"^ArgumentError: run_long_pic needs sample_every >= 1",
+        shown(ArgumentError, () -> run_long_pic(case; steps = 10, sample_every = 0)))
+    @test occursin(r"^ArgumentError: run_long_pic needs n_modes >= 1",
+        shown(ArgumentError, () -> run_long_pic(case; steps = 10, n_modes = 0)))
+    @test occursin(r"^ArgumentError: run_long_pic needs 1 <= R <= steps",
+        shown(ArgumentError, () -> run_long_pic(:moment_merge_split, case; R = 0, steps = 10)))
+    @test occursin(r"^ArgumentError: run_long_pic needs 1 <= R <= steps",
+        shown(ArgumentError, () -> run_long_pic(:moment_merge_split, case; R = 11, steps = 10)))
+    @test occursin(r"^ArgumentError: unknown long PIC construction",
+        shown(ArgumentError, () -> run_long_pic(:spline, case; R = 5, steps = 10)))
+end
+
+@testset "committed P_long CSVs and long_time_pic.jl fast subset" begin
+    root = normpath(joinpath(@__DIR__, "..", ".."))
+    p_long_dir = joinpath(root, "docs", "src", "assets", "standard", "P_long")
+    summary_path = joinpath(p_long_dir, "summary.csv")
+    histories_path = joinpath(p_long_dir, "histories.csv")
+    @test isfile(summary_path)
+    @test isfile(histories_path)
+
+    sum_csv = read_commented_csv(summary_path)
+    hist_csv = read_commented_csv(histories_path)
+    head_re = r"^# long_time_pic \d{4}-\d{2}-\d{2} julia \S+ ParticleRemapping \S+ VlasovMethods \S+ subset full$"
+    @test occursin(head_re, sum_csv.head)
+    @test occursin(head_re, hist_csv.head)
+
+    # All 17 planned (case, method) pairs present, no duplicates, T_end >= 200
+    expected_pairs = Set([
+        ("landau", "none"), ("landau", "gauge"), ("landau", "sliced"),
+        ("landau", "nonseparable"), ("landau", "grid_lumped"),
+        ("landau", "moment_merge_split"),
+        ("two_stream", "none"), ("two_stream", "gauge"), ("two_stream", "sliced"),
+        ("two_stream", "nonseparable"), ("two_stream", "grid_lumped"),
+        ("two_stream", "moment_merge_split"),
+        ("bump_on_tail", "none"), ("bump_on_tail", "gauge"), ("bump_on_tail", "sliced"),
+        ("bump_on_tail", "grid_lumped"), ("bump_on_tail", "moment_merge_split")
+    ])
+    actual_pairs = [(r[:case], r[:method]) for r in sum_csv.rows]
+    @test length(actual_pairs) == 17
+    @test Set(actual_pairs) == expected_pairs
+
+    hist_by_pair = Dict{Tuple{String, String}, Vector{Dict{Symbol, String}}}()
+    for hr in hist_csv.rows
+        key = (hr[:case], hr[:method])
+        push!(get!(hist_by_pair, key, Dict{Symbol, String}[]), hr)
+    end
+    @test Set(keys(hist_by_pair)) == expected_pairs
+
+    for row in sum_csv.rows
+        T_end = parse(Float64, row[:T_end])
+        @test T_end >= 200.0
+        pair = (row[:case], row[:method])
+        hrows = hist_by_pair[pair]
+        @test !isempty(hrows)
+        if row[:status] == "success"
+            @test isapprox(parse(Float64, row[:t_final]), T_end; rtol = 1e-12)
+            for col in (:E0, :max_energy_drift, :final_energy_drift, :max_momentum_drift,
+                :final_momentum_drift, :W_max, :t_max, :W_late_mean, :W_late_std,
+                :mode1_initial, :mode1_max, :mode1_final, :max_v, :time_push, :time_remap)
+                @test isfinite(parse(Float64, row[col]))
+            end
+            # Consistency with histories.csv
+            h_t = [parse(Float64, hr[:t]) for hr in hrows]
+            h_W = [parse(Float64, hr[:W]) for hr in hrows]
+            h_ed = [parse(Float64, hr[:energy_drift]) for hr in hrows]
+            h_md = [parse(Float64, hr[:momentum_drift]) for hr in hrows]
+            @test all(isfinite, h_W)
+            @test isapprox(h_t[end], T_end; rtol = 1e-12)
+            @test isapprox(maximum(h_W), parse(Float64, row[:W_max]); rtol = 1e-12)
+            @test isapprox(h_ed[end], parse(Float64, row[:final_energy_drift]); rtol = 1e-12)
+            @test isapprox(h_md[end], parse(Float64, row[:final_momentum_drift]); rtol = 1e-12)
+        else
+            @test row[:status] == "failure"
+            @test !isempty(row[:error_class])
+            @test parse(Int, row[:failed_at]) >= 1
+        end
+    end
+
+    # Script includability, CLI guards, and --subset=fast end-to-end check
+    script_path = joinpath(root, "scripts", "standard", "long_time_pic.jl")
+    @test isfile(script_path)
+    mod = Module(gensym(:LongTimePicScript))
+    Base.include(mod, script_path)
+    @test occursin(r"^ArgumentError: unknown option --bogus",
+        shown(ArgumentError, () -> Base.invokelatest(mod.parse_long_pic_args, ["--bogus"])))
+    @test occursin(r"^ArgumentError: subset must be :full or :fast",
+        shown(ArgumentError,
+            () -> Base.invokelatest(mod.parse_long_pic_args, ["--subset=invalid"])))
+    mktempdir() do tmp
+        Base.invokelatest(mod.main, ["--subset=fast", "--results-dir=$tmp"]; io = devnull)
+        fast_sum = read_commented_csv(joinpath(tmp, "summary.csv"))
+        fast_hist = read_commented_csv(joinpath(tmp, "histories.csv"))
+        @test occursin(
+            r"^# long_time_pic \d{4}-\d{2}-\d{2} julia \S+ ParticleRemapping \S+ VlasovMethods \S+ subset fast$",
+            fast_sum.head)
+        @test occursin(
+            r"^# long_time_pic \d{4}-\d{2}-\d{2} julia \S+ ParticleRemapping \S+ VlasovMethods \S+ subset fast$",
+            fast_hist.head)
+        @test length(fast_sum.rows) == 6
+        @test all(r -> r[:status] == "success", fast_sum.rows)
+        @test !isempty(fast_hist.rows)
+    end
+end

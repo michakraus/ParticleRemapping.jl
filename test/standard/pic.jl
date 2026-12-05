@@ -215,3 +215,306 @@ end
     @test shown(ArgumentError, () -> pic_method(:hole, case)) ==
           "ArgumentError: unknown construction :hole; the keys are $keys"
 end
+
+@testset "MomentMergeSplit: conservation, Bhatia-Davis containment, and splitting" begin
+    # Even and odd nx, non-unit L, V, m; clustered markers so multiple cells exceed max_per_cell
+    for (nx, L, V, m) in ((4, 4π, 6.0, 1.5), (3, 2π, 5.0, 1.2), (16, 4π, 6.0, 1.0),
+        (5, 3.0, 4.0, 0.8))
+        rng = Xoshiro(42 + nx)
+        N = 120
+        x = vcat(-L / 2 .+ 0.1 * L .* rand(rng, 60), -L / 2 .+ L .* rand(rng, 60))
+        v = vcat(-0.5 .+ 1.2 .* rand(rng, 60), -0.8 * V .+ 1.6 * V .* rand(rng, 60))
+        w = 0.2 .+ 2.0 .* rand(rng, N)
+        mk = Markers(x, v, w; m)
+        method = MomentMergeSplit(; L, V, nx, nv = 6, max_per_cell = 2)
+        res = @inferred remap(method, mk)
+        after = res.markers
+        @test length(after) == N
+        @test after.m == m
+        @test res.info.merged_cells > 0
+        @test res.info.merged_markers > 0
+        @test res.info.split_markers > 0
+        @test res.info.max_cell_count_before > 2
+        @test all(>(0), after.w)
+        @test all(vv -> abs(vv) <= V, after.v)
+        @test all(xx -> -L / 2 <= xx < L / 2, after.x)
+        @test abs(total_weight(after) - total_weight(mk)) / total_weight(mk) < 1e-13
+        @test abs(total_momentum(after) - total_momentum(mk)) /
+              (m * sum(abs.(mk.w) .* abs.(mk.v))) < 1e-13
+        @test abs(kinetic_energy(after) - kinetic_energy(mk)) / kinetic_energy(mk) < 1e-13
+        g = PeriodicGrid(L, nx)
+        M_before = grid_moment(g, mk, 0)
+        M_after = grid_moment(g, after, 0)
+        @test maximum(abs, M_after .- M_before) / maximum(abs, M_before) < 1e-13
+        # Bit-for-bit determinism
+        res2 = remap(method, mk)
+        @test res2.markers.x == after.x
+        @test res2.markers.v == after.v
+        @test res2.markers.w == after.w
+        @test res2.info == res.info
+    end
+
+    # Skewed velocity cells where naive v̄ ± σ exits [-V, V] on upper and lower tails
+    for sign_tail in (1.0, -1.0)
+        L, V = 4π, 6.0
+        # 8 markers near sign_tail * 5.9, 1 marker at 0.0 -> |v̄ ± σ| ≈ 7.10 > V = 6.0
+        x = fill(-1.0, 9) .+ collect(0:8) .* 0.01
+        v = sign_tail .* vcat(fill(5.9, 8), 0.0)
+        w = fill(1.0, 9)
+        mk = Markers(x, v, w; m = 1.3)
+        method = MomentMergeSplit(; L, V, nx = 4, nv = 1, max_per_cell = 2)
+        res = remap(method, mk)
+        after = res.markers
+        vmin, vmax = extrema(v)
+        @test length(after) == 9
+        @test all(vv -> vmin <= vv <= vmax, after.v)
+        @test all(vv -> abs(vv) <= V, after.v)
+        @test all(>(0), after.w)
+        @test abs(total_weight(after) - total_weight(mk)) / total_weight(mk) < 1e-13
+        @test abs(total_momentum(after) - total_momentum(mk)) /
+              (mk.m * sum(abs.(mk.w) .* abs.(mk.v))) < 1e-13
+        @test abs(kinetic_energy(after) - kinetic_energy(mk)) / kinetic_energy(mk) < 1e-13
+        g = PeriodicGrid(L, 4)
+        @test maximum(abs, grid_moment(g, after, 0) .- grid_moment(g, mk, 0)) /
+              maximum(abs, grid_moment(g, mk, 0)) < 1e-13
+    end
+
+    # Interior skewed 3-point cell (strictly v_min < v_1 < v̄ < v_2 = v_max)
+    mk_skew = Markers([-0.5, -0.45, -0.4], [0.0, 5.5, 5.9], [0.5, 3.0, 5.0]; m = 1.0)
+    res_skew = remap(MomentMergeSplit(; L = 4π, V = 6.0, nx = 4, nv = 1, max_per_cell = 2),
+        mk_skew)
+    @test length(res_skew.markers) == 3
+    @test all(vv -> 0.0 <= vv <= 5.9, res_skew.markers.v)
+    @test abs(total_weight(res_skew.markers) - total_weight(mk_skew)) /
+          total_weight(mk_skew) < 1e-13
+    @test abs(total_momentum(res_skew.markers) - total_momentum(mk_skew)) /
+          sum(abs.(mk_skew.w) .* abs.(mk_skew.v)) < 1e-13
+    @test abs(kinetic_energy(res_skew.markers) - kinetic_energy(mk_skew)) /
+          kinetic_energy(mk_skew) < 1e-13
+
+    # Zero-variance cell (including non-dyadic weights where v̄ differs from v by 1 ulp,
+    # and extreme weight ratio where v̄ rounds to v_max)
+    mk_zv = Markers([-0.2, -0.15, -0.1, -0.05], fill(1.25, 4), [0.2, 0.5, 0.8, 1.5]; m = 1.0)
+    res_zv = remap(MomentMergeSplit(; L = 2π, V = 4.0, nx = 4, nv = 4, max_per_cell = 2),
+        mk_zv)
+    @test res_zv.info.merged_cells == 1
+    @test res_zv.info.merged_markers == 4
+    @test res_zv.info.split_markers == 2
+    @test all(==(1.25), res_zv.markers.v)
+    @test abs(total_weight(res_zv.markers) - total_weight(mk_zv)) / total_weight(mk_zv) <
+          1e-13
+    @test abs(kinetic_energy(res_zv.markers) - kinetic_energy(mk_zv)) /
+          kinetic_energy(mk_zv) < 1e-13
+    mk_zv_nd = Markers([-0.2, -0.15, -0.1], fill(-4.0, 3), [0.1, 0.3, 0.7]; m = 1.0)
+    res_zv_nd = remap(
+        MomentMergeSplit(; L = 2π, V = 4.0, nx = 4, nv = 4, max_per_cell = 2),
+        mk_zv_nd)
+    @test all(isfinite, res_zv_nd.markers.v) && all(isfinite, res_zv_nd.markers.w)
+    @test all(==(-4.0), res_zv_nd.markers.v)
+    @test all(>(0), res_zv_nd.markers.w)
+    mk_ext = Markers([-0.2, -0.15, -0.1], [3.0, 3.0, 0.0], [1.0, 1.0, 1e-20]; m = 1.0)
+    res_ext = remap(MomentMergeSplit(; L = 2π, V = 4.0, nx = 4, nv = 1, max_per_cell = 2),
+        mk_ext)
+    @test all(isfinite, res_ext.markers.v) && all(isfinite, res_ext.markers.w)
+    @test all(vv -> 0.0 <= vv <= 3.0, res_ext.markers.v)
+    @test all(>(0), res_ext.markers.w)
+
+    # No cell exceeds max_per_cell -> untouched
+    mk_sparse = Markers([-1.5, 0.5, 1.5], [-2.0, 0.2, 2.0], [1.0, 2.0, 3.0]; m = 1.0)
+    res_sparse = remap(
+        MomentMergeSplit(; L = 4.0, V = 3.0, nx = 4, nv = 4, max_per_cell = 2),
+        mk_sparse)
+    @test res_sparse.info.merged_cells == 0
+    @test res_sparse.info.merged_markers == 0
+    @test res_sparse.info.split_markers == 0
+    @test res_sparse.info.max_cell_count_before == 1
+    @test abs(total_weight(res_sparse.markers) - total_weight(mk_sparse)) < 1e-14
+
+    # Out-of-box pass-through (even when heavier than in-box markers)
+    mk_oob = Markers(
+        [-0.3, -0.25, -0.2, -0.15, 0.5, -1.2],
+        [0.1, 0.2, 0.3, 0.4, 7.5, -8.0],
+        [1.0, 1.2, 1.4, 1.6, 100.0, 50.0];
+        m = 1.0)
+    res_oob = remap(MomentMergeSplit(; L = 4.0, V = 3.0, nx = 4, nv = 4, max_per_cell = 2),
+        mk_oob)
+    after_oob = res_oob.markers
+    @test length(after_oob) == 6
+    oob_idx = findall(vv -> abs(vv) > 3.0, after_oob.v)
+    @test length(oob_idx) == 2
+    @test sort(after_oob.v[oob_idx]) == [-8.0, 7.5]
+    @test sort(after_oob.w[oob_idx]) == [50.0, 100.0]
+    @test abs(total_weight(after_oob) - total_weight(mk_oob)) / total_weight(mk_oob) < 1e-13
+    @test abs(kinetic_energy(after_oob) - kinetic_energy(mk_oob)) / kinetic_energy(mk_oob) <
+          1e-13
+    g4 = PeriodicGrid(4.0, 4)
+    @test maximum(abs, grid_moment(g4, after_oob, 0) .- grid_moment(g4, mk_oob, 0)) /
+          maximum(abs, grid_moment(g4, mk_oob, 0)) < 1e-13
+
+    # Float32 precision preservation
+    mk32 = Markers(Float32[-0.3, -0.2, -0.1, -0.05], Float32[0.1, 0.3, 0.5, 0.7],
+        Float32[1.0, 1.5, 2.0, 2.5]; m = 1.0f0)
+    res32 = @inferred remap(
+        MomentMergeSplit(; L = 4.0f0, V = 3.0f0, nx = 4, nv = 2, max_per_cell = 2), mk32)
+    @test eltype(res32.markers.x) === Float32
+    @test eltype(res32.markers.v) === Float32
+    @test eltype(res32.markers.w) === Float32
+
+    # Non-symplecticity on a merging cell
+    method_ns = MomentMergeSplit(; L = 4.0, V = 3.0, nx = 4, nv = 2, max_per_cell = 2)
+    x0 = [0.2, 0.35, 0.5, 0.65, 1.5, -1.5]
+    v0 = [0.2, 0.5, 0.9, 1.3, -0.8, 0.6]
+    w0 = [0.6, 0.9, 1.1, 1.4, 2.5, 1.8]
+    z_xvw = vcat(([x0[a], v0[a], w0[a]] for a in 1:6)...)
+    function phi_xvw(z)
+        xs = [z[3a - 2] for a in 1:6]
+        vs = [z[3a - 1] for a in 1:6]
+        ws = [z[3a] for a in 1:6]
+        out = remap(method_ns, Markers(xs, vs, ws; m = 1.0)).markers
+        vcat(([out.x[a], out.v[a], out.w[a]] for a in 1:6)...)
+    end
+    @test pullback_residual(phi_xvw, z_xvw; m = 1.0, jacobian = fd_jacobian) > 0.1
+    z_xp = pack(x0, w0 .* v0)
+    function map_xp(z)
+        xs = z[1:6]
+        ps = z[7:12]
+        out = remap(method_ns, from_canonical(xs, ps, w0; m = 1.0)).markers
+        pack(out.x, momentum(out))
+    end
+    defect, _ = symplecticity_defect(map_xp, z_xp; jacobian = fd_jacobian)
+    @test defect > 0.1
+end
+
+@testset "MomentMergeSplit: guards" begin
+    for badL in (0.0, -1.0, NaN, Inf)
+        @test occursin(r"^ArgumentError: MomentMergeSplit needs finite L > 0",
+            shown(ArgumentError, () -> MomentMergeSplit(; L = badL, V = 3.0)))
+    end
+    for badV in (0.0, -2.0, NaN, Inf)
+        @test occursin(r"^ArgumentError: MomentMergeSplit needs finite V > 0",
+            shown(ArgumentError, () -> MomentMergeSplit(; L = 4.0, V = badV)))
+    end
+    @test occursin(r"^ArgumentError: MomentMergeSplit needs nx >= 1",
+        shown(ArgumentError, () -> MomentMergeSplit(; L = 4.0, V = 3.0, nx = 0)))
+    @test occursin(r"^ArgumentError: MomentMergeSplit needs nv >= 1",
+        shown(ArgumentError, () -> MomentMergeSplit(; L = 4.0, V = 3.0, nv = 0)))
+    @test occursin(r"^ArgumentError: MomentMergeSplit needs max_per_cell >= 2",
+        shown(ArgumentError, () -> MomentMergeSplit(; L = 4.0, V = 3.0, max_per_cell = 1)))
+
+    m = MomentMergeSplit(; L = 4.0, V = 3.0, nx = 4, nv = 4)
+    @test occursin(r"^ArgumentError: MomentMergeSplit acts on 1D-1V markers$",
+        shown(ArgumentError, () -> remap(m, Markers(ones(2, 4), ones(2, 4), ones(4)))))
+    @test occursin(r"^ArgumentError: MomentMergeSplit needs at least one marker$",
+        shown(ArgumentError, () -> remap(m, Markers(Float64[], Float64[], Float64[]))))
+    @test occursin(r"^ArgumentError: MomentMergeSplit needs finite",
+        shown(ArgumentError, () -> remap(m, Markers([NaN], [0.0], [1.0]))))
+    @test occursin(r"^ArgumentError: MomentMergeSplit needs finite",
+        shown(ArgumentError, () -> remap(m, Markers([0.0], [Inf], [1.0]))))
+    @test occursin(r"^ArgumentError: MomentMergeSplit needs finite",
+        shown(ArgumentError, () -> remap(m, Markers([0.0], [0.0], [NaN]))))
+    @test occursin(
+        r"^DomainError with 0\.0:\nMomentMergeSplit needs positive marker weights",
+        shown(DomainError, () -> remap(m, Markers([0.0, 0.5], [0.1, 0.2], [1.0, 0.0]))))
+    @test occursin(
+        r"^DomainError with -0\.5:\nMomentMergeSplit needs positive marker weights",
+        shown(DomainError, () -> remap(m, Markers([0.0, 0.5], [0.1, 0.2], [1.0, -0.5]))))
+end
+
+@testset "P3: landau_damping_case, densities, sample, and guards" begin
+    case = landau_damping_case()
+    mk = case.markers
+    @test case isa StandardCase
+    @test case.family === :P3
+    @test case.experiment === :wave
+    @test case.L ≈ 4π
+    @test case.V == 6.0
+    @test mk.m == 1.0
+    @test length(mk) == 900
+    @test all(>(0), mk.w)
+    @test isapprox(sum(mk.w), 4π; rtol = 1e-14)
+    @test all(vv -> abs(vv) <= 5.0, mk.v)
+    @test all(xx -> -2π <= xx < 2π, mk.x)
+    @test case.parameters ==
+          (; N = 900, loader = :lattice, seed = 0, V = 6.0, VL = 5.0, α = 0.5, k = 0.5,
+        cells = 16, degree = 3, dt = 0.1, steps = 2500, window = (0.0, 20.0),
+        rate = nothing)
+
+    f_landau(x, v, α, k, L) = (1 + α * cos(k * (x + L / 2))) * exp(-v^2 / 2) / sqrt(2π)
+    for (x, v) in ((0.0, 0.0), (1.1, 2.3), (-3.0, -5.0))
+        ref = f_landau(x, v, 0.5, 0.5, 4π)
+        @test isapprox(case_density(case, :represented)(x, v), ref; rtol = 1e-14)
+        @test isapprox(case_density(case, :positive)(x, v), ref; rtol = 1e-14)
+    end
+    for (x, v) in ((0.0, 5.5), (-1.2, -5.2))
+        @test case_density(case, :represented)(x, v) == 0.0
+        @test isapprox(case_density(case, :positive)(x, v), f_landau(x, v, 0.5, 0.5, 4π);
+            rtol = 1e-14)
+    end
+
+    # Non-default α and k
+    custom = landau_damping_case(; N = 16, α = 0.2, k = 0.4, V = 7.0)
+    @test custom.L ≈ 2π / 0.4
+    @test custom.V == 7.0
+    @test custom.parameters.α === 0.2 && custom.parameters.k === 0.4
+    @test isapprox(sum(custom.markers.w), custom.L; rtol = 1e-14)
+
+    # Sample loader
+    s1 = landau_damping_case(; N = 150, loader = :sample, seed = 7)
+    s1b = landau_damping_case(; N = 150, loader = :sample, seed = 7)
+    s2 = landau_damping_case(; N = 150, loader = :sample, seed = 8)
+    @test s1.markers.x == s1b.markers.x && s1.markers.v == s1b.markers.v
+    @test s1.markers.x != s2.markers.x
+    @test all(==(4π / 150), s1.markers.w)
+    @test all(vv -> abs(vv) <= 5.0, s1.markers.v)
+    @test all(xx -> -2π <= xx < 2π, s1.markers.x)
+
+    # Guards
+    for badN in (0, 1, 3, 5)
+        @test occursin(
+            r"^ArgumentError: landau_damping_case :lattice needs N = n\^2 with n >= 2",
+            shown(ArgumentError, () -> landau_damping_case(; N = badN)))
+    end
+    @test occursin(r"^ArgumentError: landau_damping_case :lattice is deterministic",
+        shown(ArgumentError, () -> landau_damping_case(; seed = 1)))
+    @test occursin(r"^ArgumentError: landau_damping_case needs loader :lattice or :sample",
+        shown(ArgumentError, () -> landau_damping_case(; loader = :grid)))
+    @test occursin(
+        r"^ArgumentError: landau_damping_case :sample needs N >= 1 and a seed >= 0",
+        shown(ArgumentError, () -> landau_damping_case(; loader = :sample, N = 0)))
+    @test occursin(
+        r"^ArgumentError: landau_damping_case :sample needs N >= 1 and a seed >= 0",
+        shown(ArgumentError, () -> landau_damping_case(; loader = :sample, seed = -1)))
+    for badk in (0.0, -0.5, NaN, Inf)
+        @test occursin(r"^ArgumentError: landau_damping_case needs finite k > 0",
+            shown(ArgumentError, () -> landau_damping_case(; k = badk)))
+    end
+    for badα in (1.0, -1.0, 1.2, NaN, Inf)
+        @test occursin(
+            r"^ArgumentError: landau_damping_case needs finite α with \|α\| < 1",
+            shown(ArgumentError, () -> landau_damping_case(; α = badα)))
+    end
+    @test occursin(r"^ArgumentError: StandardCase needs every \|v\| <= V = 4\.0",
+        shown(ArgumentError, () -> landau_damping_case(; V = 4.0)))
+end
+
+@testset "LONG_PIC_METHODS and long_pic_method" begin
+    @test LONG_PIC_METHODS ==
+          (:projection, :nonseparable, :gauge, :sliced, :grid_lumped, :moment_merge_split)
+    @test PIC_METHODS == KEYS
+    for case in (two_stream_case(), landau_damping_case())
+        for key in (:projection, :nonseparable, :gauge, :sliced, :grid_lumped)
+            @test samefields(long_pic_method(key, case), pic_method(key, case))
+        end
+        mms = long_pic_method(:moment_merge_split, case)
+        @test mms isa MomentMergeSplit
+        @test mms.L == case.L
+        @test mms.V == case.V
+        @test mms.nx == case.parameters.cells
+        @test mms.nv == 8
+        @test mms.max_per_cell == 2
+        for bad in (:spline, :transport, :grid_exact, :bogus)
+            @test occursin(r"^ArgumentError: unknown long PIC construction",
+                shown(ArgumentError, () -> long_pic_method(bad, case)))
+        end
+    end
+end
