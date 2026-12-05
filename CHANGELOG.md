@@ -256,6 +256,28 @@
   style-override limits in `scripts/check_notes_sync.jl`, and sentence-ending period lookahead on
   un-backticked `V = ...` in `test/standard/results.jl`). Tests:
   `test/verification/notes_sync.jl` (registered under `"core"` in `test/runtests.jl`).
+- Long-time self-consistent Vlasov–Poisson baseline and moment-preserving non-symplectic
+  merging/splitting construction:
+  - `MomentMergeSplit(; L, V, nx = 16, nv = 8, max_per_cell = 2)` (`src/standard/pic.jl`):
+    cell-local Bhatia–Davis-bounded 2-point merge aligned to `PeriodicGrid(L, nx)` cells with
+    deterministic heaviest-marker splitting that restores marker count and conserves total weight,
+    total momentum, kinetic energy, and linear-hat grid charge to round-off while keeping all
+    remapped velocities inside `[−V, V]` and breaking symplecticity.
+  - Family `:P3` (`landau_damping_case`), `LONG_PIC_METHODS`, `long_pic_method`, and
+    `run_long_pic` (`ext/ParticleRemappingVlasovMethodsExt/long_run.jl`), recording `t`, `W`, `K`,
+    `E = K + W`, `P`, relative energy drift, momentum drift, discrete spatial Fourier mode
+    amplitudes `mode_spectrum`, `saturation = (; W_max, t_max, W_late_mean, W_late_std)`, and
+    per-remap conservation and energy diagnostics for `:P1`, `:P2`, and `:P3` while keeping
+    `PIC_METHODS`, `pic_method`, and `run_pic` unchanged.
+  - `scripts/standard/long_time_pic.jl` (`--subset=full|fast`, `--results-dir=...`) and committed
+    long-time baseline tables `docs/src/assets/standard/P_long/summary.csv` and
+    `docs/src/assets/standard/P_long/histories.csv` covering 17 `(case, method)` runs over
+    200–300 plasma periods (`landau` `T = 250`, `two_stream` `T = 300`, `bump_on_tail` `T = 200`,
+    all 17 succeeding on Julia 1.13.4, ParticleRemapping 0.1.0, VlasovMethods 0.5.1).
+    `KNOWN_ISSUES.md` records K76 (subnormal `L` underflow of `Δx` in `PeriodicGrid`) and K77
+    (omitted moment-conservation assertions in the skewed Bhatia–Davis 1-ULP regression tests of
+    `test/standard/pic.jl`), mirrored in `docs/src/verification/known_issues.md`. Tests:
+    `test/standard/pic.jl` and `test/standard/pic_run.jl`.
 
 ### Fixed
 
@@ -611,6 +633,29 @@
   mirror-symmetric saddle at `x_h = π`), three numerically verified worked examples, and 13
   graduate exercises. Added `test/verification/projection_docs.jl` under `"core"` in
   `test/runtests.jl`.
+- Rewrote the ten Spline-projection redistribution tutorial pages (`docs/src/redistribution/index.md`,
+  `projection.md`, `hamiltonians.md`, `solver.md`, `closedloop.md`, `algorithm.md`, `experiments.md`,
+  `setup.md`, `holes.md`, and `limitations.md`) as a graduate-level scientific computing tutorial
+  and updated `docs/src/verification/redistribution.md` while preserving all 27 existing `@id`
+  anchors, `<AlgorithmPlayer :player="spline" />`, all eight `<video>` embeds, and all standard
+  benchmark invariants: aligned the mean-field obstruction framing in `index.md`, `hamiltonians.md`,
+  and `experiments.md` with `obstructions.md` (pairwise Hamiltonians remain mean-field in `(x, p)`
+  and break translation-invariant decoupling, while `(x, v)` hole filling comes from the KKT gauge
+  step and stretching); derived Greville abscissae and Marsden's identity (`Marsden:1970`,
+  `deBoor:2001`), relative-`L^2` KKT weighting, repulsive `+`-sign `cotangent_lift_modes`
+  Fourier-moment gradients, and Cayley-transform symplecticity (`HairerLubichWanner:2006`); added
+  explicit domain hypotheses (`(\bar{x}_a, \bar{v}_a) \in \Omega` in `projection.md`, bounded
+  momentum box `[-p_scale, p_scale]^{Nd}` in `hamiltonians.md`), corrected the Banach contraction
+  statement to the implicit-midpoint fixed-point operator `T` in the spectral norm (`opnorm`) in
+  `solver.md`, added the `p_scale = 2.5 max_a max(|p_a|, |p̄_a|)` formula and `τ` factors on all
+  Hessian blocks of the symplectic Euler IFT Jacobian, reconciled the 3d3v cost expressions using
+  `k_H = 4` and `d^2` in `limitations.md`, expanded `algorithm.md` with full equations and all 19
+  `SplineRedistribution` defaults, added four hand-verifiable worked examples and 12 chapter
+  exercises, removed all bare `K`-codes and dual-relaxation research-log digits from the tutorial
+  pages, and consolidated the dual-relaxation audit, the R1 `5.14e-11` (`fd4`) versus `3.9e-11`
+  (`fd_jacobian(...; order = 4)`) explanation, and `K1`–`K4`, `K36`, and `K67`–`K72` pointers in
+  `docs/src/verification/redistribution.md`. Added `test/verification/redistribution_docs.jl` under
+  `"core"` in `test/runtests.jl`.
 
 ### Removed
 

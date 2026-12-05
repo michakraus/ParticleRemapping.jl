@@ -156,15 +156,20 @@ run_case
 ## The downstream family P
 
 The family P of the standard test set, Vlasov–Poisson runs of VlasovMethods' particle model with
-a remap every `R` steps, of which `bump_on_tail_case` and `run_pic` need `using VlasovMethods`,
-which loads the extension `ParticleRemappingVlasovMethodsExt`.
+a remap every `R` steps, of which `bump_on_tail_case`, `run_pic` and `run_long_pic` need
+`using VlasovMethods`, which loads the extension `ParticleRemappingVlasovMethodsExt`.
 
 ```@docs
 two_stream_case
 bump_on_tail_case
+landau_damping_case
+MomentMergeSplit
 PIC_METHODS
 pic_method
 run_pic
+LONG_PIC_METHODS
+long_pic_method
+run_long_pic
 ```
 
 ## The failure map
