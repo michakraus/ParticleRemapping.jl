@@ -304,6 +304,24 @@
     supporting `:grid_arakawa` on `VlasovMethods 0.5.1+` and `:spline_galerkin` conditionally
     when `GalerkinMidpoint` is defined. Tests: `test/common/symplectic.jl`,
     `test/standard/pic.jl`, and `test/standard/pic_run.jl`.
+- Decoupled HDF5 simulation driver and I/O layer for the realistic long-time PIC benchmarks:
+  - `scripts/long_pic/io.jl`: atomic HDF5 persistence (`save_long_pic_hdf5`,
+    `load_long_pic_hdf5`) storing `Float32` phase-space histograms `f`, electric fields `E`,
+    conservation and symplecticity histories, sampling health, Fourier `mode_spectrum`,
+    optional continuum `casimir_l2`/`entropy_boltzmann` histories, concrete empty remap
+    arrays (`Int[]`/`Float64[]`), and HDF5-safe scalar metadata attributes, plus
+    `metrics_row` and `write_metrics_csv`.
+  - `scripts/long_pic/simulate.jl`: strict CLI driver (`parse_simulate_args`,
+    `run_simulation_plan`, `main`, guarded by `abspath(PROGRAM_FILE) == @__FILE__`) across
+    cases, tiers (`A`: `N = 2500` with all 9 methods; `B`: `N = 50_625` with 4 methods),
+    triggers (`fixed`, `adaptive`, `both`), continuum reference solvers (auto-selecting
+    `:spline_galerkin` when `isdefined(VlasovMethods, :GalerkinMidpoint)` and falling back
+    to `:grid_arakawa`), and a fast `--smoke` configuration (`N = 100`, `nx = 8`,
+    `nv_ref = 32`, `tfinal = 1.0`, `save_dt = 0.25`) with round-trip HDF5 verification,
+    per-run `metrics.csv` updates, explicit `flush(stdout)`, and continuation across method
+    failures or wall-time timeouts.
+  - `scripts/Project.toml`: adds `HDF5` (`compat = "0.17"`), `Dates` (`compat = "1"`), and
+    `Statistics` (`compat = "1"`).
 
 ### Fixed
 
