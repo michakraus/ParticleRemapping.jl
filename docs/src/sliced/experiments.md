@@ -4,40 +4,42 @@
 CurrentModule = ParticleRemapping.SlicedRedistribution
 ```
 
-The [standard experiments](@ref standard-experiments) with the sliced redistribution (`:sliced`
-of [`standard_method`](@ref ParticleRemapping.standard_method)), on the two members of the
-[standard test set](@ref standard-test-set) that hold them: the checkerboard
-`hole_case(; k = 2)` at its seed 505 and the long run `wave_case(; N = 900, T = 25)` at its
-seed 0, each on the box of the case. The map is the method of
-[`case_method`](@ref ParticleRemapping.case_method) for the case. The numbers are those of the run
-of 2026-12-04, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1
-([results of the benchmark](@ref standard-results)): the value at the default seed, and in
-parentheses the range over the five seeds of the case. The class of each row is that of the
-[failure map](@ref standard-failure-map). The [comparison](@ref comparison-standard) sets the
-results beside those of the other constructions. The construction computes everything from the
-markers, so the two density variants give the same result. The structural checks are on the page
-[structural suites](@ref sliced-suites), the lifts alone on the checkerboard on the page
-[hole filling](@ref sliced-holes), and the variants of the parameters of the long run on the page
-[long-time run: variants and repeated remaps](@ref sliced-long-time-page).
+This page evaluates the sliced redistribution (`:sliced` of
+[`standard_method`](@ref ParticleRemapping.standard_method)) on the two benchmark cases of the
+[standard experiments](@ref standard-experiments) in the
+[standard test set](@ref standard-test-set): the checkerboard `hole_case(; k = 2)` at seed 505 and
+the long-time electric-wave run `wave_case(; N = 900, T = 25)` at seed 0, each on its case box
+using [`case_method`](@ref ParticleRemapping.case_method). All quoted numbers come from the run of
+2026-12-04, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1
+([results of the benchmark](@ref standard-results)): each entry reports the default-seed value and,
+in parentheses, the range across the five benchmark seeds. Row classes follow the
+[failure map](@ref standard-failure-map), and the [comparison](@ref comparison-standard) sets these
+results beside all other constructions. Because sliced redistribution computes its slices and
+multipliers directly from the markers rather than an analytic density input, the two density
+variants give identical outcomes. The companion pages present the
+[structural suites](@ref sliced-suites), the lifts alone on the checkerboard
+([hole filling](@ref sliced-holes)), and parameter variants of the long run
+([long-time run: variants and repeated remaps](@ref sliced-long-time-page)).
 
 ## The checkerboard
 
-The full remap, with the lifts, the squeeze and the gauge step, on the box ``L = 2``, ``V = 1``
-of `hole_case(; k = 2)` with ``B_v = 10``, ``B_x = 20`` and the kernel widths
-``h_x = h_v = 0.15``. Before the remap, 32 of the ``8 \times 8`` cells are empty, and the
-relative standard deviation of the counts is 1.06.
+The full remap — both sliced lifts, the weight squeeze, and the gauge step — is applied on the box
+``L = 2``, ``V = 1`` of `hole_case(; k = 2)` with ``B_v = 10``, ``B_x = 20``, and kernel widths
+``h_x = h_v = 0.15``. Before the remap, 32 of the ``8 \times 8`` cells are empty, and the relative
+standard deviation of the cell counts is 1.06.
 
 | | class | markers outside the box | largest ``\lvert v \rvert`` | weight in ``Q_2 \cup Q_4`` | empty cells of 64 | relative std |
 |:--|:--|--:|--:|--:|--:|--:|
 | after | `outside` | 17 | 1.05 | 0.1893 (0.189–0.240) | 1 (0–1) | 0.60574 (0.54–0.66) |
 
-The lifts couple the markers through their slices and move markers into the empty quadrants
-([hole filling](@ref sliced-holes)). The squeeze then sets the weights from a kernel estimate of
-the density of the input, which is small in ``Q_2`` and ``Q_4``: the markers there carry the
-weight 0.1893 together, against ``1/2`` for the positive density and zero for the represented one.
-The squeeze moves some positions by up to the half width of the box (K6), and 17 markers end
-outside the velocity box ``|v| \le 1``. The total weight and the total momentum
-are kept to round-off.
+The sliced lifts couple markers across slices and populate the empty quadrants
+([hole filling](@ref sliced-holes)). The squeeze then draws its multipliers from the kernel density
+estimate of the input markers, which is small inside ``Q_2`` and ``Q_4``: markers placed there carry
+combined weight 0.1893 (between zero for the represented density and ``1/2`` for the uniform
+positive density). In those small-multiplier slots, the squeeze displaces positions by up to the
+half-width of the box ([limitations](@ref sliced-limitations)), and 17 markers exit the velocity box
+``\lvert v \rvert \le 1`` (largest speed ``1.05``). Total weight and total momentum are conserved to
+round-off.
 
 ```@example sliced-standard
 using ParticleRemapping, CairoMakie
@@ -49,8 +51,8 @@ plot_remap(board.markers, r_board.markers; period = (-1, 1),
     titles = ("(a) before", "(b) after the sliced remap"))
 ```
 
-The animation follows the velocity lift, the position lift, the weight squeeze and the gauge step
-on the checkerboard.
+The animation follows the velocity lift, position lift, weight squeeze, and gauge step on the
+checkerboard:
 
 ```@example sliced-standard
 animate_standard("checkerboard-sliced.mp4", board, m_board, r_board)
@@ -63,21 +65,24 @@ nothing # hide
 
 ## The long run
 
-The remap at ``T = 25`` on the box ``L = 2\pi``, ``V = 3`` of `wave_case(; N = 900, T = 25)`,
-with ``B_v = 15`` and ``B_x = 90``. Before the remap, 31 of the ``10 \times 10`` cells of the box
-are empty, with the relative standard deviation 0.850; on the window ``|v| \le 2.25``, 14 cells
-are empty, with the relative standard deviation 0.598. Suite 5b of the
-[long-time page](@ref sliced-long-time-page) remaps the same markers with the default
-[`SlicedQuantileRemap`](@ref), whose velocity box is ``|v| \le 2.25``, so its numbers differ from
-these.
+Here [`case_method`](@ref ParticleRemapping.case_method) remaps `wave_case(; N = 900, T = 25)` at
+``T = 25`` on the box ``L = 2\pi``, ``V = 3``, with ``B_v = 15`` and ``B_x = 90``. Before the
+remap, 31 of the ``10 \times 10`` cells of the box are empty, with relative standard deviation
+0.850; on the inner window ``\lvert v \rvert \le 2.25``, 14 cells are empty, with relative standard
+deviation 0.598. Suite 5b on the [long-time page](@ref sliced-long-time-page) remaps the same
+markers with the default [`SlicedQuantileRemap`](@ref) (fixed ``V_{\max} = 2.25``), so its metrics
+differ from the table below.
 
 | | class | markers outside the box | largest ``\lvert v \rvert`` | box: empty cells | box: relative std | window: empty cells | window: relative std |
 |:--|:--|--:|--:|--:|--:|--:|--:|
 | after | `pass` | 0 (0–0) | 2.88 | 9 (4–10) | 0.558 (0.535–0.561) | 1 (0–1) | 0.359 (0.325–0.380) |
 
-The map takes as its target box the largest ``|v|`` of the markers before the remap. It keeps
-every marker in the box ``V = 3`` at every seed, with the largest speed 2.88 at seed 0. It
-evens the counts on the box and on the window, and leaves 9 cells of the box empty.
+For this case, `case_method(:sliced, long)` sets the velocity target half-width to
+``V_{\max} = \texttt{maximum(abs, long.markers.v)}`` (the largest ``\lvert v \rvert`` of the
+pre-remap markers, about ``2.32`` at seed 0) rather than the box half-width ``V = 3``. Every marker
+stays inside ``\lvert v \rvert \le 3`` across all five seeds, with largest speed 2.88 at seed 0.
+The remap evens the counts across both the full box and the inner window, leaving 9 empty cells in
+the outer velocity margins of the box.
 
 ```@example sliced-standard
 long = wave_case(; N = 900, T = 25)
@@ -87,7 +92,7 @@ plot_remap(long.markers, r_long.markers; period = (-π, π),
     titles = ("(a) after 500 steps", "(b) after the sliced remap"))
 ```
 
-The animation follows the long run to ``T = 25`` and then the sliced remap.
+The animation tracks the unremapped run to ``T = 25`` followed by the single sliced remap:
 
 ```@example sliced-standard
 run900 = electric_wave_simulation(electric_wave_markers(); record_every = 10)
@@ -101,11 +106,16 @@ nothing # hide
 
 ## Remaps during the run
 
-With a remap after every 100 steps, no cell is empty right after a remap, and at most two cells
-empty again between two remaps; the mean relative standard deviation of the cell counts for
-``t \ge 5`` falls from ``0.587`` to ``0.365``. The
-[long-time page](@ref sliced-long-time-page) also shows the run beside the unremapped run and
-compares parameter variants.
+Unlike `case_method(:sliced, long)` in the single-remap experiment above — which adapts
+`Vmax = maximum(abs, long.markers.v)` on the box ``V = 3`` — [`standard_remap_history`](@ref ParticleRemapping.standard_remap_history)`(:sliced)`
+invokes [`standard_method`](@ref ParticleRemapping.standard_method)`(:sliced, :wave)` at each remap
+time, using the default [`SlicedQuantileRemap`](@ref) with fixed velocity target box `Vmax = 2.25`
+(matching the statistics window ``\lvert v \rvert \le 2.25`` and the repeated-remap table on the
+[long-time page](@ref sliced-long-time-page)).
+
+With a remap after every 100 steps (``t = 5, 10, 15, 20``), zero cells remain empty immediately
+after each remap, and at most two cells empty again between consecutive remaps; the mean relative
+standard deviation of the cell counts for ``t \ge 5`` drops from ``0.587`` to ``0.365``.
 
 ```@example sliced-standard
 h = standard_remap_history(:sliced)
@@ -113,7 +123,8 @@ plot_cell_count_history([h.h_plain, h.h_remap]; labels = ["no remap", "sliced re
     remap_times = h.remapped.remap_times)
 ```
 
-The animation follows the repeated sliced remaps during the run, with the cell counts below.
+The animation follows the repeated sliced remaps during the run alongside the cell-count curves
+below:
 
 ```@example sliced-standard
 animate_standard("remap-history-sliced.mp4", h)
