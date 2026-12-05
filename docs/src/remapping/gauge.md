@@ -332,7 +332,7 @@ the scaled ``\ell^1`` exact penalty merit function ([`gauge_merit`](@ref);
 \qquad \sigma_{i,k} := \mathcal{M}_i^{(k)}[w, |v|] > 0 .
 ```
 
-!!! info "Proposition (descent of the ``\ell^1`` merit function)"
+!!! info "Proposition (descent of the ℓ¹ merit function)"
     Let ``(\Delta\mu, \alpha^+)`` solve the KKT system at ``\mu`` with ``H_a > 0`` for all ``a``
     and ``(\Delta\mu, c(\mu)) \neq 0``. If the penalty parameter satisfies
     ```math
@@ -431,10 +431,12 @@ gives ``H_a < 0`` and corresponds to saddle points.
 ``\mu_a(A)`` increases strictly with ``A`` and the charge residual
 ``c^{(0)}(A) = \sum_a w_a ( e^{-\mu_a(A)} - 1 )`` decreases strictly, tending to ``-\sum_a w_a < 0``
 as ``A \to \infty``. Keeping every marker on the principal branch requires
-``A \ge A_{\lim} = - e^{\min_a \mu^*_a} / (s^2 e)``. A minimiser therefore exists if and only if
-``c^{(0)}(A_{\lim}) \ge 0``, and when it exists it is unique—the unique root of ``c^{(0)}``, found
-by bisection. Using ``e^{-\mu_a} = W_0(z_a) / (s^2 A)``, the root condition can equivalently be
-written ``\sum_a w_a W_0(s^2 A e^{-\mu^*_a}) = s^2 A \sum_a w_a``.
+``A \ge A_{\lim} = - e^{\min_a \mu^*_a} / (s^2 e)``. A principal-branch stationary point therefore
+exists if and only if ``c^{(0)}(A_{\lim}) \ge 0`` (with a strict local minimiser ``H_a > 0`` for
+all ``a`` precisely when ``c^{(0)}(A_{\lim}) > 0``, and the fold point ``H_a = 0`` at
+``c^{(0)}(A_{\lim}) = 0``), and when it exists it is unique—the unique root of ``c^{(0)}``, found
+by bisection. For ``A \neq 0``, using ``e^{-\mu_a} = W_0(z_a) / (s^2 A)`` lets the root condition
+be rewritten equivalently as ``\sum_a w_a W_0(s^2 A e^{-\mu^*_a}) = s^2 A \sum_a w_a``.
 
 **Result.** Bisection yields ``A = -0.35537``, close to ``A_{\lim} = -1/e = -0.36788``:
 
@@ -539,10 +541,11 @@ animate_charge_fold("remapping-ex1-fold.mp4", ex1); nothing # hide
    for ``\eta \in \{0.20, 0.30, 0.36\}`` and verify that ``\beta_f(\eta)`` diverges as
    ``\eta \uparrow 1/e \approx 0.3679``, while for ``\eta = 0.40`` the residual
    ``c^{(0)}(A_{\lim})`` approaches ``0.4 e - 1`` from above as ``\beta \to \infty``.
-3. **Merit descent versus objective increase.** Construct a feasible-start Newton step where
-   ``c(\mu) \neq 0`` and ``\nabla J(\mu)^\top \Delta\mu > 0`` (so ``\Delta\mu`` increases ``J``
-   alone), then compute ``D\Psi_\nu(\mu)[\Delta\mu]`` using [`gauge_newton_step`](@ref) and
-   [`gauge_merit`](@ref) to confirm numerically that ``\Psi_\nu`` decreases along ``\Delta\mu``
+3. **Merit descent versus objective increase.** Construct an infeasible-start Newton step
+   starting from an iterate with positive curvatures ``H_a > 0`` and non-zero constraint residual
+   ``c(\mu) \neq 0`` such that ``\nabla J(\mu)^\top \Delta\mu > 0`` (so ``\Delta\mu`` increases
+   ``J`` alone), then compute ``D\Psi_\nu(\mu)[\Delta\mu]`` using [`gauge_newton_step`](@ref)
+   and [`gauge_merit`](@ref) to confirm numerically that ``\Psi_\nu`` decreases along ``\Delta\mu``
    once ``\nu > \max_{i,k} |\alpha^+_{(k,i)} \sigma_{i,k}|``.
 
 ## Where to go next

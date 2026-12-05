@@ -222,7 +222,7 @@ per dimension, and ``N = 10^7`` markers ([Verification](@ref remap-verification)
 kinetic energy (``n_K = 2``) gives ``65536`` constraints, ``1.6 \times 10^8`` non-zeros in
 ``\mathsf{G}``, ``2.6 \times 10^9`` products for Schur assembly, ``3.5 \times 10^6`` non-zeros in
 ``S``, and ``7.1 \times 10^6`` operations per sparse product—whereas a dense LU factorisation would
-cost ``1.9 \times 10^{14}`` operations and ``3.4 \times 10^{10}`` bytes (and ``8.1 \times 10^{15}``
+cost ``1.9 \times 10^{14}`` operations and ``3.4 \times 10^{10}`` bytes (and ``8.0 \times 10^{15}``
 operations if the full stress tensor ``n_K = 7`` is constrained).
 
 For canonical transport, applying ``\psi`` costs one evaluation per marker (a ``d``-dimensional

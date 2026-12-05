@@ -5,7 +5,6 @@
 using ParticleRemapping
 using ForwardDiff
 using LinearAlgebra
-using Printf
 using Random
 using Test
 
@@ -50,8 +49,36 @@ const PR_DOC_MODULES = (
 
 read_lf(path) = replace(read(path, String), "\r\n" => "\n")
 
+function strip_fenced_code(text::AbstractString)
+    out = String[]
+    in_fence = false
+    fence_char = '`'
+    fence_len = 0
+    for line in split(text, '\n')
+        stripped = lstrip(line)
+        if !in_fence
+            m = match(r"^(`{3,}|~{3,})", stripped)
+            if m !== nothing
+                in_fence = true
+                fence_char = first(m.captures[1])
+                fence_len = length(m.captures[1])
+                continue
+            end
+            push!(out, line)
+        else
+            m = match(r"^(`{3,}|~{3,})[ \t]*$", stripped)
+            if m !== nothing && first(m.captures[1]) == fence_char &&
+               length(m.captures[1]) >= fence_len
+                in_fence = false
+            end
+        end
+    end
+    join(out, '\n')
+end
+
 function strip_code(text::AbstractString)
-    cleaned = replace(text, r"(?ms)^```.*?^```" => "")
+    cleaned = strip_fenced_code(text)
+    cleaned = replace(cleaned, r"``[^`\n]+``" => "")
     replace(cleaned, r"`[^`\n]+`" => "")
 end
 
@@ -101,7 +128,7 @@ end
 function extract_cite_keys(text::AbstractString)
     keys_found = Set{String}()
     cleaned = strip_code(text)
-    for m in eachmatch(r"\[([^\]]+)\]\(@cite[a-z]*\*?(?:\s+([^)]+))?\)"i, cleaned)
+    for m in eachmatch(r"\[([^\]\[\n]+)\]\(@cite[a-z]*\*?(?:\s+([^)\n]+))?\)"i, cleaned)
         raw = m.captures[2] !== nothing ? m.captures[2] : split(m.captures[1], ';')[1]
         for tok in split(raw, ',')
             k = strip(tok)
@@ -121,13 +148,29 @@ function all_doc_anchors(docs_dir::AbstractString)
     for (root, _, files) in walkdir(docs_dir)
         for f in files
             endswith(f, ".md") || continue
-            txt = read_lf(joinpath(root, f))
+            txt = strip_fenced_code(read_lf(joinpath(root, f)))
             for m in eachmatch(r"\(@id\s+([^)\s]+)\)", txt)
                 push!(anchors, String(m.captures[1]))
             end
         end
     end
     anchors
+end
+
+function all_doc_headings(docs_dir::AbstractString)
+    headings = Set{String}()
+    for (root, _, files) in walkdir(docs_dir)
+        for f in files
+            endswith(f, ".md") || continue
+            txt = strip_fenced_code(read_lf(joinpath(root, f)))
+            for m in eachmatch(r"(?m)^#{1,6}\s+(.+?)\s*$", txt)
+                raw = strip(m.captures[1])
+                id_m = match(r"^\[(.+)\]\(@id\s+[^)\s]+\)$", raw)
+                push!(headings, String(id_m === nothing ? raw : strip(id_m.captures[1])))
+            end
+        end
+    end
+    headings
 end
 
 function current_module_of(text::AbstractString)
@@ -323,15 +366,36 @@ end
         @test "NocedalWright:2006" in extract_cite_keys(gauge_txt)
         @test "Corless:1996" in extract_cite_keys(gauge_txt)
 
-        # Graduate exercises across the chapter (at least 3 numbered exercises)
-        n_exercises = 0
-        for (_, path) in REMAP_TUTORIAL_PAGES
-            txt = read_lf(path)
-            sec = extract_section(txt, r"(?m)^##\s+(?:\[)?Exercises(?:\]\(@id [^)]+\))?\s*$")
-            isempty(sec) && continue
-            n_exercises += length(collect(eachmatch(r"(?m)^\d+\.\s+", sec)))
-        end
-        @test n_exercises >= 3
+        # Graduate exercises across the chapter and per theory page
+        ex_rx = r"(?m)^##\s+(?:\[)?Exercises(?:\]\(@id [^)]+\))?\s*$"
+        gauge_ex = extract_section(gauge_txt, ex_rx)
+        transport_ex = extract_section(transport_txt, ex_rx)
+        n_gauge_ex = length(collect(eachmatch(r"(?m)^\d+\.\s+", gauge_ex)))
+        n_transport_ex = length(collect(eachmatch(r"(?m)^\d+\.\s+", transport_ex)))
+        @test n_gauge_ex >= 3
+        @test n_transport_ex >= 3
+        @test n_gauge_ex + n_transport_ex >= 6
+
+        # Exercise 3 in gauge.md requires an infeasible-start step when c(μ) != 0
+        @test !occursin(r"\bfeasible-start\b"i, gauge_ex)
+        @test occursin(r"\binfeasible-start\s+Newton\s+step"i, gauge_ex)
+        # Confirm numerically that a feasible start (c = 0, H > 0) has ∇J'Δμ = -Δμ' H Δμ <= 0
+        grid_f = PeriodicGrid(2π, 4)
+        mk_f = Markers([0.5, 1.8, 3.4, 5.1], [0.5, -0.6, 1.4, -3.0],
+            [0.1, 0.4, 0.4, 0.1]; m = 1.0)
+        prob_f = GaugeRezoningProblem(grid_f, mk_f; K = (0, 2))
+        μ_f = zeros(length(mk_f))
+        c_f, G_f = gauge_constraints(prob_f, μ_f)
+        H_f = gauge_hessian(prob_f, μ_f, zeros(2 * grid_f.Ng))
+        gJ_f = gauge_objective_gradient(prob_f, μ_f, 1.0)
+        Δμ_f, _ = gauge_newton_step(H_f, G_f, gJ_f, c_f; solver = :schur)
+        @test maximum(abs, c_f) == 0.0
+        @test dot(gJ_f, Δμ_f) ≈ -dot(Δμ_f, H_f .* Δμ_f) rtol = 8 * eps(Float64)
+        @test dot(gJ_f, Δμ_f) <= 0.0
+
+        # Exercise 1 in transport.md treats cumulative_current_error as unsigned
+        @test !occursin("compare its sign and size against", transport_ex)
+        @test occursin("signed numerator", transport_ex)
     end
 
     @testset "Exact transport and lift formulas in examples.md and transport.md" begin
@@ -343,14 +407,50 @@ end
 
         @test !occursin("J_\\pm^f = J(X) / \\sqrt{2\\pi}", transport_txt)
         @test occursin("J_\\pm^f = \\pm J(X) / \\sqrt{2\\pi}", transport_txt)
+
+        # Negative-branch cumulative integrals F_X(V) and Φ_X(P) remain positive for V < 0, P < 0
+        @test !occursin("both integrals are negative", transport_txt)
+        @test !occursin("(J_-^f(X), 0]", transport_txt)
+        @test !occursin("F_X(V) = -J(X)", transport_txt)
+        @test !occursin("the negative of this expression for ``P < 0``", transport_txt)
+        @test occursin(r"\[0,\s*(?:\||\\lvert)\s*J_\-\^f\(X\)\s*(?:\||\\rvert)\)",
+            transport_txt)
+        @test occursin(r"\[0,\s*(?:\||\\lvert)\s*J_\-\^\\psi\(X\)\s*(?:\||\\rvert)\)",
+            transport_txt)
+        @test occursin("F_X(V) = J(X) \\, G(|V|)", transport_txt)
+        @test occursin("for both ``P > 0`` and ``P < 0``", transport_txt)
+
+        # Numerical verification of positive negative-branch F_X(V) and Φ_X(P)
+        J_neg(x) = cosine_profile(x)
+        M_neg(v) = exp(-v^2 / 2) / sqrt(2π)
+        X_neg, V_neg = 0.8, -1.3
+        F_neg = ParticleRemapping.Remapping.simpson_rule(
+            u -> J_neg(X_neg) * M_neg(u) * u, 0.0, V_neg; n = 400)
+        @test F_neg > 0
+        @test F_neg ≈ J_neg(X_neg) * maxwellian_current(abs(V_neg)) rtol = 1e-10
+        m_neg, w_neg, t_neg, x_neg, P_neg = 1.0, 0.1, 1.5, 0.7, -0.12
+        _, dφ_neg = admissible_lift(x_neg, t_neg)
+        ñ_neg(P) = J_neg(x_neg) * M_neg(P * dφ_neg / (m_neg * w_neg)) / (m_neg * w_neg^2)
+        Φ_neg = ParticleRemapping.Remapping.simpson_rule(
+            p -> ñ_neg(p) * p / m_neg, 0.0, P_neg; n = 400)
+        @test Φ_neg > 0
+        @test Φ_neg ≈
+              (J_neg(x_neg) / dφ_neg^2) *
+              maxwellian_current(abs(P_neg * dφ_neg / (m_neg * w_neg))) rtol = 1e-10
     end
 
     @testset "Equilibrated Schur solver, guards, and constructor defaults" begin
-        # Gauge and algorithm pages document Jacobi-equilibrated pinv, rank-deficient G, and guards
+        # Gauge and algorithm pages document Jacobi-equilibrated pinv, D with |H|^{-1},
+        # D^{-1} S D^{-1}, rank-deficient G, and ArgumentError guards
+        equil_D_rx = r"D\s*=\s*\\operatorname\{diag\}(?:\\!\\big)?\(\s*\\mathsf\{G\}\s*(?:\\,\s*)?(?:\|H\||\\lvert\s*H\s*\\rvert)\^\{-1\}\s*(?:\\,\s*)?\\mathsf\{G\}\^\\top\s*(?:\\big)?\)\^\{1/2\}"
+        pinv_DSD_rx = r"\\operatorname\{pinv\}(?:\\!\\big)?\(\s*D\^\{-1\}\s*S\s*D\^\{-1\}\s*;\s*\\,\s*\\text\{rtol\}\s*=\s*10\^\{-10\}\s*(?:\\big)?\)"
         for txt in (gauge_txt, algo_txt)
             @test occursin("pinv", txt)
             @test occursin(r"1e-10|10\^\{-10\}", txt)
             @test occursin(r"Jacobi|equilibrat"i, txt)
+            @test occursin(equil_D_rx, txt)
+            @test occursin(r"D\^\{-1\}\s*S\s*D\^\{-1\}", txt)
+            @test occursin(pinv_DSD_rx, txt)
             @test occursin(r"rank[- ]deficient"i, txt)
             @test occursin("ArgumentError", txt)
             @test occursin(r"non-finite"i, txt)
@@ -358,13 +458,22 @@ end
                 r"zero[- ]scale|scale(?:s)?\s+(?:is|are|of)?\s*zero|empty[- ]node"i,
                 txt)
         end
-        @test occursin(r"D\^\{-1\}\s*S\s*D\^\{-1\}", gauge_txt) ||
-              occursin(r"D\^\{-1\}\s*S\s*D\^\{-1\}", algo_txt)
         @test occursin(r"\\max\s*\(\s*1\s*,\s*\\max\s*\\lvert\s*\\alpha\s*\\rvert\s*\)",
             algo_txt) ||
               occursin(r"\\max\s*\(\s*1\s*,\s*\\max\s*\|\s*\\alpha\s*\|\s*\)", algo_txt)
         @test occursin(r"\\kappa\(S\)", algo_txt)
         @test occursin(r"8\s*\\varepsilon", algo_txt)
+
+        # limitations.md documents equilibrated SVD pinv, empty-node ArgumentError guard,
+        # and exact rounded 3d3v full-stress dense LU operation count
+        @test occursin(r"Jacobi-equilibrated\s+SVD"i, lim_txt)
+        @test occursin("pinv", lim_txt)
+        @test occursin("ArgumentError", lim_txt)
+        @test occursin(r"empty\s+node"i, lim_txt)
+        @test !occursin("8.1 \\times 10^{15}", lim_txt)
+        @test occursin("8.0 \\times 10^{15}", lim_txt)
+        dense_stress_flops = (2 / 3) * float(7 * 32^3)^3
+        @test round(dense_stress_flops / 1e15; digits = 1) == 8.0
 
         # Live constructor defaults agree with documented defaults
         g_def = GaugeRezoning(PeriodicGrid(2π, 4))
@@ -405,6 +514,22 @@ end
         @test occursin("cell_cumulative_current", algo_txt)
         @test occursin("SeparableMaxwellianTarget", algo_txt)
 
+        # algorithm.md includes a runnable @example demonstrating DensityTarget on a non-separable density
+        dt_examples = [m.match
+                       for m in eachmatch(r"(?ms)^```@example[^\n]*\n.*?^```", algo_txt)
+                       if occursin("DensityTarget(", m.match)]
+        @test !isempty(dt_examples)
+        @test any(
+            b -> occursin("CurrentQuantileMatching(", b) &&
+                 occursin("cell_current_total(", b),
+            dt_examples)
+        # Verify the non-separable shifted Maxwellian yields asymmetric branch totals
+        grid_ns = PeriodicGrid(2π, 8)
+        f_ns(x, v) = (1 + 0.3 * cos(x)) * exp(-(v - 0.3 * sin(x))^2 / 2) / sqrt(2π)
+        dt_ns = DensityTarget(grid_ns, f_ns; vmax = 6.0)
+        @test cell_current_total(dt_ns, 2, 1) > cell_current_total(dt_ns, 2, -1)
+        @test cell_current_total(dt_ns, 6, -1) > cell_current_total(dt_ns, 6, 1)
+
         # limitations.md documents both SeparableMaxwellianTarget and DensityTarget
         # in Limitations and Implementation in the package without separable-only claims
         @test !occursin("SeparableMaxwellianTarget) only", lim_txt)
@@ -428,6 +553,12 @@ end
         @test occursin(r"H_a\s*>\s*0|H\s*>\s*0", gauge_txt)
         @test occursin(r"\\nu\s*>", gauge_txt)
         @test occursin(r"t\s*>\s*10\^\{-10\}", gauge_txt)
+        # Negative quadratic term appears in both the proposition statement and proof, never with +
+        neg_quad_matches = collect(eachmatch(
+            r"D\\Psi_\\nu\(\\mu\)\[\\Delta\\mu\]\s*\n?\s*\\le\s*-\s*\\sum_\{a=1\}\^\{N\}\s*H_a\s*\(\\Delta\\mu_a\)\^2",
+            gauge_txt))
+        @test length(neg_quad_matches) >= 2
+        @test !occursin(r"\\le\s*\+\s*\\sum", gauge_txt)
         # Numerical check against gauge_newton_step and gauge_merit
         rng = Xoshiro(42)
         grid = PeriodicGrid(2π, 4)
@@ -456,6 +587,7 @@ end
         @test D_fd ≈ D_exact rtol = 1e-5
 
         # 2. Exact 1/e no-fold weight threshold derivation in gauge.md
+        @test occursin("For ``A \\neq 0``", gauge_txt)
         @test occursin(r"\\lim_\{\\beta\s*\\to\s*\\infty\}\s*c\^\{\(0\)\}\(A_\{\\lim\}\)",
             gauge_txt)
         @test occursin(r"e\s*w_\{\\text\{end\}|\\mathrm\{end\}\}\s*-\s*\\sum", gauge_txt) ||
@@ -463,6 +595,13 @@ end
               occursin(r"e\s*\\,?\s*w_\{\\text\{end\}\}\s*-\s*\\sum", gauge_txt)
         @test occursin("1/e", gauge_txt)
         @test occursin("0.3679", gauge_txt)
+        # Both directions of the 1/e threshold are bound to their exact conclusions
+        @test occursin(
+            r"(?s)w_\{\\mathrm\{end\}\}\s*/\s*\\sum_a\s*w_a\s*<\s*1/e.{0,220}finite fold scale\s*``\\beta_f",
+            gauge_txt)
+        @test occursin(
+            r"(?s)w_\{\\mathrm\{end\}\}\s*/\s*\\sum_a\s*w_a\s*\\ge\s*1/e.{0,220}no fold occurs",
+            gauge_txt)
         # Numerical check across both sides of 1/e
         ex_fold = charge_constraint_example()
         @test (ex_fold.w[1] + ex_fold.w[end]) / sum(ex_fold.w) < exp(-1)
@@ -519,6 +658,54 @@ end
         @test occursin(":schur", ver_txt)
         @test occursin("cost/W.csv", ver_txt)
         @test occursin("test/verification/remapping_docs.jl", ver_txt)
+
+        # Cost table in verification/remapping.md matches docs/src/assets/standard/cost/W.csv
+        csv_path = joinpath(REMAP_DOCS, "assets", "standard", "cost", "W.csv")
+        @test isfile(csv_path)
+        csv_rows = Dict{
+            Tuple{String, Int}, NamedTuple{(:class, :time), Tuple{String, Float64}}}()
+        for line in split(read_lf(csv_path), '\n')
+            (isempty(line) || startswith(line, '#') || startswith(line, "family,")) &&
+                continue
+            fields = split(line, ',')
+            length(fields) >= 43 || continue
+            if fields[1] == "W" && fields[2] in ("gauge", "transport") &&
+               fields[3] == "positive" && fields[5] == "5.0" && fields[7] == "0"
+                N_val = parse(Int, fields[4])
+                csv_rows[(fields[2], N_val)] = (
+                    class = String(fields[12]), time = parse(Float64, fields[end]))
+            end
+        end
+        for N_val in (16, 144, 576, 900)
+            @test haskey(csv_rows, ("gauge", N_val))
+            @test haskey(csv_rows, ("transport", N_val))
+        end
+        gauge_row = match(r"(?m)^\|\s*gauge rezoning\s*\(`:schur`\)\s*\|([^\n]+)\|$",
+            ver_txt)
+        transport_row = match(
+            r"(?m)^\|\s*canonical transport\s*\(`DensityTarget`\)\s*\|([^\n]+)\|$",
+            ver_txt)
+        @test gauge_row !== nothing
+        @test transport_row !== nothing
+        g_cells = strip.(split(gauge_row.captures[1], '|'))
+        t_cells = strip.(split(transport_row.captures[1], '|'))
+        @test length(g_cells) == 4
+        @test length(t_cells) == 4
+        @test csv_rows[("gauge", 16)].class == "throws"
+        @test occursin("`throws`", g_cells[1])
+        for (idx, N_val) in ((2, 144), (3, 576), (4, 900))
+            mg = match(r"([0-9]+\.[0-9]+)\s*\\,\\text\{s\}", g_cells[idx])
+            @test mg !== nothing
+            @test abs(parse(Float64, mg.captures[1]) - csv_rows[("gauge", N_val)].time) <=
+                  5e-4 + 1e-12
+        end
+        for (idx, N_val) in ((1, 16), (2, 144), (3, 576), (4, 900))
+            mt = match(r"([0-9]+\.[0-9]+)\s*\\times\s*10\^\{-5\}\s*\\,\\text\{s\}",
+                t_cells[idx])
+            @test mt !== nothing
+            @test abs(parse(Float64, mt.captures[1]) -
+                      csv_rows[("transport", N_val)].time * 1e5) <= 0.05 + 1e-12
+        end
     end
 
     @testset "Zero K-codes, local paths, raw test paths, and ranking words in tutorial pages" begin
@@ -532,8 +719,9 @@ end
         end
     end
 
-    @testset "Cross-page invariants: recursive Markdown.Table, links, and @ref bindings" begin
+    @testset "Cross-page invariants: recursive Markdown.Table, admonition titles, links, and @ref bindings" begin
         anchors = all_doc_anchors(REMAP_DOCS)
+        headings = all_doc_headings(REMAP_DOCS)
         for (name, path) in REMAP_ALL_PAGES
             txt = texts[name]
             # Every Markdown.Table (including tables inside admonitions) parses cleanly
@@ -553,20 +741,30 @@ end
                     @test !occursin('|', m.match)
                 end
             end
-
-            cleaned = replace(txt, r"(?ms)^```.*?^```" => "")
-            # Every section (@ref <slug>) resolves to an existing (@id <slug>)
-            for m in eachmatch(r"\[[^\]]+\]\(@ref\s+([a-z0-9][a-z0-9-]*)\)", cleaned)
-                @test m.captures[1] in anchors
+            # No unparsed double-backtick Documenter math inside admonition titles
+            for line in split(txt, '\n')
+                m = match(r"^\s*!!!\s+\S+\s+\"(.*)\"", line)
+                m === nothing && continue
+                @test !occursin("``", m.captures[1])
             end
-            # Every backticked symbol (@ref) resolves to a documented binding
+
+            cleaned = strip_fenced_code(txt)
+            # Every @ref link resolves: backticked symbols to documented bindings,
+            # explicit targets to @id anchors (any slug), and bare text to headings
             mod = current_module_of(txt)
-            for m in eachmatch(r"\[`([^`]+)`\]\(@ref(?:\s+([^)]+))?\)", cleaned)
-                spec = m.captures[2] !== nothing ? strip(m.captures[2]) :
-                       strip(m.captures[1])
-                ok_def, ok_doc = binding_documented(spec, mod)
-                @test ok_def
-                @test ok_doc
+            for m in eachmatch(r"\[([^\]\[\n]+)\]\(@ref(?:\s+([^)\n]+))?\)", cleaned)
+                label = strip(m.captures[1])
+                target = m.captures[2] === nothing ? nothing : strip(m.captures[2])
+                if startswith(label, '`') && endswith(label, '`') && length(label) >= 3
+                    spec = target !== nothing ? target : strip(label[2:(end - 1)])
+                    ok_def, ok_doc = binding_documented(spec, mod)
+                    @test ok_def
+                    @test ok_doc
+                elseif target !== nothing
+                    @test target in anchors
+                else
+                    @test label in headings
+                end
             end
             # Every relative .md link resolves to an existing file
             page_dir = dirname(path)

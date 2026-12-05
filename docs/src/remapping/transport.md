@@ -111,8 +111,11 @@ momentum receives the velocity at the matching quantile of the cumulative curren
     On the positive branch ``V > 0``, ``F_X`` maps ``[0, \infty)`` onto ``[0, J_+^f(X))`` while
     ``\Phi_X`` maps ``[0, \infty)`` onto ``[0, J_+^\psi(X))``. Surjectivity and well-definedness of
     ``F_X^{-1} \circ \Phi_X`` require the two ranges to coincide, ``J_+^\psi(X) = J_+^f(X)``. On
-    the negative branch ``V < 0``, both integrals are negative and the matching ranges are
-    ``(J_-^f(X), 0]`` and ``(J_-^\psi(X), 0]``, giving ``J_-^\psi(X) = J_-^f(X)``. Conversely, when
+    the negative branch ``V < 0``, both ``V'`` and the integration orientation ``\mathrm{d}V'`` are
+    negative, so ``F_X(V)`` and ``\Phi_X(P)`` remain positive and map ``(-\infty, 0]`` onto
+    ``[0, \lvert J_-^f(X)\rvert)`` and ``[0, \lvert J_-^\psi(X)\rvert)``, respectively. Matching
+    these ranges gives ``\lvert J_-^\psi(X)\rvert = \lvert J_-^f(X)\rvert``, and since both
+    ``J_-^f(X)`` and ``J_-^\psi(X)`` are negative, ``J_-^\psi(X) = J_-^f(X)``. Conversely, when
     both equalities hold, ``P \mapsto V`` is a strictly increasing bijection on each branch with
     ``V P > 0``, hence ``W = P / (m V) > 0``. Differentiating ``F_X(V) = \Phi_X(P)`` gives
     ``\partial_P V = \tilde{n} P / (m f V)``, so
@@ -231,11 +234,11 @@ remap may select coefficients that reduce marker clustering.
     ```
     with total ``G(\infty) = 1 / \sqrt{2\pi}``.
 
-**Step 1: densities and signed branch currents.** On the positive branch ``V > 0``,
-``F_X(V) = J(X) \, G(V)``, while on the negative branch ``V < 0``,
-``F_X(V) = -J(X) \, G(|V|)``. Taking ``V \to \pm\infty`` yields the signed branch totals
-``J_\pm^f = \pm J(X) / \sqrt{2\pi}``, so ``J_+^f / |J_-^f| = 1``. With
-``\partial_v(w_0 v) = w_0``, the canonical marker density is
+**Step 1: densities and signed branch currents.** Because ``M`` is even and ``V'\,\mathrm{d}V' > 0``
+on both branches, ``F_X(V) = J(X) \, G(|V|) > 0`` for both ``V > 0`` and ``V < 0``. Evaluating the
+unoriented branch integrals ``\int_{\pm V > 0} V f(X, V) \, \mathrm{d}V`` yields the signed branch
+totals ``J_\pm^f = \pm J(X) / \sqrt{2\pi}``, so ``|J_\pm^f| = J(X) / \sqrt{2\pi}`` and
+``J_+^f / |J_-^f| = 1``. With ``\partial_v(w_0 v) = w_0``, the canonical marker density is
 ``n(x, p) = J(x) \, M(p / (m w_0)) / (m w_0^2)``.
 
 **Step 2: canonical transport.** Apply the cotangent lift of ``\dot{x} = a(x)``, namely
@@ -255,7 +258,8 @@ remap may select coefficients that reduce marker clustering.
 = \frac{J(x)}{\varphi_t'(x)^2} \, G\Big( \frac{P \varphi_t'(x)}{m w_0} \Big)
 ```
 
-for ``P > 0`` (and the negative of this expression for ``P < 0``).
+for both ``P > 0`` and ``P < 0`` (since ``G`` is even and ``P'\,\mathrm{d}P' > 0`` on both
+branches).
 
 **Step 4: compatibility.** Letting ``P \to +\infty`` gives
 ``J_+^\psi(X) = J(x) / (\sqrt{2\pi} \, \varphi_t'(x)^2)``, so compatibility holds if and only if
@@ -330,8 +334,9 @@ R = [lift_compatibility_residual(J, x,
 1. **Frozen-weight Jacobian error.** Show from ``f' = \tilde{n} \, m \, \partial_V(W V) \, W`` that
    dropping the velocity derivative ``V \partial_V W`` introduces a relative pointwise error of
    ``V \partial_V \ln W / (1 + V \partial_V \ln W)`` in ``f'``. Evaluate this formula for the
-   weight field ``W(X, V) = 1 + 0.3\cos X + 0.2\tanh V`` used above and compare its sign and size
-   against [`cumulative_current_error`](@ref).
+   weight field ``W(X, V) = 1 + 0.3\cos X + 0.2\tanh V`` used above and compare its size against
+   [`cumulative_current_error`](@ref) (and its sign against the signed numerator inside
+   [`cumulative_current_error`](@ref)).
 2. **Momentum-dependent admissible generators.** Apply the admissible-generator proposition to a
    pure shear Hamiltonian ``h(x, p) = b(p)`` with ``b(0) = 0``. Show that every such shear is
    admissible when ``n = n(p)`` is spatially uniform, and derive the condition
