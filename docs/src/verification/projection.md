@@ -1,247 +1,225 @@
 # [Verification: Hamiltonian particle projection](@id projection-verification)
 
-Every statement of the [Hamiltonian particle projection](@ref projection-index) has a test under
-`test/projection/`, and each test runs the case that must fail. The pages
-[Structural statements](@ref projection-checks) and
-[Hole filling](@ref projection-hole-filling) hold the tables of the measured numbers:
-the structural statements, the hole-filling experiment and the target weights after a push. This
-section says which file checks what. Run a test file with
+Every statement of the [Hamiltonian particle projection](@ref projection-index) chapter has an
+automated test under `test/projection/` or `test/verification/`, and every structural test runs its
+must-fail control. This page consolidates the test inventory, reproducibility scripts, numerical
+quoting and perturbation rules, source-note reconciliation, and the Projection known-issues audit
+ledger (keeping pedagogical pages free of internal tracking IDs and CI rounding bookkeeping).
+
+Run a test file with
 
 ```
 julia --startup-file=no --project=test test/projection/<file>.jl
 ```
 
-and a script with
+and a reproducibility script with
 
 ```
 julia --startup-file=no --project=scripts scripts/projection/<file>.jl
 ```
 
-All files of `test/projection/` (including the reduced-size functional tests under
-`test/projection/experiments/`) run in the group `core` of `test/runtests.jl`. Full-resolution
-verification of every published table number lives in `scripts/projection/hole_filling.jl` and
-`scripts/projection/dlra_weights.jl`.
+All files under `test/projection/` (including the reduced-size functional tests under
+`test/projection/experiments/`) and `test/verification/projection_docs.jl` run in the `core` group
+of `test/runtests.jl`. Full-resolution verification of every published table number lives in
+`scripts/projection/hole_filling.jl` and `scripts/projection/dlra_weights.jl`.
 
 ## Test files of the group `core`
 
-- **`test/projection/structure.jl`**: the statements of
-  [Symplectic redistribution](@ref obstructions) that this package computes. The
-  divergence of the effective velocity field against the
-  [compressibility bracket](@ref weight-dependent-hamiltonians) for random ``\Psi(x, p, w)`` and
-  ``W(x, p)`` in ``d = 1, 2, 3``; the determinant of the implicit weight map against the
-  forward-mode Jacobian in ``d = 1, 2, 3``, and the Maxwellian
-  [fold](@ref velocity-momentum-fold) with its sign change at ``|v| = v_{\mathrm{th}}``, two roots
-  below ``p_{\max}`` and none above; ``\nabla_{z_a} H = \nabla \Psi_\mu(z_a)`` and
-  [one map for all markers](@ref one-map-for-all-markers) for one step of symplectic Euler and of
-  the implicit midpoint rule on 274 markers, with the area of the hole unchanged and no marker in
-  its image ([holes persist](@ref holes-persist));
-  [`mean_field_step_frames`](@ref ParticleRemapping.Projection.mean_field_step_frames) along the
-  frozen single-particle Hamiltonian (frame counts, labels, midpoint displacement, end state and
-  hole boundary against `mean_field_step_example`, and the `ArgumentError` guard on `s`). Cases
-  that must fail: the bracket with the
-  opposite sign and the divergence at frozen weight; ``f^d`` in place of ``f^{d-1}`` for
-  ``d \geq 2``; two coincident markers of different weights under a weight-dependent Hamiltonian,
-  which have no single map.
-- **`test/projection/stages.jl`**: the [kick–drift map](@ref projection-hamiltonian) in ``d = 1``
-  and ``d = 2`` (symplectic, momentum-conserving, the momentum correction a Galilean boost, a kick
-  and a drift one step of symplectic Euler of ``H^K + H^D``); the
-  [stage Jacobians](@ref projection-stage-jacobians) in ``(x, v)`` for ``d = 1``; the
-  [gauge step](@ref gauge-step) at fixed ``(x, p)`` in ``d = 1`` and ``d = 2`` (the velocity rule
-  and ``P``); the [non-separable stages](@ref projection-nonseparable) in ``d = 1`` and ``d = 2``
-  (the velocity form against the implicit midpoint rule of ``H^N_s``, symplecticity, ``P``, the
-  Jacobian determinant and the divergence in ``(x, v)``) and the ``\pm v`` coupling at
-  ``\partial_x W = 0``; the guards of the stage solvers (an unknown rule, a step that does not
-  converge). Cases that must fail: the naive kick; parameters that depend on the state
-  ([parameters that depend on the state](@ref state-dependent-parameters)); the trapezoidal rule;
-  the non-separable stage without the centroid shift; the first-order determinant and the
-  determinant with ``(I - \tfrac12 \mathbb{J} K)^{-1}``.
-- **`test/projection/charge.jl`**: the [charge-conserving reweighting](@ref projection-charge) on
-  400 random markers in ``d = 1`` after a kick and a drift, with 16 shape functions: the grid
-  charge, positivity, the total weight and ``P``; the minimal relative entropy, checked on the
-  null space of the charge matrix independently of the dual problem; the identity when the weights
-  already have the charge; the method type
+- **`test/projection/structure.jl`**: verifies the statements of
+  [Symplectic redistribution](@ref obstructions) computed in this module: effective velocity
+  divergence against the [compressibility bracket](@ref weight-dependent-hamiltonians) in
+  ``d = 1, 2, 3``; implicit-weight fold determinant in ``d = 1, 2, 3`` and Maxwellian
+  [fold](@ref velocity-momentum-fold) roots and sign change at ``|v| = v_{\mathrm{th}}``;
+  ``\nabla_{z_a} H = \nabla \Psi_\mu(z_a)`` and
+  [one map for all markers](@ref one-map-for-all-markers) for symplectic Euler and implicit
+  midpoint on 274 markers preserving hole area ([holes persist](@ref holes-persist)); and
+  [`mean_field_step_frames`](@ref ParticleRemapping.Projection.mean_field_step_frames) frame
+  counts, labels, midpoint displacements, and `ArgumentError` guard on `s`. Must-fail controls:
+  reversed bracket sign, frozen-weight divergence, ``f^d`` instead of ``f^{d-1}`` for
+  ``d \geq 2``, and two coincident markers of distinct weights separating under a weight-dependent
+  Hamiltonian.
+- **`test/projection/stages.jl`**: verifies the [kick–drift map](@ref projection-hamiltonian) in
+  ``d = 1, 2`` (symplecticity, momentum conservation, uniform Galilean boost, equivalence to
+  symplectic Euler of ``H^K + H^D``); [stage Jacobians](@ref projection-stage-jacobians) in
+  ``(x, v)`` for ``d = 1``; the [gauge step](@ref gauge-step) in ``d = 1, 2``;
+  [non-separable stages](@ref projection-nonseparable) in ``d = 1, 2`` (velocity form versus
+  implicit midpoint of ``H^N_s``, symplecticity, ``P``, Jacobian determinant, divergence, and
+  ``\pm v`` coupling at ``\partial_x W = 0``); and solver guards. Must-fail controls:
+  [`naive_kick`](@ref ParticleRemapping.Projection.naive_kick), state-dependent ``\theta(z)``,
+  trapezoidal rule, missing centroid shift, first-order determinant, and reversed
+  ``(I - \tfrac{1}{2}\mathbb{J}K)^{-1}`` sign.
+- **`test/projection/charge.jl`**: verifies
+  [charge-conserving reweighting](@ref projection-charge) on 400 random markers with 16 periodic
+  cubic B-splines: exact grid charge, positivity, total weight, ``P``, null-space orthogonality of
+  the KL gradient, 50 feasible perturbations increasing relative entropy, `expm1` line-search
+  convergence near machine precision, and
   [`ChargeConservingReweighting`](@ref ParticleRemapping.Projection.ChargeConservingReweighting).
-  Cases that must fail: the target weights alone miss the charge; the additive least-norm
-  correction gives negative weights; after positions that leave a shape function with charge
-  without markers, no solution exists, and `remap` reports it.
-- **`test/projection/lowrank.jl`**: the [BUG integrator](@ref projection-bug) on
-  ``64 \times 256`` points up to ``T = 3``: free streaming from rank four keeps the numerical rank
-  3 and converges with the step; the full grid against the characteristics for
-  ``E = -0.5 \sin x``; the BUG solution against the full grid at full rank, of second order in the
-  step; the truncation error below ``n_{\mathrm{steps}} \vartheta`` at ``\vartheta = 10^{-4}`` and
-  ``10^{-6}``; the evaluation off the grid; the numerical rank. Cases that must fail: free
-  streaming from rank one stays at rank one; the fixed rank one with the field.
-- **`test/projection/targets.jl`**: the lumped [projection](@ref projection-projection) on hat
-  functions (nonnegativity, the partition of unity and the normalisation, interpolation); the
-  five-point Laplacian, whose null space is the constants; the
-  [target points](@ref projection-targets) of the hole-filling problem (the total weight is exact,
-  the density deviation drops, the targets fill the hole, the target weights are ``c f`` with
-  ``c`` close to ``|\Omega| / N``) and the flow history; the target weights from the lumped
-  projection, whose relative error exceeds ``0.1``. The target density ``f_h^a`` of
-  `target_exponent` on `wave_case(; N = 144)` at ``T = 0`` and ``5``: `target_exponent = 0` is
-  the call without the keyword; at ``a = 0.25`` the targets are those of the flow to ``f_h^a``
-  scaled to the total ``N``, also with two markers at ``v = \pm V``, where the end nodes of half
-  volume carry ``f_h``; every target weight is positive, and the targets stay within one hat
-  spacing in ``v`` of the markers' largest ``|v|``, which the equidistribution exceeds at
-  ``T = 0``. The denominator of the flow: a zero target, and ``a = 0.75`` on
-  `wave_case(; N = 144, T = 1.25, seed = 2)`, throw its `DomainError`. The guards: a negative or
-  non-finite exponent, a non-finite velocity, a negative or `NaN` node of the target, a target of
-  another size, and a total of ``f_h^a`` that overflows or is zero. In `Float32`, the target
-  positions and velocities keep the element type of the markers.
-- **`test/projection/parametrisation.jl`**: the parametrised maps on a small lattice: the
-  parameter counts and the guard of an unknown variant; ``\theta = 0`` is the identity; for random
-  ``\theta``, every parametrisation (weight-dependent, controls A, B and C, non-separable) moves
-  the markers, conserves ``P`` and is symplectic; the controls B and C move two coincident markers
-  of different weights to one point, one map of ``(x, v)``, which the weight-dependent and the
-  non-separable maps do not; the history of the kick–drift map; the
-  sensitivities of the non-separable map against forward-mode derivatives, and a stage beyond the
-  iteration limit returns `NaN`; the [fit](@ref projection-fit) lowers the objective. Case that
-  must fail: the sensitivities without the terms of the centroid shift and the boost.
-- **`test/projection/diagnostics.jl`**: the diagnostics of the experiments against closed forms:
-  the largest and the local empty disk of a perfect lattice (``\sqrt{2}/2``) and of the hole of
-  the experiment (24 markers removed, ``2.75`` lattice units); the hole, its outline and the
-  fill; the density deviation of a lattice that the hats resolve; the weight errors by velocity
-  band.
-- **`test/projection/remap.jl`**: the whole algorithm through the method types
-  [`KickDriftRemap`](@ref ParticleRemapping.Projection.KickDriftRemap) and
-  [`NonSeparableRemap`](@ref ParticleRemapping.Projection.NonSeparableRemap) on a small lattice
-  with a hole: the objective drops, ``P`` and the total weight are kept, the result carries the
-  positions modulo ``L``, the target weights and the momenta of the map; the option `charge`; the
-  default target weights from the lumped projection; the guards of nonpositive target weights, of
-  an unknown variant and of markers that are not 1D-1V; the return code `MAXITERS` after the
-  budget of each remap example of the manual on
-  [`wave_example`](@ref ParticleRemapping.wave_example) (the home page's non-separable map, the
-  algorithm page's lumped projection and the overview's kick–drift map, all on ``16 \times 17``
-  hats with `target_exponent = 0.25`), and the `DomainError` of zero target weights of the lumped
-  projection at the default exponent on these markers; the keyword `target_exponent` of both types,
-  whose targets are those of
-  [`projection_targets`](@ref ParticleRemapping.Projection.projection_targets) with the same
-  exponent, stored in the float type of ``L``, with the refusal of a negative or non-finite value,
-  before or after that conversion, and of a positive value that rounds to 0.
-  Case that must fail: the target weights alone miss the grid charge.
-- **`test/projection/frames.jl`**: the states and the frames of the remaps on small runs
-  ([`remap_states`](@ref ParticleRemapping.remap_states),
-  [`remap_frames`](@ref ParticleRemapping.remap_frames)) for the kick–drift map, the
-  non-separable map, a kick–drift map of three stages with the charge-conserving reweighting, and
-  [`ChargeConservingReweighting`](@ref ParticleRemapping.Projection.ChargeConservingReweighting)
-  alone: the labels; the first state is the input and the last one `result.markers`; every stage
-  of the canonical map keeps the old weights and ``P``, a kick keeps the positions and a drift the
-  velocities, and the stages end at the image of the fitted map; each gauge step keeps
-  ``(x, p)``; the frames pass through every state, keep the weights along the canonical stages and
-  ``(x, p)`` along the gauge steps. The remaps of the hole-filling experiment
-  ([`experiment_remap`](@ref ParticleRemapping.Projection.experiment_remap)) end at its velocities
-  and charge-conserving weights; the history of the density-interpolation flow and the frames of
-  the push ([`moser_flow_history`](@ref ParticleRemapping.Projection.moser_flow_history),
-  [`dlra_push_frames`](@ref ParticleRemapping.Projection.dlra_push_frames)), including the flow
-  history of the ``10 \times 10`` deformed lattice. Case that must fail: markers that are not the
-  input of the remap.
-- **`test/projection/example.jl`** (about 20 seconds): the two examples of the
-  [overview](@ref projection-example): [`wave_example`](@ref ParticleRemapping.wave_example),
-  remapped with the kick–drift map of the algorithm steps on ``16 \times 17`` hat functions with
-  `target_exponent = 0.25`, and [`clustered_example`](@ref ParticleRemapping.clustered_example),
-  remapped with the kick–drift map on ``12 \times 13`` hat functions: the sizes and boxes, the
-  return code `MAXITERS` and 20 iterations, every quoted number with its digits or, where it is
-  quoted as a range, within that range widened on each side by its width, the conservation of
-  total weight and total momentum to ``10^{-13}`` for the main example, that each quoted string
-  appears on `docs/src/projection/index.md`, also with CRLF line ends, and that the construction,
-  algorithm and non-separable pages, the home page and the README run `wave_example()` on
-  ``16 \times 17`` hats. Case that must fail: the lumped projection on ``12 \times 13`` hats
-  throws a `DomainError` on the clustered markers.
+  Must-fail controls: raw target weights missing the charge, additive correction producing negative
+  weights, and infeasible empty-support detection.
+- **`test/projection/lowrank.jl`**: verifies the [BUG integrator](@ref projection-bug) on
+  ``64 \times 256`` grid points up to ``T = 3``: free streaming from `rmin = 4` keeping rank 3 and
+  converging under step halving; full grid versus characteristics for ``E = -0.5 \sin x`` (fourth
+  order in ``v``); negligible-truncation (`tol = 1e-13, rmin = 4`) step-halving check against the
+  full grid; truncation error below ``n_{\mathrm{steps}} \vartheta`` at ``\vartheta = 10^{-4}`` and
+  ``10^{-6}``; off-grid evaluation; and `numerical_rank`. Must-fail controls: free streaming from
+  `rmin = 1` trapped at rank 1, and fixed rank 1 with the field.
+- **`test/projection/targets.jl`**: verifies lumped [projection](@ref projection-projection),
+  five-point Laplacian null space, Moser [target points](@ref projection-targets), consistent
+  target weights ``w^*_a \propto f / g^*_h`` for `target_exponent > 0`, half-volume velocity
+  boundary nodes, `Float32` preservation, and all `ArgumentError` / `DimensionMismatch` /
+  `DomainError` guards.
+- **`test/projection/parametrisation.jl`**: verifies parameter counts, ``\theta = 0`` identity,
+  equal-weight B-spline fallback on ``[\ln w, \ln w + 1]``, symplecticity and momentum conservation
+  for all five variants, controls B and C acting as one map of ``(x, v)``, non-separable linearised
+  sensitivities against forward-mode AD (and `centroid_terms = false` must-fail control), iteration
+  cap returning `NaN`, and [`fit_remap_parameters`](@ref ParticleRemapping.Projection.fit_remap_parameters)
+  guards (`β`, `maxit`, `solver`, `θ0`).
+- **`test/projection/diagnostics.jl`**: verifies [`largest_empty_disk`](@ref ParticleRemapping.Projection.largest_empty_disk),
+  [`local_empty_disk`](@ref ParticleRemapping.Projection.local_empty_disk),
+  [`hole_fill`](@ref ParticleRemapping.Projection.hole_fill),
+  [`density_discrepancy`](@ref ParticleRemapping.Projection.density_discrepancy), and
+  [`weight_errors_by_band`](@ref ParticleRemapping.Projection.weight_errors_by_band) against closed
+  forms.
+- **`test/projection/remap.jl`**: verifies [`KickDriftRemap`](@ref ParticleRemapping.Projection.KickDriftRemap)
+  and [`NonSeparableRemap`](@ref ParticleRemapping.Projection.NonSeparableRemap) end to end,
+  including `charge`, default lumped projection, `target_exponent`, `seed`, dimension guards, and
+  all manual `wave_example` remap calls.
+- **`test/projection/frames.jl`**: verifies [`remap_states`](@ref ParticleRemapping.remap_states),
+  [`remap_frames`](@ref ParticleRemapping.remap_frames),
+  [`experiment_remap`](@ref ParticleRemapping.Projection.experiment_remap),
+  [`moser_flow_history`](@ref ParticleRemapping.Projection.moser_flow_history), and
+  [`dlra_push_frames`](@ref ParticleRemapping.Projection.dlra_push_frames), plus the mismatched-input
+  must-fail guard.
+- **`test/projection/example.jl`** (about 20 s): verifies both overview examples
+  ([`wave_example`](@ref ParticleRemapping.wave_example) on ``16 \times 17`` hats with
+  `target_exponent = 0.25`, and [`clustered_example`](@ref ParticleRemapping.clustered_example) on
+  ``12 \times 13`` hats), every quoted number and token on `docs/src/projection/index.md` (with LF
+  and CRLF line ends), conservation to ``10^{-13}``, the lumped-projection `DomainError` control on
+  clustered markers, and cross-page `wave_example()` / `HatProjection(16, 17)` consistency.
+- **`test/verification/projection_docs.jl`**: verifies all preserved anchors, `<video>` embeds,
+  clean `Markdown.Table` parsing (no bare `|` inside table math), `@ref` and `@cite` resolution,
+  resolution of all mathematical and code-description defects, required derivations, worked-example
+  outputs against live Julia computations, chapter exercises, and zero bare `K`-codes, local paths,
+  or ranking words in the 10 tutorial pages of `docs/src/projection/`.
 
 ## Reduced functional experiment tests (group `core`)
 
-- **`test/projection/experiments/hole_filling.jl`**: functional test of
-  [`hole_filling_experiment`](@ref ParticleRemapping.Projection.hole_filling_experiment),
-  [`hole_filling_problem`](@ref ParticleRemapping.Projection.hole_filling_problem),
-  [`hole_remap_method`](@ref ParticleRemapping.Projection.hole_remap_method),
-  and [`projected_weight_errors`](@ref ParticleRemapping.Projection.projected_weight_errors) on a
-  reduced lattice (`nL = 16`, `HatProjection(12, 13)`,
-  `nξ = 8`, `nv = 9`, `nw = 4`, `nℓ = 3`, `stages = 2`, `ncharge = 12`, `maxit = 10`). It verifies
-  all five variants at ``x_h = \pi/2`` and seeded runs at ``x_h = \pi``, `verbose = true` output,
-  [`remap`](@ref ParticleRemapping.remap) equivalence, momentum and weight conservation
-  (``\Delta P < 10^{-15}``,
-  ``\Delta w < 10^{-12}``), charge-conserving Newton convergence, non-separable sensitivities (and
-  the must-fail control `centroid_terms = false`), and the area-preserving fill controls
-  (`weight_dependent` and `non_separable` fill the hole more than controls B and C). Full-resolution
-  (`nL = 48`) verification of every published table number lives in `scripts/projection/hole_filling.jl`.
-- **`test/projection/experiments/dlra_weights.jl`**: functional test of
-  [`dlra_weights_experiment`](@ref ParticleRemapping.Projection.dlra_weights_experiment) on a
-  reduced grid and lattice (`nL = 16`, `nx = 32`, `nv = 64`,
-  `T = 1.0`, `dt = 0.05`, `HatProjection(12, 13)`, `method_kwargs = (; nξ = 8, nv = 9, nℓ = 3, stages = 2)`,
-  `ncharge = 12`, `maxit = 8`). It verifies the characteristic push, BUG low-rank solves across
-  tolerances and fixed rank 1, selective fitting, momentum and charge conservation, monotone error
-  decrease with ``\vartheta`` in all four velocity bands, and the must-fail rank-1 control.
-  Full-resolution verification of every published table number lives in `scripts/projection/dlra_weights.jl`.
+- **`test/projection/experiments/hole_filling.jl`**: reduced-lattice functional test (`nL = 16`,
+  `HatProjection(12, 13)`, `nξ = 8`, `nv = 9`, `nw = 4`, `nℓ = 3`, `stages = 2`, `ncharge = 12`,
+  `maxit = 10`) verifying all five variants at ``x_h = \pi/2`` and seeded runs at ``x_h = \pi``,
+  `remap` equivalence, momentum and weight conservation (``\Delta P < 10^{-15}``,
+  ``\Delta w < 10^{-12}``), charge Newton convergence, non-separable sensitivities (and
+  `centroid_terms = false` control), and area-preserving fill controls.
+- **`test/projection/experiments/dlra_weights.jl`**: reduced-grid functional test (`nL = 16`,
+  `nx = 32`, `nv = 64`, `T = 1.0`, `dt = 0.05`, `HatProjection(12, 13)`, `nξ = 8`, `nv = 9`,
+  `nℓ = 3`, `stages = 2`, `ncharge = 12`, `maxit = 8`) verifying the characteristic push, BUG
+  solves across tolerances and fixed rank 1, selective fitting, conservation, monotone error
+  decrease with ``\vartheta``, and the rank-1 must-fail control.
 
 ## Scripts
 
-- **`scripts/projection/example.jl`** (about one minute): remaps the wave example
-  ([`wave_example`](@ref ParticleRemapping.wave_example), the kick–drift map on ``16 \times 17``
-  hats with `target_exponent = 0.25`) and the clustered markers of the
-  [overview](@ref projection-example), prints every quoted number and T1
-  of the main example, runs the main example again with positions moved by ``10^{-13}`` relative
-  (`Xoshiro(1)` and `Xoshiro(2)`) and the clustered example with ten such runs (`Xoshiro(1)` to
-  `Xoshiro(10)`), checks that each perturbed ``\theta`` moves, checks every quoted number across
-  every run, and verifies that the lumped projection refuses the clustered markers.
-- **`scripts/projection/checks.jl`** (about one minute): runs `structure.jl`, `stages.jl`,
-  `charge.jl` and `lowrank.jl` of `test/projection/`, each in a module of its own, and prints the
-  measured numbers of the table of structural statements.
-- **`scripts/projection/hole_filling.jl`** (about 31 minutes): prints the two tables of
-  the hole-filling experiment with the return code of each fit, the cost of each map, the
-  sensitivities of the non-separable map and the relative error of the projected target weights,
-  and checks every number against the value of the
-  [hole-filling page](@ref projection-hole-filling). It runs the experiment again with the
-  targets moved by ``10^{-13}`` relative and checks every number there too, a number quoted as a
-  range between its ends, and runs the seeded fits of the weight-dependent map, control A and
-  control B at ``x_h = \pi`` for the seeds 101 to 105 and checks that each of their numbers lies
-  in its quoted range.
-- **`scripts/projection/hole_filling_ranges.jl`** (about 85 minutes): rebuilds the 14 cells of
-  the hole-filling tables that are quoted as a range, each as the range of its value over the
-  experiment and the experiment with the targets moved by ``10^{-13}`` relative with the seeds 1
-  to 10, with each end rounded outward to the quoted digits, and checks that it lies within the
-  quoted range. Run it on Julia 1.13 and on Julia 1.14; the quoted ranges also hold the values of
-  the CI runners.
-- **`scripts/projection/dlra_weights.jl`** (about 14 minutes): prints the two tables of the
-  target weights after a push and checks every number against the value that the manual quotes
-  but the mass error of the fixed rank one, which it checks below ``10^{-12}``, and the return
-  code of each fit.
-- **`scripts/projection/higher_dimensions.jl`** (seconds): prints the numbers of parameters,
-  nodes and basis functions of the [higher dimensions](@ref projection-higher-dimensions) for
-  ``d = 1, 2, 3`` and checks the column ``d = 1`` against the code.
-- **`scripts/projection/make_figures.jl`** (about ten minutes): writes the figures of the chapter
-  as PDF files and the five animations as MP4 files to `results/projection/`, with the standard
-  pictures of the [example](@ref projection-example) (`projection-remap.pdf`,
-  `projection-stages.pdf`, `projection-stages.mp4`), and prints the changes of the conserved
-  quantities of the example.
+- **`scripts/projection/example.jl`** (about 1 min): verifies every quoted number of both overview
+  examples across baseline and ``10^{-13}``-perturbed runs (`Xoshiro(1:2)` for `wave_example`,
+  `Xoshiro(1:10)` for `clustered_example`).
+- **`scripts/projection/checks.jl`** (about 1 min): runs `structure.jl`, `stages.jl`, `charge.jl`,
+  and `lowrank.jl` and prints every measured number of
+  [Structural statements](@ref projection-checks).
+- **`scripts/projection/hole_filling.jl`** (about 31 min): prints and checks both tables of
+  [Hole filling](@ref projection-hole-filling) across baseline runs, ``10^{-13}``-perturbed
+  targets, and seeded runs (`seed` 101–105 at ``x_h = \pi``), plus timings, non-separable
+  sensitivity error, and projected target-weight errors.
+- **`scripts/projection/hole_filling_ranges.jl`** (about 85 min): rebuilds the 14 range-quoted
+  cells of the hole-filling tables across baseline and ten ``10^{-13}``-perturbed runs (`Xoshiro(1:10)`)
+  on Julia 1.13 and 1.14, rounding outward and checking containment in the quoted ranges.
+- **`scripts/projection/dlra_weights.jl`** (about 14 min): prints and checks both tables of
+  [Target weights after a push](@ref projection-push-test) and solver return codes.
+- **`scripts/projection/higher_dimensions.jl`** (seconds): computes the ``d = 1, 2, 3`` parameter
+  and cost table of [the cost in 3d3v](@ref projection-cost-3d3v) and checks ``d = 1`` against the
+  code.
+- **`scripts/projection/make_figures.jl`** (about 10 min): generates all PDF figures and MP4
+  animations for the chapter and standalone LaTeX note in `results/projection/`.
 
-## The numbers of the source note
+## Quoting, perturbation, and platform rounding rules
 
-The numbers of the note *Hamiltonian particle projection: a symplectic redistribution of weighted
-markers* are the numbers of the table on
-[Structural statements](@ref projection-checks). The second table of
-[Target weights after a push](@ref projection-push-test), of the remaps, and the tables on
-[Hole filling](@ref projection-hole-filling) differ from
-the note in value: the note's fit is a damped least-squares method, and the tables give the
-Gauss–Newton fit with the return code of each row, and those on hole filling also the
-mirror-symmetric saddle that it reaches from ``\theta = 0`` at ``x_h = \pi``, the fit that
-leaves it, and the ranges of the seeded fits there.
-The two experiment scripts hold the numbers of both experiments in their tables `NOTE_WEIGHTS`,
-`REMAP_TABLE` and `NOTE`; a measured number agrees with a quoted one when it lies within half a unit
-of the last quoted digit, and a quoted range holds a number of the script between its ends. The
-experiment scripts check every number of the tables in this way; the two experiment tests in
-`test/projection/experiments/` run reduced-size functional checks instead.
-Three points differ in form, not in value:
+Benchmark and experiment numbers in this chapter follow a uniform reproducibility rule:
 
-- The note quotes the relative error of the projected target weights at ``x_h = \pi`` only. At
-  ``x_h = \pi/2`` the bands ``[1, 2)`` and ``[3, 4)`` differ in the second digit (``0.18`` and
-  ``0.22`` against ``0.17`` and ``0.21``); the [hole-filling page](@ref projection-hole-filling) gives both.
-- The tests assert bounds where the note quotes a measured value: ``|\Delta P|`` below
-  ``10^{-15}`` in the hole-filling test and below ``10^{-12}`` in the test of the target weights
-  (the note quotes ``1.1 \cdot 10^{-17}`` and ``3.5 \cdot 10^{-17}`` relative), the mass error of
-  the fixed rank one below ``10^{-12}``, as the table quotes it (the note quotes
-  ``1.1 \cdot 10^{-13}``), the error of the sensitivities below ``10^{-10}`` (the note quotes
-  ``2.8 \cdot 10^{-13}``), and the cases that must fail above a threshold below the quoted value
-  (for example ``> 0.28`` for the charge error ``0.29``, ``> 0.15`` for the rank-one error
-  ``0.16``). `checks.jl` and the experiment scripts print the measured values.
-- The cost of the maps and of the fit (seconds) is printed by `hole_filling.jl` and
-  `dlra_weights.jl` and depends on the machine; no test checks it.
+1. **Exact-digit quotes.** A value from a stationary fit or deterministic computation is quoted
+   with its digits whenever — under relative perturbations of ``10^{-13}`` to the positions or
+   targets (`Xoshiro(1:10)`) and across Julia 1.13 and 1.14 — those digits do not move and stay at
+   least a tenth of a unit of the last quoted digit away from a rounding boundary.
+2. **Range quotes.** When a fit ends on its iteration budget (`MAXITERS`) or line-search failure
+   (`LINESEARCH_FAILED`), small rounding differences across platforms, BLAS threads, or Julia minor
+   versions can shift the stopping point. Such entries are quoted as ranges `lo–hi` whose endpoints
+   take the decimals of the second significant digit of the range width (for standard-benchmark
+   five-seed summaries) or are rounded outward over baseline + perturbed runs (for the 14 range
+   cells of the hole-filling tables and the clustered example). Tests accept a new run within each
+   range widened by its width on each side.
+3. **Platform- and version-sensitive cases.**
+   - **Hole-filling saddle at ``x_h = \pi`` (`K17`):** starting from ``\theta = 0`` with
+     `GeometricSolvers` 0.1.0 and 0.1.1 on Julia 1.13.4, the weight-dependent fit leaves the
+     mirror-symmetric saddle in some CI jobs (`MAXITERS`, empty disk ``1.40``–``1.42``, fill
+     ``0.93``–``1.06``, objective ``0.317``–``0.330``) and terminates on the saddle in others
+     (`SUCCESS, stationary`, ``1.81``, ``0.47``, ``0.927``; on prerelease Julia builds also
+     `LINESEARCH_FAILED` at the same saddle numbers). Both outcomes are recorded and accepted by
+     `scripts/projection/hole_filling.jl`.
+   - **Control A at ``x_h = \pi``:** with `GeometricSolvers` 0.1.1 on Julia 1.13.4, control A ends
+     on `MAXITERS` at ``1.58, 0.90, 0.694`` on Linux (x86-64) and ``1.65, 0.82, 0.704`` on macOS
+     (aarch64); the table quotes the combined range ``1.57``–``1.65``, ``0.81``–``0.90``,
+     ``0.694``–``0.704``.
+   - **Repeated remaps (`K11`, `K18`):** in `standard_remap_history(:projection; variant =
+     :positive)`, the kick–drift map throws `DomainError with 0.0` at ``t = 10`` on Julia 1.13,
+     whereas on Julia 1.14 underflowed weights ``\lesssim 10^{-200}`` pass at ``t = 10`` and throw
+     `DomainError with NaN` at ``t = 15``. For `:nonseparable`, target weights down to
+     ``5.2 \cdot 10^{-307}`` at ``t = 10`` produce speeds up to ``2.6 \cdot 10^{303}`` and throw
+     `DomainError with NaN` at ``t = 15``.
+   - **Standard-benchmark verification (`K19`):** `test/standard/results.jl` checks every quoted
+     number of [Numerical experiments](@ref projection-experiments) against the committed tables in
+     `docs/src/assets/standard/` and re-runs the 22-row fast subset; the 15-minute full positive-
+     density remap-history check lives in `scripts/standard/standard_experiments.jl`.
+
+## Reconciliation with the source note
+
+The structural numbers of the standalone note *Hamiltonian particle projection: a symplectic
+redistribution of weighted markers* match [Structural statements](@ref projection-checks). In the
+hole-filling and push tables, the note's original damped least-squares solver was superseded by
+`GeometricSolvers`'s `GaussNewton(; globalization = DogLeg())`, adding return codes, the
+mirror-symmetric saddle row, and seeded ranges at ``x_h = \pi``; `NOTE`, `NOTE_WEIGHTS`, and
+`REMAP_TABLE` in the experiment scripts hold the exact reference values. Three points of form
+differ between the scripts, tests, and note:
+
+- **Projected target-weight errors at both hole positions:** both the source note and the
+  [hole-filling page](@ref projection-hole-filling) record the RMS relative errors of the lumped
+  projected target weights across all four velocity bands ``[0, 1), [1, 2), [2, 3), [3, 4)`` at
+  **both** ``x_h = \pi`` (``0.10, 0.17, 0.13, 0.21``, maxima up to ``0.96``) and ``x_h = \pi/2``
+  (``0.10, 0.18, 0.13, 0.22``), where bands ``[1, 2)`` and ``[3, 4)`` differ by ``0.01``.
+- **Bounds versus measured digits:** the `core` tests assert robust bounds (e.g.
+  ``\lvert \Delta P \rvert < 10^{-15}`` in hole filling and ``< 10^{-12}`` in the push test,
+  rank-1 mass error ``< 10^{-12}``, sensitivity error ``< 10^{-10}``, and must-fail thresholds
+  safely below the measured values), while `checks.jl` and the experiment scripts print the exact
+  digits.
+- **Wall-clock timings:** map and fit times printed by `hole_filling.jl` and `dlra_weights.jl` are
+  machine-dependent and are not asserted by automated tests.
+
+## Projection known-issues audit ledger
+
+All active Projection entries (and the upstream saddle entry `K17`) are tracked in `KNOWN_ISSUES.md`
+and summarised in the [Known issues](@ref verification-known-issues) appendix. The table below
+indexes the chapter-level audit IDs `K10`–`K45` (and later implementation/frame notes):
+
+| ID | Kind | Scope / location | Summary |
+|:--|:--|:--|:--|
+| `K10` | `found late` | `src/projection/targets.jl:105` | Dense ``O(M^3)`` pseudo-inverse in `moser_targets` instead of ``O(M \log M)`` FFT/DCT. |
+| `K11` | `defect` | `src/projection/targets.jl` | Markers outside ``[-V, V]`` receive diverging targets, causing zero-weight failures in repeated remaps. |
+| `K12` | `defect` | `src/projection/charge.jl` | Cell-centred marker columns yield a numerically singular cubic B-spline charge Hessian; `KickDriftRemap` / `NonSeparableRemap` return `wc` with `charge_converged = false` while standalone `ChargeConservingReweighting` throws. |
+| `K16` | `found late` | `src/projection/experiments/hole_filling.jl` | Weight-dependent hole-filling fit at ``\beta = 10^{-3}`` ends on the 40-iteration budget rather than a minimum. |
+| `K17` | `upstream` | `scripts/projection/hole_filling.jl` | Mirror-symmetric saddle at ``x_h = \pi`` either escapes (`MAXITERS`) or terminates stationary (`SUCCESS` / `LINESEARCH_FAILED`) depending on rounding across runs and builds. |
+| `K18` | `defect` | `src/projection/remap.jl:148` | Near-underflow positive target weights pass positivity check, overflow fit residuals to `Inf`, and produce `NaN` weights on the next remap. |
+| `K19` | `missing test` | `scripts/standard/standard_experiments.jl` | Positive-density standard remap histories are checked in the 15-minute script rather than `test/standard.jl`. |
+| `K20` | `defect` | `src/projection/parametrisation.jl:107` | `kick_drift_map` infers `Tuple{Any, Any}` due to runtime `variant::Symbol` dispatch in `_stage_functions`. |
+| `K21` | `defect` | `src/projection/remap.jl:161` | Uniform-target remap of `clustered_example` amplifies tail momentum residuals via ``w^* \sim 3 \cdot 10^{-6}``, sending ~1/3 of markers outside ``[-V, V]``. |
+| `K39` | `found late` | `src/projection/targets.jl` | Very large `target_exponent` values (e.g. `10`) push targets far outside ``[-V, V]`` with zero weight. |
+| `K40` | `found late` | `src/projection/targets.jl` | Negative marker weights with `target_exponent > 0` throw raw `^` `DomainError` or target-node `ArgumentError` without naming marker weights. |
+| `K44` | `missing test` | `test/projection/example.jl:154` | Page tests in `example.jl` do not pin every `HatProjection(16, 17)` / `target_exponent = 0.25` occurrence across all four pages and `README.md`. |
+| `K45` | `missing test` | `test/projection/remap.jl:164` | Home-page `NonSeparableRemap` check asserts `MAXITERS` only, not separating `target_exponent = 0.25` from `0`. |
+| `K53`, `K54` | `found late` | `src/projection/targets.jl:219-244` | Unguarded offset axes, mismatched lengths, mixed-sign `fval`, non-finite inputs, and extreme-scale normalisation in `projection_target_weights`. |
+| `K58`–`K60`, `K66` | `found late` / `defect` | `src/projection/structure.jl`, `ext/.../projection.jl` | Unguarded edge inputs / 1-based slicing in `mean_field_step_frames` and `animate_mean_field_step`; `Any` propagation from midpoint helpers. |

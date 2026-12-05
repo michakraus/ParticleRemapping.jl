@@ -1,80 +1,97 @@
 # [Hamiltonian particle projection](@id projection-index)
 
-By the [factorisation lemma](@ref factorisation-lemma), every symplectic redistribution is a
-canonical map ``\psi`` of ``(x, p)`` followed by a [gauge step](@ref gauge-step). In this chapter,
-``\psi`` is the map ``R_\theta`` of a parametrised Hamiltonian that depends on the weights of the
-markers: a composition of exactly integrable kicks and drifts, or of non-separable stages that the
-implicit midpoint rule integrates. A least-squares fit chooses the parameters ``\theta`` so that
-the markers reach the target points of a density-interpolation flow. The gauge step then gives the
-markers their new weights at fixed ``(x, p)``: the values of a projected density at the target
-points, the minimiser of a relative entropy under the constraint of the grid charge, or the values
-of a dynamical low-rank density. For every fixed ``\theta``, the map preserves ``\omega`` exactly,
-and it conserves the total momentum ``P`` and the total weight exactly. The charge-conserving
-variant also keeps the grid charge. Consistency (R3) and equidistribution (R4) hold up to the fit
-residual and the resolution of the projection ([properties](@ref projection-properties)).
+By the [factorisation lemma](@ref factorisation-lemma), every symplectic redistribution of weighted
+markers factors into a canonical map ``\psi`` on ``(x, p)`` followed by a
+[gauge step](@ref gauge-step) that assigns new weights at fixed positions and momenta. This chapter
+develops **Hamiltonian particle projection**, which builds ``\psi`` as the flow ``R_\theta`` of a
+parametrised, weight-dependent ensemble Hamiltonian — either a composition of explicit kicks and
+drifts or a sequence of non-separable implicit-midpoint stages — fitted by nonlinear least squares
+to target points from a density-interpolation flow. The final gauge step then assigns target
+weights from a projected density, a charge-conserving relative-entropy minimiser, or a dynamical
+low-rank Vlasov solver.
 
-The chapter [Symplectic redistribution](@ref obstructions) states four facts that
-shape the construction:
+For every fixed parameter vector ``\theta``, the resulting map preserves the canonical symplectic
+form ``\omega`` exactly and conserves total canonical momentum ``P`` and total weight ``W`` to
+round-off; the charge-conserving variant also preserves the discrete grid charge exactly. Density
+consistency (R3) and phase-space equidistribution (R4) hold up to the least-squares fit residual
+and the resolution of the density approximation ([properties](@ref projection-properties)).
 
-- **The gauge step.** A change of weight at fixed ``(x, p)`` is the identity on ``(x, p)``
-  ([gauge step](@ref gauge-step)). The construction puts all its symplectic content into the
-  motion of ``(x, p)``, and it assigns the new weights in a final gauge step, the
+Four structural results from [Symplectic redistribution](@ref obstructions) dictate every design
+choice in this chapter:
+
+- **The gauge step.** Changing weights at fixed ``(x, p)`` acts as the identity on canonical
+  coordinates ([gauge step](@ref gauge-step)). All symplectic motion therefore lives in ``R_\theta``
+  at the old weights, while the new weights enter only in the final
   [reweighting](@ref projection-final-reweighting).
-- **One map for all markers.** A Hamiltonian that does not depend on the weights moves all
-  markers with one volume-preserving map ([one map for all markers](@ref one-map-for-all-markers)),
-  so [holes persist](@ref holes-persist). The stage Hamiltonians of this chapter therefore depend
-  on the weights, through splines in ``\ln w``.
-- **Weight-dependent Hamiltonians.** Such a Hamiltonian compresses the marker density at the rate
-  of the [compressibility bracket](@ref weight-dependent-hamiltonians), that is only where the old
-  weights vary. The [stage Jacobians](@ref projection-stage-jacobians) refine this in ``(x, v)``:
-  where ``\partial_x W = 0``, a kick that compresses the markers at ``+v`` expands them at ``-v``.
-  The [non-separable stages](@ref projection-nonseparable) do not have this coupling.
-- **The velocity–momentum fold.** The implicit equation ``w' = c f_h(x', p' / (m w'))`` for a new
-  weight at fixed ``(x', p')`` has two solutions below a bound ``p_{\max}`` and none above it
-  ([the velocity–momentum fold](@ref velocity-momentum-fold)). The construction never solves this
-  equation: it takes the new weight from the target point and computes the velocity from it.
+- **One map for all markers.** Any weight-independent Hamiltonian advances all markers by one
+  volume-preserving diffeomorphism ([one map for all markers](@ref one-map-for-all-markers)), so
+  [holes persist](@ref holes-persist). The stage Hamiltonians therefore depend explicitly on
+  marker weights through cubic B-splines in ``\ln w``.
+- **Weight-dependent compressibility.** A weight-dependent Hamiltonian compresses the marker
+  density at the rate of the [compressibility bracket](@ref weight-dependent-hamiltonians)
+  ``\{W, \partial_w \Psi\}``, which vanishes wherever the old weights are spatially and
+  velocity-uniform. In ``(x, v)``, the [stage Jacobians](@ref projection-stage-jacobians) reveal a
+  further restriction of separable kicks and drifts: wherever ``\partial_x W = 0`` and ``W`` is
+  even in ``v``, a kick that compresses markers at ``+v`` expands them at ``-v``.
+  [Non-separable stages](@ref projection-nonseparable) break this ``\pm v`` coupling.
+- **The velocity–momentum fold.** Solving the implicit equation ``w' = c f_h(x', p' / (m w'))``
+  at fixed ``(x', p')`` admits two roots below a critical momentum ``p_{\max}`` and none above it
+  ([the velocity–momentum fold](@ref velocity-momentum-fold)). Hamiltonian particle projection
+  avoids the fold altogether by prescribing ``w'_a`` at the target point and recovering
+  ``v'_a = p'_a / (m w'_a)`` explicitly.
 
-The fit makes ``\theta`` a function of the state, so the map is symplectic for each fixed
-``\theta``, in the sense of [parameters that depend on the state](@ref state-dependent-parameters).
-The [spline-projection redistribution](@ref redistribution-overview) also moves the markers to
-target points; there the Hamiltonian couples the markers instead of depending on their weights.
+Because the least-squares fit chooses ``\theta`` from the incoming markers, symplecticity holds at
+each frozen ``\theta`` in the sense of
+[parameters that depend on the state](@ref state-dependent-parameters). For an alternative that
+couples markers through a pairwise Hamiltonian instead of weight dependence, see
+[Spline-projection redistribution](@ref redistribution-overview).
 
-The positions lie on the torus ``\mathbb{T}^d = \mathbb{R}^d / L \mathbb{Z}^d``, and the markers
-lie in the box ``\Omega = \mathbb{T}^d \times [-V, V]^d`` of ``(x, v)``. An equidistribution has
-the marker density ``\bar{g} = N / |\Omega|`` and the weights ``w_a = c \, f(x_a, v_a)`` with
-``c = |\Omega| / N`` ([requirements](@ref requirements)). A point of the ensemble phase space
-``\mathcal{Z}`` is ``z = (z_1, \dots, z_N)`` with ``z_a = (x_a, p_a)``, and a point of ``(x, v)``
-is ``y = (x, v)``. The chapter marks the steps of the map as follows: ``y^*_a = (x^*_a, v^*_a)``
-and ``w^*_a`` are the target points and the target weights, ``(x^S_a, p^S_a)`` is the image of
-marker ``a`` under ``R_\theta``, and ``x'_a``, ``p'_a``, ``w'_a`` and ``v'_a = p'_a / (m w'_a)``
-describe the markers after the final reweighting. The statements hold in ``d`` dimensions; the
-code implements the whole algorithm for ``d = 1``.
+## Notation for this chapter
+
+Consistent with the [Foundations notation](@ref notation), we index markers by
+``a = 1, \dots, N`` with positions ``x_a \in \mathbb{T}^d = \mathbb{R}^d / L \mathbb{Z}^d``,
+velocities ``v_a \in [-V, V]^d`` inside the phase-space box
+``\Omega = \mathbb{T}^d \times [-V, V]^d``, positive weights ``w_a > 0``, and canonical momenta
+``p_a = m w_a v_a``. We write ``y_a = (x_a, v_a)`` for a point in ``(x, v)`` and
+``z = (z_1, \dots, z_N) \in \mathcal{Z}`` with ``z_a = (x_a, p_a)`` for the ensemble canonical
+state. Uniform equidistribution has marker density ``\bar{g} = N / |\Omega|`` and consistent
+weights ``w_a = c \, f(y_a)`` with ``c = |\Omega| / N`` ([requirements](@ref requirements)). Across
+the four steps of the remap, we denote:
+
+- ``y^*_a = (x^*_a, v^*_a)``, ``w^*_a``, and ``p^*_a = m w^*_a v^*_a``: target points, target
+  weights, and target momenta from the density-interpolation flow;
+- ``(x^S_a, p^S_a)``: lifted canonical image of marker ``a`` after the ``S``-stage canonical map
+  ``R_\theta`` at the old weights ``w_a``;
+- ``(x'_a, p'_a, w'_a)`` with ``v'_a = p'_a / (m w'_a)``: final markers after periodic wrapping
+  and the gauge step.
+
+All propositions hold in general dimension ``d``; the package implements the stages in arbitrary
+``d`` and the full algorithm for ``d = 1``.
 
 ## The algorithm step by step
 
-The figures follow the steps on the 144 markers of the long run in the two-wave field after
-``T = 5``, shifted onto ``[0, 2\pi)``
+The interactive player and panels below trace the four steps on the 144 markers of the two-wave
+electric-field run at ``T = 5``, shifted onto ``[0, 2\pi)``
 ([`wave_example`](@ref ParticleRemapping.wave_example)`()`, the case `W(144, 5)` of the
-[standard test set](@ref standard-test-set) and of the page *One example, every method*),
-remapped by the kick–drift map with two stages on ``16 \times 17`` hat functions
-([`algorithm_svg`](@ref ParticleRemapping.algorithm_svg)). The markers are coloured and sized by
-weight; open circles are the target points.
+[standard test set](@ref standard-test-set) and of *One example, every method*), remapped by a
+two-stage kick–drift map on ``16 \times 17`` hat functions
+([`algorithm_svg`](@ref ParticleRemapping.algorithm_svg)). Markers are coloured and sized by
+weight; open circles mark target points.
 
-1. **Project.** Project the represented density and the marker density onto a B-spline basis,
-   ``f_h`` and ``g_h`` (panel 1, the dashed lines are the hat grid).
-2. **Targets.** Integrate the density-interpolation flow from ``g_h`` to ``\bar{g}``. It gives
-   the target points ``y^*_a``, the target weights ``w^*_a`` and the target momenta
-   ``p^*_a = m w^*_a v^*_a`` (panel 2, the arrows point from each marker to its target). The
-   targets of the figures move the markers toward the target marker density
-   ``g \propto f_h^{1/4}`` in place of ``\bar{g}`` (`target_exponent = 0.25`), the parameter of
-   the standard test set.
-3. **Fit and map.** Fit ``\theta`` so that ``R_\theta`` moves each marker close to its target,
-   and apply ``R_\theta``, the canonical map ``\psi``, at the old weights: each kick moves the
-   markers in ``v`` only, each drift in ``x`` only (panels 3 to 6). The stages depend on the
-   weights, so markers of different weight move differently.
-4. **Reweight.** Set the weights at fixed ``(x, p)``, the gauge step:
-   ``(x'_a, p'_a, w'_a) = (x^S_a \bmod L, p^S_a, w^*_a)``, or the charge-conserving weights in
-   place of ``w^*_a`` (panel 7).
+1. **Project.** Deposit the represented density ``f_h`` and the marker density ``g_h`` onto a
+   non-negative B-spline (hat) basis (panel 1; dashed lines show the hat grid).
+2. **Targets.** Integrate the Moser density-interpolation flow from ``g_h`` to the target marker
+   density ``g^*_h`` to obtain ``y^*_a``, ``w^*_a``, and ``p^*_a = m w^*_a v^*_a`` (panel 2; arrows
+   join each marker to its target). Here the target marker density is ``g^*_h \propto f_h^{1/4}``
+   (`target_exponent = 0.25`), the standard-benchmark setting that concentrates more targets where
+   ``f_h`` is large while keeping the consistent weights ``w^*_a \propto f(y^*_a) / g^*_h(y^*_a)``.
+3. **Fit and map.** Fit ``\theta`` by regularised Gauss–Newton so that ``R_\theta`` moves each
+   marker close to its target, then apply ``R_\theta`` at the old weights: each kick shifts only
+   ``v`` and each drift shifts only ``x`` (panels 3–6). Because the stage Hamiltonians depend on
+   ``\ln w``, markers of different weights follow different trajectories.
+4. **Reweight.** Apply the gauge step at fixed ``(x, p)``, setting
+   ``(x'_a, p'_a, w'_a) = (x^S_a \bmod L, p^S_a, w^*_a)`` — or replacing ``w^*_a`` by the
+   charge-conserving weights (panel 7).
 
 ```@example projection-steps
 using ParticleRemapping
@@ -89,7 +106,7 @@ import projection from './algorithm-projection.json'
 </script>
 ```
 
-The player runs through the steps automatically; pause it or step back and forward through them:
+The player steps through the stages automatically; use its controls to pause or step manually:
 
 ```@raw html
 <AlgorithmPlayer :player="projection" />
@@ -99,25 +116,22 @@ The player runs through the steps automatically; pause it or step back and forwa
 steps.panels
 ```
 
-The [algorithm](@ref projection-algorithm) page gives the steps in full.
+See [Algorithm](@ref projection-algorithm) for the complete step-by-step listing.
 
 ## [Example](@id projection-example)
 
-The markers are the 144 markers of the long run in the two-wave field after ``T = 5``, shifted
-onto ``[0, 2\pi)`` ([`wave_example`](@ref ParticleRemapping.wave_example), the case `W(144, 5)`
-of the [standard test set](@ref standard-test-set) and of the page
-[One example, every method](@ref basic-projection)), the markers of the steps above. The
-kick–drift map with two stages remaps them
-([`KickDriftRemap`](@ref ParticleRemapping.Projection.KickDriftRemap)), with the method of the
-steps: the targets come from the density-interpolation flow on ``16 \times 17`` hat functions
-toward the target marker density ``g^*_h \propto f_h^{1/4}`` (`target_exponent = 0.25`), the target
-weights are ``c f / g^*_h`` from the exact density divided by the hat target marker density at the
-targets, so that the example shows the map and not the error of a projection, and the fit ends
-after its budget of ``20`` iterations, with the return code `MAXITERS`. The result reports the
-number of markers, the objective after the fit relative to ``\theta = 0``, the return code of the
-fit, the number of iterations, and the relative changes of the total momentum and the total weight.
-The same example gives the figures `projection-remap.pdf`, `projection-stages.pdf` and the
-animation `projection-stages.mp4` of `scripts/projection/make_figures.jl`.
+We start with a well-behaved baseline before examining a failure mode. The markers are the 144
+particles from the two-wave electric-field run at ``T = 5``, shifted onto ``[0, 2\pi)``
+([`wave_example`](@ref ParticleRemapping.wave_example), corresponding to case `W(144, 5)` of the
+[standard test set](@ref standard-test-set) and
+[One example, every method](@ref basic-projection)). A two-stage kick–drift map
+([`KickDriftRemap`](@ref ParticleRemapping.Projection.KickDriftRemap)) remaps them using
+``16 \times 17`` bilinear hat functions toward ``g^*_h \propto f_h^{1/4}``
+(`target_exponent = 0.25`). Supplying the exact density sets consistent target weights
+``c f / g^*_h`` so that the diagnostic isolates the canonical map and gauge step from projection
+error. The Gauss–Newton fit runs to its budget of ``20`` iterations (`MAXITERS`). The same setup
+generates `projection-remap.pdf`, `projection-stages.pdf`, and `projection-stages.mp4` in
+`scripts/projection/make_figures.jl`.
 
 ```@example projection-index
 using ParticleRemapping, CairoMakie, Random
@@ -131,8 +145,8 @@ result = remap(method, ex.markers)
     weight_change = result.info.weight_change)
 ```
 
-The markers before and after the remap, coloured and sized by weight, with the target points as
-open circles:
+Markers before and after the remap, coloured and sized by weight, with target points as open
+circles:
 
 ```@example projection-index
 targets = (result.info.targets.x, result.info.targets.v)
@@ -140,11 +154,11 @@ plot_remap(ex.markers, result.markers; titles = ("(a) before", "(b) after the re
     targets, period = (0, 2π))
 ```
 
-The states of the remap ([`remap_states`](@ref ParticleRemapping.remap_states)): the markers
-after each kick and each drift at the old weights, with the velocities ``p / (m w)``, and after
-the gauge step to the target weights, with the targets in the last panel. A kick moves the markers
-only in ``v``, a drift only in ``x``; the gauge step keeps ``(x, p)`` and changes each velocity by
-the factor ``w / w^*``. The view is ``|v| \leq 3``, the velocity box of the example.
+Stage-by-stage evolution ([`remap_states`](@ref ParticleRemapping.remap_states)): markers after
+each kick and drift at the old weights (velocities ``p / (m w)``) and after the gauge step to the
+target weights (open circles in the final panel). Each kick moves markers vertically in ``v``, each
+drift moves them horizontally in ``x``, and the gauge step keeps ``(x, p)`` fixed while rescaling
+velocities by ``w / w^*``. The plotting window is the velocity box ``|v| \leq 3``.
 
 ```@example projection-index
 states = remap_states(method, ex.markers, result)
@@ -152,10 +166,8 @@ plot_stages(states; columns = 3, period = (0, 2π), window = (0, 2π, -ex.V, ex.
     targets, target_panels = [length(states)])
 ```
 
-The animation follows the natural path of the map
-([`remap_frames`](@ref ParticleRemapping.remap_frames)): the parameters of each kick and each
-drift scaled from zero to their fitted values, one after the other, then the gauge step at fixed
-``(x, p)``.
+The continuous animation scales each stage's parameters from ``0`` to their fitted values in
+sequence and ends with the gauge step ([`remap_frames`](@ref ParticleRemapping.remap_frames)):
 
 ```@example projection-index
 animate_stages("projection-stages.mp4", remap_frames(method, ex.markers, result);
@@ -167,36 +179,30 @@ nothing # hide
 <video src="./projection-stages.mp4" controls loop muted playsinline style="width:100%"></video>
 ```
 
-The changes of the total weight, the total momentum and the kinetic energy, and the largest
-relative changes of the grid moments on 12 linear shape functions in ``x``
-([`conservation_report`](@ref ParticleRemapping.conservation_report)):
+Finally, [`conservation_report`](@ref ParticleRemapping.conservation_report) measures changes in
+total weight, total momentum, kinetic energy, and grid moments on 12 periodic linear shape
+functions:
 
 ```@example projection-index
 conservation_report(ex.markers, result.markers; grid = PeriodicGrid(2π, 12))
 ```
 
-The total weight and the total momentum are kept to round-off. The fit ends with `MAXITERS` after
-``20`` iterations at ``F / F_0 =`` ``0.0596``. The kinetic energy, the grid charge and the grid
-current change: the kinetic energy changes by ``0.0742`` from ``0.577``, because the map moves the
-markers and the target weights differ from the old weights. After the remap, ``0`` of the 144
-markers lie outside the velocity box ``|v| \leq 3``, and the largest ``|v|`` is ``2.37``
-(`scripts/projection/example.jl`). The
-[charge-conserving reweighting](@ref projection-charge) keeps the grid charge on its own spline
-basis.
+Total weight and total momentum are conserved to round-off. The fit ends with `MAXITERS` after
+``20`` iterations at ``F / F_0 =`` ``0.0596``. Kinetic energy changes by ``0.0742`` from its
+initial value ``0.577`` because the canonical stages displace markers and the gauge step alters
+weights at fixed momentum. After the remap, ``0`` of the 144 markers lie outside ``|v| \leq 3``,
+with maximum speed ``2.37`` (`scripts/projection/example.jl`). To preserve the discrete grid charge
+as well, attach [charge-conserving reweighting](@ref projection-charge).
 
 ## [A second example: clustered markers](@id projection-clustered-example)
 
-The second example takes the clustered markers of the spline chapter
-([`redistribution_example`](@ref ParticleRemapping.Redistribution.redistribution_example)) on a
-``24 \times 24`` lattice (576 markers, mass ``m = 1.5``) in ``[0, 2\pi) \times [-2.4, 2.4]``,
-evolved by 60 leapfrog steps of length ``0.05`` in the static force
-``1.4 \sin(x - 0.5) + 0.8 \sin 2x``, embedded in the velocity box ``[-3.5, 3.5]`` with the exact
-density ``f_0 \circ \Phi^{-1}`` given by the inverse of the leapfrog steps
-([`clustered_example`](@ref ParticleRemapping.clustered_example)). Remapping them by the
-kick–drift map on ``12 \times 13`` hat functions, with the target weights from their exact density
-and a fit of 20 iterations, sends the velocity tails far outside the box, so
-that the axes of the figure and the animation span the escaped markers and the bulk appears as a
-narrow band near ``v = 0``:
+To see how the gauge step can amplify fit errors when target weights become very small, we next
+remap the heavily clustered ensemble from
+[`clustered_example`](@ref ParticleRemapping.clustered_example): 576 markers (a ``24 \times 24``
+lattice, mass ``m = 1.5``) evolved by 60 leapfrog steps of length ``0.05`` in the static force
+``1.4 \sin(x - 0.5) + 0.8 \sin 2x`` inside ``[0, 2\pi) \times [-3.5, 3.5]``, paired with the exact
+pushed-forward density ``f_0 \circ \Phi^{-1}``. Here we use ``12 \times 13`` hat functions, uniform
+targets (`target_exponent = 0`), ``n_\xi = 16, n_v = 20, n_w = 8``, and 20 Gauss–Newton iterations:
 
 ```@example projection-index
 cl = clustered_example()
@@ -219,72 +225,65 @@ nothing # hide
 <video src="./projection-clustered.mp4" controls loop muted playsinline style="width:100%"></video>
 ```
 
-Over the run, ten runs with the positions moved by ``10^{-13}`` relative, and the CI runners,
-``201``–``224`` of the 576 markers leave ``|v| \leq 3.5`` after the remap, reaching ``|v|`` up to
-``120``–``180`` and carrying ``0.090``–``0.11`` of the total weight
-(`scripts/projection/example.jl`).
+Across the baseline run and perturbed runs (`scripts/projection/example.jl`; full perturbation
+details live in [Verification](@ref projection-verification)), ``201``–``224`` of the 576 markers
+exit ``|v| \leq 3.5``, reaching speeds up to ``120``–``180`` while carrying ``0.090``–``0.11`` of
+the total weight.
 
-The cause is the gauge step at small target weights. The density-interpolation flow spreads the
-clustered markers over the whole box ``[0, 2\pi) \times [-3.5, 3.5]``, where the targets in the
-velocity tails receive target weights down to ``2.9 \cdot 10^{-6}`` with a median of
-``1.2 \cdot 10^{-4}``–``1.4 \cdot 10^{-4}`` among the escaped markers, against a mean weight of
-``1.7 \cdot 10^{-3}`` before the remap. The gauge step ``v' = p' / (m w^*)`` divides the momentum
-error of the fit by those small weights and amplifies it into large velocities; this behaviour is
-recorded as K21 under [known issues](@ref projection-known-issues). Without the exact density, the
-lumped projection on ``12 \times 13`` hat functions vanishes at a target of these markers, so
-`remap` refuses them with a `DomainError`.
+The mechanism is purely kinematic. With uniform targets (`target_exponent = 0`), the
+density-interpolation flow spreads markers across the entire box ``[0, 2\pi) \times [-3.5, 3.5]``,
+so tail targets receive weights down to ``2.9 \cdot 10^{-6}`` with a median of
+``1.2 \cdot 10^{-4}``–``1.4 \cdot 10^{-4}`` among escaped markers, compared with a pre-remap mean
+weight of ``1.7 \cdot 10^{-3}``. Because the gauge step sets ``v'_a = p'_a / (m w^*_a)``, any
+residual momentum mismatch ``p^S_a - p^*_a`` from the fit is divided by ``m w^*_a`` and magnified
+into an extreme velocity (tracked under [known issues](@ref projection-known-issues) and in the
+[known-issues appendix](@ref verification-known-issues)). Without the exact density, the lumped
+projection on ``12 \times 13`` hats vanishes at empty tail cells and `remap` throws a `DomainError`.
+This failure mode motivates the power-law target density ``g^*_h \propto f_h^a`` derived in
+[Construction](@ref projection-targets).
 
 ## The pages of this chapter
 
-- [Construction](@ref projection-construction): the projection, the target points, the
-  kick–drift Hamiltonian with the centroid shift, its parametrisation, the stage Jacobians, the
-  fit and the reweighting.
-- [Non-separable stages](@ref projection-nonseparable): stages generated by one Hamiltonian in
-  ``x`` and ``p`` together, integrated with the implicit midpoint rule.
-- [Charge-conserving reweighting](@ref projection-charge): the final weights that keep the grid
-  charge exactly.
-- [Target weights from a dynamical low-rank density](@ref projection-lowrank): target weights from
-  a low-rank solution of the Vlasov equation.
-- [Algorithm](@ref projection-algorithm): the steps of the remap in order, a run with the target
-  weights from the lumped projection, and the states of the kick–drift map.
-- [Numerical experiments](@ref projection-experiments): the standard experiments, which every
-  construction runs.
-- [Structural statements](@ref projection-checks): the checks of every statement.
-- [Hole filling](@ref projection-hole-filling): the hole-filling experiment with five
-  parametrisations, the charge-conserving reweighting, and the target weights from a low-rank
-  density after a push.
-- [Properties, limitations and higher dimensions](@ref projection-properties): what the map keeps
-  exactly and what approximately, what it cannot do, the known issues, the open questions, and the
-  sizes and costs in 3d3v.
-- [Library: Projection](@ref projection-library): the functions of the module.
+- [Construction](@ref projection-construction): lumped hat projection, Moser density-interpolation
+  flow, consistent power-law target weights, kick–drift Hamiltonians with centroid shift, B-spline
+  parametrisation, stage Jacobians, Gauss–Newton / dogleg fitting, and the final gauge step.
+- [Non-separable stages](@ref projection-nonseparable): implicit-midpoint stages in ``(x, p)``
+  together, breaking the ``\pm v`` coupling, and linearised tangent sensitivities.
+- [Charge-conserving reweighting](@ref projection-charge): exponential tilting as the unique
+  Kullback–Leibler ``I``-projection preserving discrete grid charge.
+- [Target weights from a dynamical low-rank density](@ref projection-lowrank): tangent-space BUG
+  integration of the Vlasov equation for tail-accurate target weights.
+- [Algorithm](@ref projection-algorithm): the full pipeline in order, lumped-projection runs, and
+  stage visualisations.
+- [Numerical experiments](@ref projection-experiments): standard checkerboard, long-run, and
+  repeated-remap benchmarks.
+- [Structural statements](@ref projection-checks): quantitative summary of every theoretical
+  identity and its must-fail control.
+- [Hole filling](@ref projection-hole-filling): the five-parametrisation hole-filling study,
+  mirror-symmetric saddle analysis, and low-rank target weights after a characteristic push.
+- [Properties, limitations and higher dimensions](@ref projection-limitations-page): invariants,
+  limitations, open questions, and ``3\text{D}3\text{V}`` scaling.
+- [Library: Projection](@ref projection-library): complete API reference for the module.
 
 ## The code
 
-The module `ParticleRemapping.Projection` implements every construction of this chapter for
-``d = 1`` (and the stages in any dimension). Three method types implement
-[`remap`](@ref ParticleRemapping.remap), [`remap_states`](@ref ParticleRemapping.remap_states) and,
-for the first two, [`remap_frames`](@ref ParticleRemapping.remap_frames):
+`ParticleRemapping.Projection` implements the stages in arbitrary dimension ``d`` and the full
+algorithm in ``d = 1`` behind three method types for [`remap`](@ref ParticleRemapping.remap),
+[`remap_states`](@ref ParticleRemapping.remap_states), and (for the first two)
+[`remap_frames`](@ref ParticleRemapping.remap_frames):
 
-- [`KickDriftRemap`](@ref ParticleRemapping.Projection.KickDriftRemap): the whole algorithm with
-  the kick–drift map;
-- [`NonSeparableRemap`](@ref ParticleRemapping.Projection.NonSeparableRemap): the whole algorithm
-  with the non-separable implicit-midpoint stages;
+- [`KickDriftRemap`](@ref ParticleRemapping.Projection.KickDriftRemap): separable kick–drift stages
+  with centroid shift;
+- [`NonSeparableRemap`](@ref ParticleRemapping.Projection.NonSeparableRemap): non-separable
+  implicit-midpoint stages;
 - [`ChargeConservingReweighting`](@ref ParticleRemapping.Projection.ChargeConservingReweighting):
-  the charge-conserving choice of the final weights.
+  standalone or attached charge-conserving gauge step.
 
-The two examples of the overview are
-[`wave_example`](@ref ParticleRemapping.wave_example) and
-[`clustered_example`](@ref ParticleRemapping.clustered_example), and
-`scripts/projection/example.jl` prints and checks their quoted numbers. The experiments are
-functions with the parameters of this chapter as defaults:
-[`hole_filling_experiment`](@ref ParticleRemapping.Projection.hole_filling_experiment) and
-[`dlra_weights_experiment`](@ref ParticleRemapping.Projection.dlra_weights_experiment);
-[`experiment_remap`](@ref ParticleRemapping.Projection.experiment_remap) gives the states and the
-frames of each map of the hole-filling experiment. The scripts
-`scripts/projection/hole_filling.jl`, `scripts/projection/dlra_weights.jl` and
-`scripts/projection/checks.jl` print every number of the
-[structural statements](@ref projection-checks) and of the
-[hole filling](@ref projection-hole-filling), `scripts/projection/higher_dimensions.jl`
-prints the sizes of the [higher dimensions](@ref projection-higher-dimensions), and
-`scripts/projection/make_figures.jl` writes the figures and animations to `results/projection/`.
-The [verification](@ref projection-verification) lists every test file and script of the chapter.
+The chapter's worked examples and benchmark drivers are
+[`wave_example`](@ref ParticleRemapping.wave_example),
+[`clustered_example`](@ref ParticleRemapping.clustered_example),
+[`hole_filling_experiment`](@ref ParticleRemapping.Projection.hole_filling_experiment),
+[`dlra_weights_experiment`](@ref ParticleRemapping.Projection.dlra_weights_experiment), and
+[`experiment_remap`](@ref ParticleRemapping.Projection.experiment_remap). For the complete list of
+reproducibility scripts, automated tests, and audit entries, see
+[Verification](@ref projection-verification).
