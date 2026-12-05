@@ -102,7 +102,6 @@ Entries are grouped by subsystem; closed IDs are omitted and never reused.
 | `K49` | `src/standard.jl:304` | `found late` | `standard_frames(case, method, result; run)` throws `ArgumentError: offset arrays are not supported` in `vcat` when `run.snapshots` or `run.times` are 0-based `AbstractVector`s. |
 | `K50` | `ext/ParticleRemappingMakieExt/standard.jl:14` | `found late` | `animate_standard(path, h)` computes `ceil(2 * m) / 2`, overflowing `vlim` near `floatmax / 2` and silently falling back to `1.0` when `m` is `NaN`. |
 | `K51` | `test/standard.jl:203-270` | `missing test` | Every snapshot time tested in `test/standard.jl` is a multiple of `0.5`, so mutating `round(t; digits = 2)` to `digits = 1` in `standard_frames` survives. |
-| `K52` | `docs/src/figures.md:56` | `docs` | The opening sentence of `## Inventory` in `docs/src/figures.md` omits `X2` from the list of standard pictures even though the table and coverage paragraph include it. |
 | `K74` | `test/standard/results.jl:897` | `found late` | The `V = ...` negative lookahead `(?![\d.])` in `test/standard/results.jl` rejects an un-backticked sentence-ending period such as `"V = 4."`; `docs/src/standard.md` wraps box expressions in backticks. |
 | `K77` | `test/standard/pic.jl:387-417` | `missing test` | Skewed Bhatia–Davis 1-ULP regression tests (`mk64_lo`, `mk64_hi`, `mk32_bd`) in `test/standard/pic.jl` assert velocity box containment and positive weights but omit moment-conservation assertions. |
 
@@ -110,6 +109,6 @@ Entries are grouped by subsystem; closed IDs are omitted and never reused.
 
 | ID | Location | Kind | Summary |
 |:--|:--|:--|:--|
-| `K55` | `docs/src/background.md:98` | `docs` | `empty_cells` in `docs/src/background.md` counts markers with ``\lvert v \rvert \ge 4`` outside the grid as extra occupied cells, yielding negative empty-cell counts `-8` and `-12`. |
+| `K55` | `docs/src/background.md:165-166` | `docs` | `empty_cells` in `docs/src/background.md` counts markers with ``\lvert v \rvert \ge 4`` outside the grid as extra occupied cells, yielding negative empty-cell counts `-8` and `-12`. |
 | `K73` | `scripts/check_notes_sync.jl:283` | `found late` | `strip_fenced_code` treats a Markdown line starting with an inline triple-backtick code span as an unclosed fence and suppresses subsequent lines; 0 lines in `docs/src/**/*.md` hit this. |
 | `K75` | `scripts/check_notes_sync.jl:356` | `found late` | `extract_docs_citations` does not match `DocumenterCitations` style-override syntax `[Key](@cite%numeric%)`; 0 lines in `docs/src/**/*.md` use `@cite%`. |

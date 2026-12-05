@@ -984,18 +984,6 @@
 - **found:** 2026-12-03; the scenarios *the sliced long run and spline N = 16 long run with run
   snapshots* and *the sliced remap history*
 
-### K52 · The Inventory prose of `docs/src/figures.md` omits `X2` from the list of standard pictures
-
-- **location:** `docs/src/figures.md:56`
-- **problem:** the opening sentence of `## Inventory` lists `the standard pictures S1, S2, A1, T1,
-  G1, G2 and X1 above`, omitting `X2`, although the standard-pictures table at
-  `docs/src/figures.md:22` includes `X2` and the coverage paragraph below it describes `X2`.
-- **evidence:** `docs/src/figures.md:22` defines `| X2 |`, while `docs/src/figures.md:56` reads
-  `the standard pictures S1, S2, A1, T1, G1, G2 and X1 above`.
-- **kind:** docs
-- **found:** 2026-12-03; the requirement that `docs/src/figures.md` adds lines only with zero
-  deleted lines against its parent branch
-
 ### K74 · The `V = ...` lookahead in `test/standard/results.jl` rejects an un-backticked sentence-ending period
 
 - **location:** `test/standard/results.jl:897`
@@ -1024,7 +1012,7 @@
 
 ### K55 · The empty-cell count of the clustering example counts markers outside its grid
 
-- **location:** `docs/src/background.md:98`
+- **location:** `docs/src/background.md:165-166`
 - **problem:** `empty_cells` subtracts from `16^2` the number of distinct cells over all markers,
   including markers with `|v| >= 4` outside the `[0, 2π) × [-4, 4]` grid, so those markers count
   as extra occupied cells and the panel titles read `0`, `-8` and `-12` empty cells at

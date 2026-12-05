@@ -4,9 +4,10 @@
 CurrentModule = ParticleRemapping
 ```
 
-Every chapter of a construction shows its algorithm, its remap and its standard experiments with
-the same pictures, and uses one style for every figure and animation. This page states the style
-and lists every figure and animation of the manual and of the notes.
+Every chapter of a construction presents its algorithm, its canonical remap, and its standard
+experiments with the same set of views and one shared visual style. This page defines the visual
+style conventions and inventories every static figure, interactive step widget, and animation across
+the manual and companion LaTeX notes.
 
 ## The standard pictures of a remap
 
@@ -21,70 +22,73 @@ and lists every figure and animation of the manual and of the notes.
 | X1 | the markers before and after the remap of each [standard experiment](@ref standard-experiments), and the cell counts of the run with repeated remaps | [`plot_remap`](@ref), `plot_cell_count_history` |
 | X2 | the animations of the [standard experiments](@ref standard-experiments): the remap stages (preceded by the run on the long run) and the runs with repeated remaps | [`animate_standard`](@ref) of [`standard_frames`](@ref), `animate_long_time_run` |
 
-Between two states, the animation changes the positions, the momenta ``p = m w v`` and the
-weights linearly ([`interpolate_stages`](@ref)), unless the construction follows a path of its own,
-such as a homotopy or the flow of a Hamiltonian. A canonical stage at fixed weights then moves the
-markers on straight lines in ``(x, v)``, and a gauge step at fixed ``(x, p)`` moves each marker
-along its line ``v \propto 1/w``.
+Between two states, animations interpolate positions, canonical momenta ``p = m w v``, and weights
+linearly ([`interpolate_stages`](@ref)), unless the construction defines its own canonical path
+(such as a homotopy or Hamiltonian flow). A canonical stage at fixed weights therefore moves markers
+along straight segments in ``(x, v)``, whereas a gauge step at fixed ``(x, p)`` moves each marker
+along its hyperbola ``v \propto 1/w``.
 
 ## Style
 
-[`remap_theme`](@ref) sets the fonts, Wong's colour cycle and the defaults; the documentation and
-the figure scripts apply it with `set_theme!(remap_theme())`. The plots of every construction
-follow these rules:
+[`remap_theme`](@ref) sets the fonts, the colourblind-safe Okabe–Ito / Wong palette
+[Wong:2011](@cite), and Makie defaults; both the manual and the figure scripts activate it via
+`set_theme!(remap_theme())`. Every figure and animation follows these conventions:
 
-- **Markers in phase space** are coloured and sized by weight: the colour map `viridis`, the
-  marker area proportional to the weight, and one colour range and one size reference for all
-  panels or frames of a figure. For 200 markers or more, the colour range and the size reference
-  run from the 0.5 % to the 99.5 % quantile of the weights, so that a few extreme weights do not
-  wash out the others; the colour scale is linear unless a figure asks for `colorscale = log10`.
-  A figure whose point is another property of the markers, such as the slice of each
-  marker, colours by that property and says so in its caption.
+- **Markers in phase space** are coloured and sized by weight using the `viridis` colour map, with
+  marker area proportional to weight and one shared colour range and size reference across all
+  panels or frames of a figure. For 200 markers or more, the colour range and size reference span
+  the 0.5 % to 99.5 % weight quantiles so extreme weights do not wash out the bulk; the colour
+  scale is linear unless a figure specifies `colorscale = log10`. Any figure encoding another
+  quantity (such as slice membership or quadrant of origin) states so in its caption.
 - **Target points** are open circles in vermillion; **displacements** are thin grey segments;
   **outlines** of holes and regions are dark grey.
-- **Curves and series** take the colours of Wong's palette in order.
-- **Fields** use `cividis` when they are non-negative (a density, a count, a magnitude) and
-  `balance` with a symmetric colour range when they are signed.
-- **Categories**, such as slices, cycle through Wong's palette.
-- **Panels** of a multi-panel figure are titled "(a) …", "(b) …". Axis labels of quantities are
-  LaTeX strings, such as ``x`` and ``v``; labels in words are plain text.
-- **Animations** are `.mp4` files at 20 frames per second, with the stage or the parameter in the
-  title, and they hold the first and the last frame for a moment.
+- **Curves and series** cycle through Wong's palette [Wong:2011](@cite) in order.
+- **Fields** use `cividis` when non-negative (densities, counts, magnitudes) and `balance` with a
+  symmetric colour range when signed.
+- **Categories** (such as slices) cycle through Wong's palette [Wong:2011](@cite).
+- **Panels** of multi-panel figures are titled "(a) …", "(b) …". Axis labels of mathematical
+  quantities are LaTeX strings (``x``, ``v``); word labels are plain text.
+- **Animations** are `.mp4` files at 20 frames per second, displaying the stage or continuation
+  parameter in the title and holding the first and last frames briefly.
 
 ## Inventory
 
-The kinds of pictures: the standard pictures S1, S2, A1, T1, G1, G2 and X1 above; C, a step of the
-construction; W, a worked example in closed form; E, a numerical experiment; N, a solver and its
-convergence; L, a long run with repeated remaps; D, a demonstration of a structural fact. A
-figure of a note is labelled by its `\label`; an animation is named in the note by its file. The
-figure scripts `scripts/<construction>/make_figures.jl` write every file to
-`results/<construction>/`, from where the notes include them.
+The picture kinds are: the standard pictures S1, S2, A1, T1, G1, G2, X1, and X2 above; C, a step of
+the construction; W, a worked example in closed form; E, a numerical experiment; N, a solver and
+its convergence; L, a long run with repeated remaps; and D, a demonstration of a structural fact.
+A figure included in a companion LaTeX note is listed by its `\label`; an animation mentioned in a
+note is marked *named*. The figure scripts `scripts/<construction>/make_figures.jl` write each note
+figure to `results/<construction>/`.
 
-**Coverage.** Every construction has G1 and G2 on its overview page, S1, S2, A1 and T1 on the
-example of its overview page, and X1 on its page *Numerical experiments*; each note shows S1 and
-S2. The kinds C, E, N and D differ between the constructions, because each shows the steps and
-facts of its own construction. The long run with repeated remaps (L) of the standard experiments
-runs for the gauge rezoning, the canonical transport and the sliced redistribution; the
-projection fails at its second or third remap, and the spline-projection redistribution does not
-reach the marker counts of the run with its defaults (K2).
+**Coverage.** Every construction chapter has G1 and G2 (`AlgorithmPlayer`) on its overview page,
+S1, S2, A1, and T1 on the canonical example of its overview page, and X1 on its *Numerical
+experiments* page; each companion note includes S1 and S2. Kinds C, E, N, and D vary by chapter
+according to the mechanism illustrated. Repeated-remap long runs (L) complete for gauge rezoning,
+canonical transport, and sliced redistribution; Hamiltonian particle projection fails at its second
+or third remap as out-of-box targets underflow, and spline-projection redistribution exceeds its
+velocity box at 900 markers under default relaxation parameters (see
+[Known issues](@ref verification-known-issues)).
 
-Every standard experiment that completes within the manual build budget also has X2 on its page
-*Numerical experiments* (and `standard-long-run.mp4` on the
-[standard experiments](@ref standard-experiments) page); constructions that throw, and the
-144-marker spline-projection redistribution whose 40 pseudo-time Newton solves exceed the budget,
-have no animation and state why on their page.
+Every standard experiment that completes within the manual build budget also carries an animation
+on its *Numerical experiments* page (and `standard-long-run.mp4` on the
+[standard experiments](@ref standard-experiments) page); cases that throw, together with the
+144-marker spline-projection redistribution whose 40 pseudo-time Newton solves exceed the build
+budget, omit the animation and explain why on their page.
 
 ### Foundations
 
 | picture | kind | function | page | note | file | weight-coded |
 |:--|:--|:--|:--|:--|:--|:--|
+| sliced redistribution of 900 markers after 500 two-wave steps (quick start) | S1 | [`plot_remap`](@ref) | [home](index.md) | — | — | yes |
+| clustering of 40 × 40 markers under a leapfrog push at ``t = 0, 10, 40`` (3-panel) | E | `plot_markers!` | [background](background.md) | — | — | yes |
 | clustering of 40 × 40 markers under a leapfrog push, animated | E | [`animate_stages`](@ref) | [background](background.md) | — | `background-clustering.mp4` (manual only) | yes |
 
 ### Standard experiments
 
 | picture | kind | function | page | note | file | weight-coded |
 |:--|:--|:--|:--|:--|:--|:--|
-| the long run to ``T = 25`` without remaps | L | `animate_long_time_run` | [standard experiments](@ref standard-experiments) | — | `standard-long-run.mp4` (manual only) | yes |
+| checkerboard and long run at ``T = 25`` (2-panel) | E | [`plot_remap`](@ref) | [standard experiments](@ref standard-experiments) | — | — | yes |
+| the long run to ``T = 25`` without remaps | E | `animate_long_time_run` | [standard experiments](@ref standard-experiments) | — | `standard-long-run.mp4` (manual only) | yes |
 
 ### One example, every method
 
@@ -103,6 +107,7 @@ have no animation and state why on their page.
 
 | picture | kind | function | page | note | file | weight-coded |
 |:--|:--|:--|:--|:--|:--|:--|
+| algorithm steps on `wave_example()` (SVG panels and `AlgorithmPlayer`) | G1, G2 | [`algorithm_svg`](@ref), [`write_algorithm_player`](@ref) | [overview](@ref projection-index) | — | `algorithm-projection.json` (manual only) | yes |
 | before and after, with targets | S1 | [`plot_remap`](@ref) | [overview](@ref projection-example) | `fig:standard-remap` | `projection-remap.pdf` | yes |
 | before, kicks, drifts, gauge step | S2 | [`plot_stages`](@ref) | [overview](@ref projection-example) | `fig:standard-stages` | `projection-stages.pdf` | yes |
 | animation with the stage parameters scaled from zero | A1 | [`animate_stages`](@ref) | [overview](@ref projection-example) | named | `projection-stages.mp4` | yes |
@@ -111,7 +116,7 @@ have no animation and state why on their page.
 | clustered markers, animated | A1 | [`animate_stages`](@ref) | [clustered markers](@ref projection-clustered-example) | — | `projection-clustered.mp4` (manual only) | yes |
 | markers, ``f_h`` and ``g_h`` | C | `plot_lumped_projection` | [construction](@ref projection-construction) | — | `projection-projection.pdf` | yes in (a); (b), (c) are fields |
 | markers, targets and displacements | C | `plot_target_flow` | [construction](@ref projection-construction) | — | `projection-target-flow.pdf` | yes |
-| the density-interpolation flow | C | [`animate_stages`](@ref) | [construction](@ref projection-construction) | named | `projection-moser-targets.mp4` | yes |
+| the density-interpolation flow | C | [`animate_stages`](@ref) | [construction](@ref projection-construction) | named | `moser-targets.mp4` | yes |
 | wave example with the lumped projection, ``g \propto f_h^{1/4}`` | C | [`plot_remap`](@ref) | [algorithm](@ref projection-algorithm) | — | — | yes |
 | kick–drift stages on the wave example, charge-conserving | C | [`plot_stages`](@ref) | [algorithm](@ref projection-algorithm) | — | — | yes |
 | non-separable stages on the wave example, charge-conserving | C | [`plot_stages`](@ref) | [non-separable stages](@ref projection-nonseparable) | — | — | yes |
@@ -120,13 +125,14 @@ have no animation and state why on their page.
 | target flow near the hole, ``x_h = \pi`` | E | `plot_target_flow` | [hole filling](@ref projection-hole-filling) | — | — | yes |
 | kick–drift stages near the hole, ``x_h = \pi/2`` | E | `plot_hole_stages` | [hole filling](@ref projection-hole-filling) | — | `projection-stages-kick-drift-pi2.pdf` | yes |
 | non-separable stages near the hole, ``x_h = \pi`` | E | `plot_hole_stages` | [hole filling](@ref projection-hole-filling) | — | `projection-stages-non-separable-pi.pdf` | yes |
-| the hole-filling remaps, animated | E | [`animate_stages`](@ref) | [hole filling](@ref projection-hole-filling) | named | `projection-remap-kick-drift-pi2.mp4`, `projection-remap-non-separable-pi.mp4` | yes |
+| the hole-filling remaps, animated | E | [`animate_stages`](@ref) | [hole filling](@ref projection-hole-filling) | named | `remap-kick-drift-pi2.mp4`, `remap-non-separable-pi.mp4` | yes |
 | target weights after a push | E | `plot_dlra_weights` | [hole filling](@ref projection-push-test) | `fig:dlra` | `projection-dlra.pdf` | yes in (a), (b); (c) is a signed field, (d), (e) are series |
-| the low-rank density along the push | E | `animate_dlra` | [hole filling](@ref projection-push-test) | named | `projection-dlra.mp4` | no: the density is the point |
+| the low-rank density along the push | E | `animate_dlra` | [hole filling](@ref projection-push-test) | named | `dlra.mp4` | no: the density is the point |
 | a mean-field step and the image of a hole | D | `plot_mean_field_step` | [obstructions](@ref obstructions) | `fig:structure` | `projection-mean-field.pdf` | no: the markers carry no weights |
 | a mean-field step and the moving hole, animated | D | `animate_mean_field_step` | [obstructions](@ref obstructions) | — | `mean-field-step.mp4` (manual only) | no: the markers carry no weights |
-| the fold of the implicit weight | D | `plot_implicit_weight_fold` | [non-separable stages](@ref projection-nonseparable) | `fig:structure` | `projection-fold.pdf` | — (a curve) |
+| the fold of the implicit weight | D | `plot_implicit_weight_fold` | library | `fig:structure` | `projection-fold.pdf` | — (a curve) |
 | the coupling of ``+v`` and ``-v`` | D | `plot_pm_v_coupling` | [non-separable stages](@ref projection-nonseparable) | `fig:structure` | `projection-pm-v.pdf` | — (curves) |
+| checkerboard and long run before and after (kick–drift and non-separable) | X1 | [`plot_remap`](@ref) | [experiments](@ref projection-experiments) | — | — | yes |
 | checkerboard, kick–drift map, animated | E | [`animate_standard`](@ref) | [experiments](@ref projection-experiments) | — | `checkerboard-kick-drift.mp4` (manual only) | yes |
 | checkerboard, non-separable map, animated | E | [`animate_standard`](@ref) | [experiments](@ref projection-experiments) | — | `checkerboard-non-separable.mp4` (manual only) | yes |
 | long run, kick–drift map, animated | E | [`animate_standard`](@ref) | [experiments](@ref projection-experiments) | — | `long-run-kick-drift.mp4` (manual only) | yes |
@@ -136,6 +142,7 @@ have no animation and state why on their page.
 
 | picture | kind | function | page | note | file | weight-coded |
 |:--|:--|:--|:--|:--|:--|:--|
+| algorithm steps on the 16-marker example (SVG panels and `AlgorithmPlayer`) | G1, G2 | [`algorithm_svg`](@ref), [`write_algorithm_player`](@ref) | [overview](@ref redistribution-overview) | — | `algorithm-spline.json` (manual only) | yes |
 | before and after, with the relaxed targets | S1 | [`plot_remap`](@ref) | [overview](@ref redistribution-overview) | Fig. 1 | `redistribution-remap.pdf` | yes |
 | before, targets, step at the old weights, gauge step | S2 | [`plot_stages`](@ref) | [overview](@ref redistribution-overview) | Fig. 2 | `redistribution-stages.pdf` | yes |
 | the step in pseudo-time, then the gauge step | A1 | [`animate_stages`](@ref) | [overview](@ref redistribution-overview) | named | `redistribution-stages.mp4` | yes |
@@ -145,19 +152,22 @@ have no animation and state why on their page.
 | relaxation paths and clustering | C | `plot_target_relaxation` | [projection](@ref rd-projection) | Fig. 5 | `redistribution-relaxation.pdf` | no: the relaxation moves points without weights |
 | the relaxation, animated | C | `animate_target_relaxation` | [projection](@ref rd-projection) | named | `redistribution-relaxation.mp4` | no: as above |
 | Newton residuals | N | `plot_newton_convergence` | [solver](@ref rd-solver) | Fig. 6 | `redistribution-newton.pdf` | — (curves) |
+| implicit-midpoint pseudo-time step and gauge step, animated | C | [`animate_stages`](@ref) | [solver](@ref rd-solver) | — | `redistribution-step.mp4` (manual only) | yes |
 | closed-loop defect matrices | D | `plot_closed_loop_defect` | [closed loops](@ref rd-closed-loop) | Fig. 7 | `redistribution-closed-loop.pdf` | no: signed matrices |
-| 900 targets leaving the box (K2) | E | `plot_target_relaxation` | [verification set-up](@ref rd-setup) | Fig. 8 | `redistribution-relaxation-900.pdf` | no: points without weights |
+| 900 relaxed targets leaving the velocity box | E | `plot_target_relaxation` | [verification set-up](@ref rd-setup) | Fig. 8 | `redistribution-relaxation-900.pdf` | no: points without weights |
 | the lattice and the clustered set-up | E | [`plot_remap`](@ref) | [verification set-up](@ref rd-setup) | — | — | yes |
 | the stages of a single symplectic Euler step | E | [`plot_stages`](@ref) | [verification set-up](@ref rd-setup) | — | — | yes |
 | single symplectic Euler step on the verification set-up, animated | E | [`animate_stages`](@ref) | [verification set-up](@ref rd-setup) | — | `redistribution-setup-symplectic-euler.mp4` (manual only) | yes |
-| 900 targets leaving the box (K2), animated | E | `animate_target_relaxation` | [verification set-up](@ref rd-setup) | — | `redistribution-setup-relaxation-900.mp4` (manual only) | no: points without weights |
-| hole-filling remap on 244 markers (K3), animated | E | [`animate_stages`](@ref) | [hole filling](@ref rd-holes) | — | `redistribution-hole.mp4` (manual only) | yes |
+| 900 relaxed targets leaving the velocity box, animated | E | `animate_target_relaxation` | [verification set-up](@ref rd-setup) | — | `redistribution-setup-relaxation-900.mp4` (manual only) | no: points without weights |
+| hole-filling remap on 244 markers (unconverged target miss), animated | E | [`animate_stages`](@ref) | [hole filling](@ref rd-holes) | — | `redistribution-hole.mp4` (manual only) | yes |
+| long run on 16 and 144 markers before and after | X1 | [`plot_remap`](@ref) | [experiments](@ref rd-experiments) | — | — | yes |
 | long run on 16 markers, animated | E | [`animate_standard`](@ref) | [experiments](@ref rd-experiments) | — | `long-run-spline-16.mp4` (manual only) | yes |
 
 ### Gauge rezoning and canonical transport
 
 | picture | kind | function | page | note | file | weight-coded |
 |:--|:--|:--|:--|:--|:--|:--|
+| algorithm steps for gauge rezoning and canonical transport (SVG panels and `AlgorithmPlayer`) | G1, G2 | [`algorithm_svg`](@ref), [`write_algorithm_player`](@ref) | [overview](@ref remap-overview) | — | `algorithm-gauge.json`, `algorithm-transport.json` (manual only) | yes |
 | gauge rezoning, before and after | S1 | [`plot_remap`](@ref) | [overview](@ref remap-overview) | `fig:gauge-remap` | `remapping-gauge-remap.pdf` | yes; no targets, since 6400 open circles would hide the markers |
 | gauge rezoning, states along the homotopy | S2 | [`plot_stages`](@ref) | [overview](@ref remap-overview) | `fig:gauge-stages` | `remapping-gauge-stages.pdf` | yes |
 | gauge rezoning, animation along the homotopy | A1 | [`animate_stages`](@ref) | [overview](@ref remap-overview) | named | `remapping-gauge-stages.mp4` | yes |
@@ -177,8 +187,9 @@ have no animation and state why on their page.
 | the lift with the matching, animated | E | `animate_lift_matching` | [examples](@ref remap-transport-example) | named | `remapping-ex3-lift.mp4` | yes |
 | five markers in one cell | W | `plot_matching_example` | [algorithm](@ref remap-five-example) | `fig:ex4` | `remapping-ex4.pdf` | size; the colour links quantile, velocity and weight of a marker |
 | five markers, animated | W | `animate_matching_example` | [algorithm](@ref remap-five-example) | named | `remapping-ex4-matching.mp4` | size; the colour identifies the marker |
-| gauge orbits | D | `plot_gauge_orbits` | [canonical structure](@ref gauge-step) | — | `remapping-gauge-orbits.pdf` | yes |
+| gauge orbits | D | `plot_gauge_orbits` | [canonical structure](@ref kernel-gauge) | — | `remapping-gauge-orbits.pdf` | yes |
 | the velocity–momentum sheet | D | `plot_velocity_momentum_sheet` | library | — | `remapping-sheet.pdf` | no: curves |
+| checkerboard, long run, and repeated-remap cell counts (gauge and transport) | X1 | [`plot_remap`](@ref), `plot_cell_count_history` | [experiments](@ref remap-experiments) | — | — | yes in scatter panels; curves for counts |
 | checkerboard, gauge rezoning, animated | E | [`animate_standard`](@ref) | [experiments](@ref remap-experiments) | — | `checkerboard-gauge.mp4` (manual only) | yes |
 | checkerboard, transport (positive density), animated | E | [`animate_standard`](@ref) | [experiments](@ref remap-experiments) | — | `checkerboard-transport-positive.mp4` (manual only) | yes |
 | checkerboard, transport (represented density), animated | E | [`animate_standard`](@ref) | [experiments](@ref remap-experiments) | — | `checkerboard-transport-represented.mp4` (manual only) | yes |
@@ -193,6 +204,7 @@ have no animation and state why on their page.
 
 | picture | kind | function | page | note | file | weight-coded |
 |:--|:--|:--|:--|:--|:--|:--|
+| algorithm steps on the 40-marker example (SVG panels and `AlgorithmPlayer`) | G1, G2 | [`algorithm_svg`](@ref), [`write_algorithm_player`](@ref) | [overview](@ref sliced-overview) | — | `algorithm-sliced.json` (manual only) | yes |
 | before and after | S1 | [`plot_remap`](@ref) | [overview](@ref sliced-overview) | `fig:standard-remap` | `sliced-remap.pdf` | yes |
 | before, ``\Psi_q``, ``\Psi_p``, ``T_\mu``, gauge step | S2 | [`plot_stages`](@ref) | [overview](@ref sliced-overview) | `fig:standard-stages` | `sliced-stages.pdf` | yes |
 | animation along the canonical path | A1 | [`animate_stages`](@ref) | [overview](@ref sliced-overview) | named | `sliced-stages.mp4` | yes |
@@ -204,6 +216,7 @@ have no animation and state why on their page.
 | empty cells and spread of the counts over time | L | `plot_cell_count_history` | [long-time run](@ref sliced-long-time-page) | `fig:history` | `cell-count-history.pdf` | — (curves) |
 | the long runs with and without remaps | L | `animate_long_time_run` | [long-time run](@ref sliced-long-time-page) | named | `long-time-run.mp4`, `long-time-run-no-remap.mp4` | yes |
 | per-axis lifts on a hole between the axes | D | table of an `@example` | [hole filling](@ref sliced-hole-between-axes) | numbers | — | — |
+| checkerboard, long run, and repeated-remap cell counts | X1 | [`plot_remap`](@ref), `plot_cell_count_history` | [experiments](@ref sliced-experiments) | — | — | yes in scatter panels; curves for counts |
 | checkerboard, sliced remap, animated | E | [`animate_standard`](@ref) | [experiments](@ref sliced-experiments) | — | `checkerboard-sliced.mp4` (manual only) | yes |
 | long run, sliced remap, animated | E | [`animate_standard`](@ref) | [experiments](@ref sliced-experiments) | — | `long-run-sliced.mp4` (manual only) | yes |
 | repeated remaps, sliced remap, animated | L | [`animate_standard`](@ref) | [experiments](@ref sliced-experiments) | — | `remap-history-sliced.mp4` (manual only) | yes |

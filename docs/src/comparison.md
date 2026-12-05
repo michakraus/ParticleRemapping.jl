@@ -5,33 +5,32 @@ CurrentModule = ParticleRemapping
 ```
 
 The four constructions answer the same question with different choices of the canonical map
-``\psi`` and of the new weights ([the constructions](@ref constructions)). This chapter sets them
-side by side: what each moves, what it keeps exactly, what it needs, and where it stops. It does
-not rank them; each table row states a condition or a property, and which one matters depends on
-the simulation that uses the redistribution. The overview page of each chapter shows its remap
-with the same pictures (the [standard pictures](@ref figures) S1, S2, A1 and T1), each on the
-example of its chapter. A section on higher dimensions and the open questions of all chapters
-close the chapter.
+``\psi`` and the new weights ([the constructions](@ref constructions)). This chapter sets them side
+by side: what each moves, what it conserves exactly, what it requires, how each behaves in single
+remaps and long-time self-consistent PIC runs, what binds first in ``3\text{D}3\text{V}``, and
+which questions remain open. No construction is ranked above the others; each table row records a
+structural property or benchmark condition, and which property dominates depends on the kinetic
+simulation that calls the remap. The overview page of each chapter displays its remap with the same
+four views ([standard pictures](@ref figures) S1, S2, A1, and T1) on its canonical example.
 
 ## [Results of the standard experiments](@id comparison-standard)
 
 Every construction remaps the same cases of the [standard test set](@ref standard-test-set)
 ([standard experiments](@ref standard-experiments)); the page *Numerical experiments* of each
-chapter gives the figures and the measures on the checkerboard `hole_case(; k = 2)` and the long
-run `wave_case(; N = 900, T = 25)`. The table gives, per construction, the class of the
-[failure map](@ref standard-failure-map) on each family at its default point, from the run of
-2026-12-04, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1. A class names the
-first condition that a row does not meet, in the order of the failure map, and `pass` a row that
-meets every condition; it is the class at one seed of the case. The columns are W, the long run
-`wave_case(; N = 900, T = 25)` at seed 0 on ``V = 3``; C, the checkerboard `hole_case(; k = 2)`
-at seed 505; E, `lattice_case()`, the plain lattice of 144 markers; S1 with 144 markers at seed
-0 on ``V = 4``; S2 with 144 markers; S3 with 144 markers at seed 0; S4 with 144 markers on
-``V = 3.5``; P1, `two_stream_case()`, the lattice of 900 markers with a remap every 40 steps;
-and P2, `bump_on_tail_case()`, ``10^4`` markers at seed 1234 with a remap every 50 steps. "—"
-marks a construction that does not run there: the represented density exists only on W and C,
-the transport and `:grid_exact` are not constructions of P, and the spline-projection
-redistribution runs on P at 900 markers only. `:grid_lumped` and `:grid_exact` are the
-references of the test set, resamples that keep the total weight and are not symplectic.
+chapter presents the figures and detailed measures on the checkerboard `hole_case(; k = 2)` and the
+long run `wave_case(; N = 900, T = 25)`. The table below lists, per construction, the
+[failure-map](@ref standard-failure-map) class on each family at its default point, from the run of
+2026-12-04, Julia 1.13.4, ParticleRemapping 0.1.0 and VlasovMethods 0.5.1. Each class names the
+first condition violated in the priority order of the failure map, and `pass` marks a row that
+satisfies every condition at that seed. The columns are: W, `wave_case(; N = 900, T = 25)` at seed
+0 on ``V = 3``; C, `hole_case(; k = 2)` at seed 505; E, `lattice_case()`, the plain 144-marker
+lattice; S1 with 144 markers at seed 0 on ``V = 4``; S2 with 144 markers; S3 with 144 markers at
+seed 0; S4 with 144 markers on ``V = 3.5``; P1, `two_stream_case()`, 900-marker lattice with
+remapping every 40 steps; and P2, `bump_on_tail_case()`, ``10^4`` markers at seed 1234 with
+remapping every 50 steps. "—" marks inapplicable combinations: `:represented` applies only to W and
+C, canonical transport and `:grid_exact` do not run on P, and spline-projection redistribution runs
+on P at 900 markers only. `:grid_lumped` and `:grid_exact` are non-symplectic reference resamples
+that conserve total weight only.
 
 | construction | W | C | E | S1 | S2 | S3 | S4 | P1 | P2 |
 |:--|:--|:--|:--|:--|:--|:--|:--|:--|:--|
@@ -48,17 +47,61 @@ references of the test set, resamples that keep the total weight and are not sym
 | `:grid_exact`, positive | `pass` | `pass` | `pass` | `pass` | `pass` | `pass` | `pass` | — | — |
 | `:grid_exact`, represented | `pass` | `pass` | — | — | — | — | — | — | — |
 
-The rows follow the [obstructions](@ref obstructions). The gauge rezoning and the transport with
-the identity keep every position and every sign of ``v``, so the empty quadrants of the
-checkerboard stay empty. The projection with equal weights moves every marker by one
-area-preserving map: it fills the quadrants by folding the occupied region, not by shrinking the
-empty one, and it needs a density that is positive on its whole box. The sliced redistribution
-couples the markers and fills the quadrants with any density, but its weights follow a kernel
-estimate of the input, not a given density. The spline-projection redistribution couples the
-markers too, but its relaxation and its step fit 16 markers; its runs at 16 and 144 markers are
-on its [experiments page](@ref rd-experiments). The class `outside` marks a marker outside the
-velocity box of the case after the remap; the [failure map](@ref standard-failure-map) gives the
-classes over the sizes, the seeds and the boxes of each family.
+The failure patterns follow directly from the [obstructions](@ref obstructions). Gauge rezoning and
+canonical transport with ``\psi = \mathrm{id}`` preserve every position ``x_a`` and every velocity
+sign, so empty quadrants in the checkerboard remain empty in ``x``. Hamiltonian particle projection
+on equal-weight markers reduces to a single area-preserving diffeomorphism: it fills quadrants only
+by folding the occupied region rather than shrinking the empty canonical volume, and it requires a
+strictly positive density across the box. Sliced redistribution couples markers by rank order and
+fills holes regardless of input weights, yet its weights follow a kernel density estimate rather
+than a prescribed target density. Spline-projection redistribution couples markers through a
+pairwise Hamiltonian, but its default relaxation and contraction regime target small ensembles
+(``N \sim 16``; see its [experiments page](@ref rd-experiments)). The class `outside` flags any
+marker leaving the velocity box; the [failure map](@ref standard-failure-map) details the full
+sweep over sizes, seeds, and boxes.
+
+### Long-time self-consistent PIC comparison
+
+The single-remap table above tests geometric behaviour on one step, whereas practical kinetic
+simulations execute hundreds of plasma periods with repeated remaps. The
+[long-time PIC baseline](@ref standard-long-time-pic) (`docs/src/assets/standard/P_long/summary.csv`,
+from the long-time PIC baseline (2026-12-05, Julia 1.13.4, ParticleRemapping 0.1.0, VlasovMethods
+0.5.1)) evaluates repeated remaps across nonlinear Landau damping (`landau`, ``T = 250``, 10
+remaps), two-stream saturation (`two_stream`, ``T = 300``, 12 remaps), and bump-on-tail saturation
+(`bump_on_tail`, ``T = 200``, 10 remaps), comparing symplectic constructions (`gauge`, `sliced`,
+`nonseparable`) against the unremapped baseline (`none`), naive grid resampling (`grid_lumped`),
+and non-symplectic moment-preserving merging/splitting (`moment_merge_split`,
+[`MomentMergeSplit`](@ref)).
+
+The central lesson of the long-time baseline is that **symplecticity alone does not bound energy
+drift** when a remap omits kinetic-energy and grid-charge constraints:
+
+- **`gauge` (closed-loop symplectic, constrained charge and kinetic energy):** maintains relative
+  energy drift of ``1.45 \cdot 10^{-4}`` to ``7.64 \cdot 10^{-4}`` across all three cases,
+  comparable to the unremapped leapfrog run (`none`: ``5.09 \cdot 10^{-5}`` to
+  ``8.27 \cdot 10^{-4}``), and keeps bump-on-tail momentum drift near baseline (``0.0659`` vs
+  ``0.0644``). Because it cannot relocate positions, it compensates via large velocity stretches in
+  sparse tails (`max |v|` up to ``78.1`` in `landau`, up to 56 markers outside the box) and raises
+  the late-time bump-on-tail field energy mean (``1.48`` vs ``0.583``).
+- **`moment_merge_split` (non-symplectic, exact weight, momentum, kinetic-energy, and linear-hat
+  charge conservation):** keeps relative energy drift to ``1.50 \cdot 10^{-3}``–``3.77 \cdot 10^{-3}``
+  with zero markers leaving ``[-V, V]`` (`outside_max = 0`), matches the unremapped bump-on-tail
+  saturation level (``0.582`` vs ``0.583``), and runs in ``0.0228``–``0.182`` s total remap time.
+  Its trade-offs are loss of the discrete symplectic form and larger momentum drift on
+  `bump_on_tail` (``0.398`` vs ``0.0644``) from the cubic-spline vs linear-hat field mismatch.
+- **`grid_lumped` (non-symplectic, total weight only):** stays inside ``[-V, V]`` at
+  sub-millisecond remap cost (``2.82 \cdot 10^{-4}``–``7.31 \cdot 10^{-4}`` s), but accumulates
+  ``70 \%``–``121 \%`` relative energy drift and severely damps bump-on-tail saturation
+  (``\overline{W}_{\mathrm{late}} = 0.0441`` vs ``0.583``).
+- **`sliced` and `nonseparable` (open-loop symplectic at frozen parameters, no kinetic-energy or
+  charge constraints):** despite preserving ``\omega`` for frozen parameters, repeated remaps
+  introduce uncompensated kinetic-energy and charge jumps that accumulate ``176 \%``–``325 \%``
+  relative energy drift for `sliced` and ``306 \%``–``1791 \%`` for `nonseparable` (on `landau` and
+  `two_stream`), along with heavy tail excursions (up to 200 and 286 markers outside ``[-V, V]``
+  respectively) and damped late-time saturation for `sliced`.
+
+Combining closed-loop symplecticity, bounded velocities, spatial hole filling, and exact energy and
+charge conservation simultaneously remains an open algorithmic challenge.
 
 ## Moved and kept quantities
 
@@ -71,151 +114,183 @@ classes over the sizes, the seeds and the boxes of each family.
 | ``\omega`` | exactly, for fixed parameters | exactly, for fixed parameters | exactly, for any state dependence | exactly, for a fixed ``\psi`` | exactly, for frozen slices and multipliers |
 | total momentum ``P`` | exactly | exactly | exactly | exactly when ``\psi`` keeps it | exactly |
 | total weight | exactly | exactly | exactly (moment ``k = 0``) | up to the quantile error | exactly |
-| grid charge | not kept; exactly with the charge-conserving reweighting | not kept | exactly (constraint) | up to the quantile error | not kept |
-| kinetic energy | not kept (the constraint of the fit is not implemented) | not kept | exactly (constraint) | up to the quantile error | not kept |
-| represented density | consistent with ``f_h`` up to the fit residual | consistent with the KKT projection at the targets | in the constrained moments | consistent with the target density, up to the quantile error | through the multipliers, approximately |
+| grid charge | not kept; exactly with charge-conserving reweighting | not kept | exactly (constraint) | up to the quantile error | not kept |
+| kinetic energy | not kept (constraint not implemented in the fit) | not kept | exactly (constraint) | up to the quantile error | not kept |
+| represented density | consistent with ``f_h`` up to fit residual | consistent with KKT projection at targets | in the constrained moments | consistent with target density, up to quantile error | through the multipliers, approximately |
 
 ## Requirements of each construction
 
 | | needs | computed from the markers |
 |:--|:--|:--|
-| Hamiltonian particle projection | a box, a hat projection, a B-spline parametrisation of the stages, a regularisation | the target points (density-interpolation flow), the parameters (least-squares fit), the target weights |
-| spline-projection redistribution | a box, a phase-space spline basis, relaxation parameters, a pairwise spline basis | the relaxed targets, the KKT weights, the parameters (one linear solve per step) |
-| gauge rezoning | a grid, the set ``\mathcal{K}`` of constrained moments, target stretches | the stretches, by a Newton method with a homotopy |
-| canonical transport | a grid, an admissible canonical map, a target density | the cumulative currents and their quantiles per cell |
-| sliced redistribution | a box, the numbers of slices ``B_v`` and ``B_x`` (``N`` a multiple of both), the lift and kernel parameters | the slices and anchors, the multipliers (predictor–corrector loop) |
+| Hamiltonian particle projection | a box, a hat projection, a B-spline parametrisation of the stages, a regularisation | target points (density-interpolation flow), parameters (least-squares fit), consistent target weights |
+| spline-projection redistribution | a box, a phase-space spline basis, relaxation parameters, a pairwise spline basis | relaxed targets, KKT weights, parameters (one linear solve per step) |
+| gauge rezoning | a grid, constrained moment set ``\mathcal{K}``, target stretches | stretches via Newton homotopy |
+| canonical transport | a grid, an admissible canonical map, a target density | cumulative currents and their quantiles per cell |
+| sliced redistribution | a box, slice counts ``B_v`` and ``B_x`` (dividing ``N``), lift and kernel parameters | slices and anchors, squeeze multipliers (predictor–corrector loop) |
 
 ## Limits of each construction
 
-Each chapter derives its own limits on its page *Properties, limitations and higher dimensions*,
-with the known issues of its code and its open questions; this list collects the main limits.
+Each chapter analyses its own limits on its *Properties, limitations and higher dimensions* page,
+with implementation issues catalogued in [Known issues](@ref verification-known-issues). The core
+structural limits across the five methods are:
 
-- **Hamiltonian particle projection.** The fit can reduce its residual only where the old weights
-  vary ([weight-dependent Hamiltonians](@ref weight-dependent-hamiltonians)); with separable
-  stages, a kick that compresses the markers at one velocity expands them at the opposite one,
-  which the [non-separable stages](@ref projection-nonseparable) avoid. The target weights must be
-  positive, which fails for hats finer than the marker spacing. Details:
-  [limitations](@ref projection-limitations).
-- **Spline-projection redistribution.** The step reaches its targets on the identity-connected
-  branch when the contraction condition holds; the verification case violates the sufficient
-  bound and uses substeps ([the parameter solver](@ref rd-solver)). The defaults fit the
-  16-marker verification set-up; the pages [the verification set-up](@ref rd-setup),
-  [hole filling](@ref rd-holes) and the [standard experiments](@ref rd-experiments) show the
-  failures outside it (K2, K3). Details: [limitations](@ref redistribution-limitations).
-- **Gauge rezoning.** It moves the velocities along rays only and never moves a position, so it
-  cannot fill a hole in ``x``. Its solution branch ends at a fold of the homotopy
-  ([one constraint in closed form](@ref remap-charge-example)). The package solves the Schur
-  complement as a dense matrix (K9). Details: [limitations](@ref remapping-limitations).
+- **Hamiltonian particle projection.** Effective compressibility requires varying input weights
+  ([weight-dependent Hamiltonians](@ref weight-dependent-hamiltonians)); with separable stages, a
+  kick compressing markers at one velocity expands them at the opposite velocity, which
+  [non-separable stages](@ref projection-nonseparable) avoid at higher per-stage cost. Target
+  weights must stay strictly positive, which fails when hats are finer than the marker spacing.
+  Details: [limitations](@ref projection-limitations).
+- **Spline-projection redistribution.** The forward symplectic step reaches its targets on the
+  identity-connected branch when the contraction bound holds; the verification set-up exceeds the
+  sufficient bound and uses substeps ([the parameter solver](@ref rd-solver)). Default relaxation
+  parameters target the 16-marker set-up; at larger ``N`` pairwise repulsion sends targets outside
+  the box and the step can miss its targets without throwing
+  ([verification set-up](@ref rd-setup), [hole filling](@ref rd-holes),
+  [standard experiments](@ref rd-experiments), [limitations](@ref redistribution-limitations)).
+- **Gauge rezoning.** Velocities move strictly along rays at fixed positions ``x_a``, so spatial
+  holes cannot be filled. Continuation terminates at a fold when extreme target stretches have no
+  feasible multiplier ([one constraint in closed form](@ref remap-charge-example)). The current
+  Schur-complement solver forms a dense matrix rather than exploiting block-tridiagonal sparsity.
+  Details: [limitations](@ref remapping-limitations).
 - **Canonical transport.** A consistent weight field exists if and only if ``\psi`` preserves the
-  sign-resolved current profile, and a smooth canonical map cannot, in general, make the marker
-  distribution uniform ([the limit of equidistribution](@ref remap-limit)). A folded sheet is
-  treated one layer at a time ([the fold](@ref velocity-momentum-fold)). Details:
+  sign-resolved current profile, and a smooth canonical map cannot in general equidistribute
+  markers ([the limit of equidistribution](@ref remap-limit)). Folded velocity–momentum sheets must
+  be handled layer by layer ([the fold](@ref velocity-momentum-fold)). Details:
   [limitations](@ref remapping-limitations).
-- **Sliced redistribution.** The map is canonical for frozen slices and multipliers, and the
-  multipliers come from the state. The squeeze can move markers far from their anchors (K6), and
-  each lift solves a dense ``N \times N`` system (K7, [cost](@ref sliced-cost-3d3v)). Details:
+- **Sliced redistribution.** Symplecticity holds for frozen slices and multipliers, while the
+  multipliers are estimated from the state. The weight squeeze can displace markers substantially
+  from their anchors in long runs, and each lift currently solves a dense ``N \times N`` linear
+  system instead of a block-diagonal plus rank-one solve ([cost](@ref sliced-cost-3d3v)). Details:
   [limitations](@ref sliced-limitations).
 
-Every construction computes something from the markers and is symplectic for its frozen value,
-except the gauge rezoning, whose gauge step is symplectic for any stretch
-([parameters that depend on the state](@ref state-dependent-parameters)).
-
-The two constructions of the gauge-rezoning chapter also combine: the current-quantile matching gives
-targets for the gauge rezoning ([combining the two constructions](@ref remap-comparison)).
+Every construction except gauge rezoning computes state-dependent parameters and is symplectic only
+for frozen parameters; gauge rezoning stays closed-loop symplectic for arbitrary state-dependent
+stretches ([parameters that depend on the state](@ref state-dependent-parameters)). The two
+constructions of the remapping chapter also compose directly: current-quantile matching supplies
+target stretches for gauge rezoning ([combining the two constructions](@ref remap-comparison)).
 
 ## [Higher dimensions](@id comparison-higher-dimensions)
 
-The statements of every chapter hold in ``d`` dimensions; the code and the cost differ. Each
-chapter derives the counts on its page *Properties, limitations and higher dimensions*, from a
-script of the package that checks the counts for ``d = 1`` against the code. This table collects
-what binds first in 3d3v.
+Every structural theorem holds in ``d`` spatial dimensions; the discretisation and computational
+bottlenecks diverge rapidly as ``d`` increases. Each chapter derives exact operation counts on its
+*Properties, limitations and higher dimensions* page from a package script verified at ``d = 1``.
+The table collects what binds first in ``3\text{D}3\text{V}``.
 
-| | in the package | the step that binds in 3d3v | a route the chapter derives |
+| | in the package | what binds first in ``3\text{D}3\text{V}`` | route derived in the chapter |
 |:--|:--|:--|:--|
-| [Hamiltonian particle projection](@ref projection-higher-dimensions) | stages in any ``d``, the rest in 1D-1V | the grid in ``2d`` dimensions (``1.2 \cdot 10^9`` hat nodes), its Poisson problem (K10), and the parameters (``3.1 \cdot 10^6`` kick–drift, ``2.4 \cdot 10^8`` non-separable) with the dense Jacobian of their fit | transform-based Poisson solver, low-rank target weights, adjoint gradients with L-BFGS or matrix-free Gauss–Newton, a sparse or low-rank parametrisation |
-| [spline-projection redistribution](@ref redistribution-higher-dimensions) | 1D-1V | the pairwise basis, ``N_\theta \approx 3 \cdot 10^9`` parameters, the ``O(N^2)`` pair sums and the dense ``2Nd \times 2Nd`` Newton matrix | the coarse collective (Fourier-moment) basis with the Tikhonov solve and the velocity recovery along the fold; a relaxation with a kernel cutoff |
-| [gauge rezoning](@ref remapping-higher-dimensions) | 1D-1V | the Schur complement on ``n_K N_g^d`` multipliers: its dense LU factorisation, a lower bound of the package's pseudo-inverse (K9), takes ``1.9 \cdot 10^{14}`` operations for ``N_g = 32``, ``n_K = 2`` | a sparse solve of the Schur complement (``27``-node stencil); the stretch per marker and the diagonal Hessian stay as in 1D; the stretch cannot change the direction of ``v`` |
-| [canonical transport](@ref remapping-higher-dimensions) | 1D-1V | the discrete matching: the continuum matching holds along rays, a discrete one does not exist | direction bins, the radial cumulative current, canonical maps that keep the direction-resolved current |
-| [sliced redistribution](@ref sliced-higher-dimensions) | any ``d``, per axis | the dense ``N \times N`` lifts (K7), the ``O(N^2)`` density ratio whose kernel holds ``1.6 \cdot 10^{-4}`` markers at ``N = 900``, and the correlations between the axes that the per-axis lifts do not see | block-diagonal plus rank-one lift solves; kernel widths that grow with ``d``; lifts conditioned on chosen coordinates or in rotated frames |
+| [Hamiltonian particle projection](@ref projection-higher-dimensions) | stages in any ``d``, rest in 1D-1V | ``2d``-dimensional hat grid (``1.2 \cdot 10^9`` nodes), dense Poisson pseudo-inverse, and stage parameters (``3.1 \cdot 10^6`` kick–drift, ``2.4 \cdot 10^8`` non-separable) with dense fit Jacobian | FFT/DCT Poisson solver, dynamical low-rank target weights, adjoint gradients with L-BFGS or matrix-free Gauss–Newton, sparse or low-rank stage basis |
+| [spline-projection redistribution](@ref redistribution-higher-dimensions) | 1D-1V | pairwise tensor-product basis (``N_\theta \approx 3 \cdot 10^9``), ``O(N^2)`` pair sums, dense ``2Nd \times 2Nd`` Newton Jacobian | coarse collective (Fourier-moment) basis with Tikhonov solve and fold branch recovery; cut-off kernel relaxation |
+| [gauge rezoning](@ref remapping-higher-dimensions) | 1D-1V | Schur complement on ``n_K N_g^d`` multipliers: dense LU (lower bound on current dense `pinv`) takes ``1.9 \cdot 10^{14}`` flops at ``N_g = 32``, ``n_K = 2`` | sparse solver exploiting the 27-node 3D stencil; per-marker stretch and diagonal Hessian stay ``O(N)``; stretches still preserve velocity direction |
+| [canonical transport](@ref remapping-higher-dimensions) | 1D-1V | discrete matching: continuum matching holds along velocity rays, whereas no exact discrete ray pairing exists | direction bins, radial cumulative current, canonical maps preserving direction-resolved current |
+| [sliced redistribution](@ref sliced-higher-dimensions) | any ``d``, per axis | dense ``N \times N`` lift solves, ``O(N^2)`` kernel density ratio (only ``1.6 \cdot 10^{-4}`` markers per kernel volume at ``N = 900``), and cross-axis correlations missed by per-axis slices | block-diagonal plus rank-one Sherman–Morrison lift solves; dimension-scaled kernel widths; conditioned or rotated-frame lifts |
 
 ## [Open questions](@id open-questions)
 
 ### Repeated remaps and state dependence
 
-- The long-time behaviour of a simulation with repeated remaps, given that a state-dependent
-  remap breaks the symplecticity of the composite map ([two readings](@ref two-readings)). The
-  composition of a push and the projection map is symplectic as a sequence of maps for fixed
-  weights and parameters, but not as one map of the initial state.
-- A choice of the sliced multipliers ``\mu`` that follows the density and keeps the sliced map
-  symplectic as a map of the state, for example from a generating function
-  ([multipliers that depend on the state](@ref sliced-failure-state-mu)), or more generally a
-  [variational closure](@ref variational-closure) that matches targets.
-- The injectivity of the sliced map with slices and anchors read from the state, across the sets
-  where two markers swap their order ([slices that depend on the state](@ref sliced-lift-structure)).
-- Whether the push conserves ``P``: the redistributions conserve it exactly, the push depends on
-  the field discretisation.
+- **Long-time composite dynamics and energy conservation.** A state-dependent remap breaks
+  closed-loop symplecticity of the composite push-plus-remap map ([two readings](@ref two-readings)).
+  The [long-time PIC baseline](@ref standard-long-time-pic) shows that open-loop symplectic remaps
+  without kinetic-energy and charge constraints suffer severe energy drift, whereas constrained
+  `gauge` preserves energy at the cost of tail excursions and `moment_merge_split` preserves energy
+  and box containment at the cost of symplecticity. Designing a spatially relocating remap that
+  combines closed-loop (or near-variational) symplecticity, bounded velocity tails, and exact
+  charge and energy conservation remains open.
+- **Variational sliced multipliers.** Choosing sliced squeeze multipliers ``\mu`` that track the
+  density while keeping the map closed-loop symplectic — for example through a generating function
+  ([multipliers that depend on the state](@ref sliced-failure-state-mu)) or a
+  [variational closure](@ref variational-closure) that still matches targets.
+- **Injectivity across slice-swap boundaries.** Characterising injectivity of the sliced map when
+  slices and anchors depend on the incoming state across codimension-one sets where two markers
+  exchange rank order ([slices that depend on the state](@ref sliced-lift-structure)).
+- **Push momentum conservation.** Every redistribution preserves ``P`` exactly (when ``\psi``
+  does), whereas discrete momentum conservation during the push depends on the self-consistent
+  field discretisation.
 
 ### Targets and weights
 
-- The choice of admissible generators ``h`` of the canonical transport that reduce clustering
-  most, and how much such a remap gains, within the [limit of equidistribution](@ref remap-limit).
-- Folded sheets, where the matching must split ``f`` between the layers
-  ([the fold](@ref velocity-momentum-fold)).
-- The target marker density: an equidistribution is one choice. A density ``g \propto f_h^a``
-  with ``0 < a < 1`` moves the fold outwards, to ``|v| = v_{\mathrm{th}} / \sqrt{1 - a}`` for a
-  Maxwellian, and reduces the spread of the weights.
-- The projection of the weights: a dynamical low-rank density at ``\vartheta \leq 10^{-5}``
-  gives a small relative error in the tails in the [test after a push](@ref projection-push-test),
-  at rank 13 or less, in a weak, fixed field in ``d = 1``. Open are the rank that a
-  self-consistent field and ``d = 3`` need, a truncation that bounds the relative error in the
-  tails, and the sign of ``f_r``, which the test never saw negative.
-- Charge against filling: the [charge-conserving reweighting](@ref projection-charge) keeps the
-  grid charge of the markers before the map, with the charge deficit of a hole, and lowers the
-  fill (from between ``0.93`` and ``0.94`` to ``0.70`` in the
-  [hole-filling experiment](@ref projection-hole-filling)).
-  Which charge is the right reference depends on whether the hole is a defect of the sampling or
-  a feature of ``f``. The correction keeps the grid charge only.
+- **Optimal admissible generators for canonical transport.** Choosing admissible canonical
+  generators ``h`` that minimise clustering within the
+  [limit of equidistribution](@ref remap-limit).
+- **Multi-layer folded sheets.** Splitting ``f`` cleanly across sheets when the velocity–momentum
+  map folds ([the fold](@ref velocity-momentum-fold)).
+- **Target marker density and the shifted Maxwellian fold.** Equidistribution (``a = 0``) is only
+  one choice of target marker density. Choosing ``g^*(x, v) \propto f(x, v)^a`` with
+  ``0 \le a < 1`` assigns consistent target weights
+  ```math
+  w^*(v) \propto \frac{f(v)}{g^*(v)} \propto f(v)^{1 - a} .
+  ```
+  For a one-dimensional Maxwellian ``f(v) \propto \exp\!\bigl(-v^2 / (2 v_{\mathrm{th}}^2)\bigr)``,
+  the canonical momentum map along the consistent-weight sheet becomes
+  ```math
+  P(v) = m \, w^*(v) \, v \propto v \exp\!\left(-\frac{(1 - a) v^2}{2 v_{\mathrm{th}}^2}\right) ,
+  ```
+  whose derivative
+  ```math
+  \frac{\mathrm{d}P}{\mathrm{d}v} \propto
+  \left(1 - \frac{(1 - a) v^2}{v_{\mathrm{th}}^2}\right)
+  \exp\!\left(-\frac{(1 - a) v^2}{2 v_{\mathrm{th}}^2}\right)
+  ```
+  vanishes at ``\lvert v \rvert = v_{\mathrm{th}} / \sqrt{1 - a}``. Raising ``a`` toward ``1``
+  therefore pushes the velocity–momentum fold outward from ``v_{\mathrm{th}}`` toward infinity and
+  narrows the spread of marker weights, while reducing marker coverage in the far tails; selecting
+  ``a`` adaptively for multi-scale distributions remains open.
+- **Low-rank target weights in self-consistent 3D runs.** Dynamical low-rank approximation at
+  ``\vartheta \le 10^{-5}`` achieves small relative tail error at rank 13 or less in the
+  fixed-field ``1\text{D}`` [test after a push](@ref projection-push-test). Required ranks in
+  self-consistent ``3\text{D}`` fields, relative tail-error truncation criteria, and positivity
+  guarantees for ``f_r`` remain open.
+- **Charge conservation versus hole filling.** [Charge-conserving reweighting](@ref projection-charge)
+  preserves the pre-remap grid charge — including any charge deficit created by a sampling hole —
+  reducing the fill from ``0.93``–``0.94`` to ``0.70`` in the
+  [hole-filling experiment](@ref projection-hole-filling). Distinguishing a sampling defect from a
+  physical density depression, and enforcing higher moments beyond grid charge, remain open.
 
 ### Solvers and stages
 
-- The [non-separable stages](@ref projection-nonseparable) end at the iteration limit of their
-  fixed-point solver, so the solvability of the midpoint equation limits the step; a Newton
-  solver, more stages with smaller steps, or a composition with kicks and drifts may relax this.
-  One application of the non-separable stages takes 0.20 to 0.34 s against 0.004 to 0.007 s for
-  the kicks and drifts in the run of the script.
-- The [coarse-basis regime](@ref rd-coarse-basis) of the spline-projection redistribution at
-  large ``N``: with ``N_\theta \ll 2 N d - d`` the regularised parameter solve reaches the targets
-  only approximately, and the velocities are recovered along the branch of the fold. The package
-  tests the recovery on 16 markers; it has no experiment of this regime at large ``N``.
+- **Implicit midpoint solver for non-separable stages.** In the hole-filling benchmark
+  (`scripts/projection/hole_filling.jl`, ``N = 244`` markers), the fixed-point solver of the
+  [non-separable stages](@ref projection-nonseparable) hits its 50-iteration cap at the fitted
+  parameters, so one map application takes ``0.20`` to ``0.34`` s versus ``0.004`` to ``0.007`` s
+  for separable kicks and drifts. Replacing fixed-point iteration with a Newton solver, splitting
+  into more stages with smaller steps, or composing separable and non-separable stages may remove
+  both the iteration cap and the runtime gap.
+- **Coarse-basis spline redistribution at large ``N``.** In the
+  [coarse-basis regime](@ref rd-coarse-basis) (``N_\theta \ll 2 N d - d``), Tikhonov-regularised
+  solves reach targets only approximately and recover velocities along the sub-fold branch; the
+  package tests this recovery at ``N = 16``, leaving large-``N`` experiments open.
 
 ### Higher dimensions
 
-- The current-quantile matching in several velocity dimensions: the matching holds along rays in
-  the continuum ([higher dimensions](@ref remapping-higher-dimensions)); a discrete matching with
-  direction bins, and the admissible canonical maps in ``d`` dimensions, are open.
-- A sparse solve of the Schur complement of the gauge rezoning on ``N_g^3`` nodes, and its
-  iteration count (K9).
-- The tensor product of the non-separable stages has ``n_\xi^d n_v^d n_\ell`` parameters per
-  stage, which is too many for ``d = 3``; a sparse or low-rank parametrisation is needed there.
-- The Poisson problem of the density-interpolation flow lives on a grid in ``2d`` dimensions,
-  ``1.2 \cdot 10^9`` nodes in 3d3v with the hats of the experiment, and the package solves it with
-  a dense pseudo-inverse (K10) ([higher dimensions](@ref projection-higher-dimensions)).
-- [`SplineRedistribution`](@ref ParticleRemapping.Redistribution.SplineRedistribution)
-  implements ``d = 1`` only, while the statements of its chapter hold in ``d`` dimensions; its
-  pairwise basis has ``N_\theta \approx 3 \cdot 10^9`` parameters in 3d3v with the defaults, so
-  the regime of exact targets is out of reach there, and the coarse collective basis is untested
-  at large ``N`` ([higher dimensions](@ref redistribution-higher-dimensions)).
-- Correlations between the axes: the per-axis sliced map sees the two-dimensional marginals
-  ``(x_\ell, v_\ell)`` only ([per-axis version](@ref sliced-per-axis)); lifts conditioned on a
-  few chosen coordinates or lifts in rotated frames lie between the per-axis map and a full
-  conditioning with ``B^{2d-1}`` slices ([higher dimensions](@ref sliced-higher-dimensions)).
+- **Multi-dimensional current-quantile matching.** Continuum matching holds along velocity rays
+  ([higher dimensions](@ref remapping-higher-dimensions)); practical discrete matching with
+  direction bins and admissible canonical maps in ``d > 1`` are open.
+- **Sparse 3D Schur solver for gauge rezoning.** Implementing a sparse solver (or preconditioned
+  Krylov method) on the 27-node 3D Schur stencil over ``N_g^3`` nodes and measuring its iteration
+  count against the current dense `pinv` implementation.
+- **Compressed non-separable stage parametrisations.** The full tensor product carries
+  ``n_\xi^d n_v^d n_\ell`` parameters per stage, prohibitive in ``d = 3``; sparse or low-rank
+  stage parametrisations are needed.
+- **Fast Poisson solver for Moser targets.** Replacing the dense pseudo-inverse of the
+  ``2d``-dimensional five-point Laplacian (``1.2 \cdot 10^9`` nodes in ``3\text{D}3\text{V}``)
+  with a transform-based FFT/DCT solver ([higher dimensions](@ref projection-higher-dimensions)).
+- **3D spline-projection redistribution.** Extending
+  [`SplineRedistribution`](@ref ParticleRemapping.Redistribution.SplineRedistribution) beyond
+  ``d = 1`` with a coarse collective basis and cutoff relaxation
+  ([higher dimensions](@ref redistribution-higher-dimensions)).
+- **Cross-axis correlations in sliced redistribution.** Bridging per-axis lifts (which see only
+  ``(x_\ell, v_\ell)`` marginals; [per-axis version](@ref sliced-per-axis)) and full
+  ``B^{2d-1}``-slice conditioning via selectively conditioned or rotated-frame lifts
+  ([higher dimensions](@ref sliced-higher-dimensions)).
 
-### Tests
+### Tests and theory
 
-- A dynamical test: the holes of the projection experiments are cut out by hand, and the push of
-  the [test after a push](@ref projection-push-test) only shears them. A test on holes that a
-  simulation produces, for example in a bump-on-tail instability, is open for every
-  construction.
-- The mean-field limit of a one-slice quantile lift, and the rate at which slices of finite size
-  escape the [obstruction of uncoupled maps](@ref uncoupled-maps)
+- **Self-consistent higher-dimensional and electromagnetic benchmarks.** Family P tests
+  self-consistent ``1\text{D}1\text{V}`` electrostatic instabilities (two-stream, bump-on-tail, and
+  nonlinear Landau damping) over short and long times; extending self-consistent remapping
+  benchmarks to ``2\text{D}2\text{V}``/``3\text{D}3\text{V}`` Vlasov–Poisson and Vlasov–Maxwell
+  simulations with dynamically formed phase-space holes remains open.
+- **Mean-field limit of finite-size quantile slices.** Determining the mean-field limit of a
+  one-slice quantile lift and the convergence rate at which finite-size slices escape the
+  [obstruction of uncoupled maps](@ref uncoupled-maps)
   ([coupling is necessary, not sufficient](@ref sliced-coupling-not-sufficient)).
