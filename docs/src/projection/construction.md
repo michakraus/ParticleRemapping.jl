@@ -641,7 +641,7 @@ motivating both power-law target densities (`target_exponent > 0`) and the
 3. **Neumann ghost-node symmetry.** Show that the five-point matrix ``A`` built by
    [`moser_laplacian`](@ref) is *not* symmetric in the Euclidean inner product because boundary
    rows ``j = 1, n_V`` carry factor ``2 / h_r^2`` on their interior neighbour, whereas multiplying
-   each row by the hat quadrature weight ``V_j = \text{\_node\_volume}(j)`` yields a symmetric
+   each row by the hat quadrature weight ``V_j = \text{\_node\_volume}(hp, j)`` yields a symmetric
    negative-semidefinite matrix ``D_V A`` whose kernel is spanned by the constant vector.
 4. **QR versus normal equations.** For an augmented Jacobian ``\tilde{J} = [J_r; \sqrt{\beta} I]``
    with singular values ``\sigma_i`` of ``J_r``, compute the condition number of ``\tilde{J}`` and

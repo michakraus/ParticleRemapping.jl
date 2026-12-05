@@ -88,6 +88,23 @@ function strip_code(text::AbstractString)
     replace(cleaned, r"`[^`\n]+`" => "")
 end
 
+function has_unparsed_double_backticks(node)
+    if node isa AbstractString
+        return occursin("``", node)
+    elseif node isa AbstractVector
+        return any(has_unparsed_double_backticks, node)
+    elseif node isa Markdown.Bold || node isa Markdown.Italic || node isa Markdown.Link
+        return has_unparsed_double_backticks(node.text)
+    elseif node isa Markdown.Paragraph
+        return has_unparsed_double_backticks(node.content)
+    elseif node isa Markdown.Code
+        return occursin("``", node.code)
+    elseif node isa Markdown.LaTeX
+        return occursin("``", node.formula)
+    end
+    false
+end
+
 function extract_cite_keys(text::AbstractString)
     keys_found = Set{String}()
     cleaned = strip_code(text)
@@ -204,6 +221,16 @@ end
         @test occursin(r"trust[- ]region"i, fit_sec)
         @test occursin(r"Cauchy\s+point|Gauss[–-]Newton"i, fit_sec)
         @test occursin(r"QR", fit_sec)
+        @test occursin(
+            r"R_k\s*\\,\s*p\^\{\\mathrm\{GN\}\}_k\s*=\s*-Q_k\^\\top\s*\\tilde\{r\}_k",
+            fit_sec)
+        @test occursin(
+            r"p\^\{\\mathrm\{C\}\}_k\s*=\s*-\\frac\{\\lVert\s*g_k\s*\\rVert_2\^2\}\{\\lVert\s*\\tilde\{J\}_k\s*g_k\s*\\rVert_2\^2\}",
+            fit_sec)
+        @test occursin(r"p\^\{\\mathrm\{GN\}\}_k\s*-\s*p\^\{\\mathrm\{C\}\}_k", fit_sec)
+        # Exercise 3 calls _node_volume with its HatProjection argument
+        @test occursin("\\text{\\_node\\_volume}(hp, j)", txt)
+        @test !occursin("\\text{\\_node\\_volume}(j)", txt)
 
         # Consistent target_exponent weights and Maxwellian fold shift derivation
         tg_sec = extract_section(
@@ -327,6 +354,63 @@ end
         )
             @test occursin(printed, wex_sec)
         end
+
+        # Verify ±v coupling caption numbers against live computation
+        pmv = pm_v_coupling()
+        idx_pos = argmin(abs.(pmv.v .- 1.2))
+        idx_neg = argmin(abs.(pmv.v .+ 1.2))
+        @test pmv.separable[idx_pos] ≈ -pmv.separable[idx_neg] atol = 1e-6
+        @test pmv.nonseparable[idx_pos] ≈ pmv.nonseparable[idx_neg] atol = 1e-12
+        @test occursin(@sprintf("%.3f", abs(pmv.separable[idx_pos])), txt)
+        @test occursin(@sprintf("%.3f", pmv.nonseparable[idx_pos]), txt)
+
+        # Exercise 1: non-radial Hamiltonian with implicit midpoint vs trapezoidal rule O(τ^3)
+        ex_sec = extract_section(txt, r"(?m)^##\s+Exercises\s*$")
+        @test !isempty(ex_sec)
+        @test occursin(
+            r"H\(x,\s*p\)\s*=\s*\\tfrac\{1\}\{4\}\s*x\^4\s*\+\s*\\tfrac\{1\}\{2\}\s*p\^2",
+            ex_sec)
+        @test occursin(
+            r"z'\s*=\s*z\s*\+\s*\\tfrac\{\\tau\}\{2\}\\mathbb\{J\}\(\\nabla H\(z\)\s*\+\s*\\nabla H\(z'\)\)",
+            ex_sec)
+        @test !occursin(
+            "z' = z + \\tfrac{1}{2}\\mathbb{J}(\\nabla H(z) + \\nabla H(z'))", ex_sec)
+        H_ex1(z) = 0.25 * z[1]^4 + 0.5 * z[2]^2
+        function ex1_midpoint(z0, τ)
+            z = copy(z0)
+            for _ in 1:50
+                zm = 0.5 * (z0 + z)
+                r = z - z0 - τ * (J2 * ForwardDiff.gradient(H_ex1, zm))
+                norm(r) < 1e-14 && return z
+                z -= (I - 0.5 * τ * (J2 * ForwardDiff.hessian(H_ex1, zm))) \ r
+            end
+            z
+        end
+        function ex1_trapezoidal(z0, τ)
+            z = copy(z0)
+            g0 = ForwardDiff.gradient(H_ex1, z0)
+            for _ in 1:50
+                r = z - z0 - 0.5 * τ * (J2 * (g0 + ForwardDiff.gradient(H_ex1, z)))
+                norm(r) < 1e-14 && return z
+                z -= (I - 0.5 * τ * (J2 * ForwardDiff.hessian(H_ex1, z))) \ r
+            end
+            z
+        end
+        z0_ex1 = [0.7, -0.4]
+        taus_ex1 = (0.2, 0.1, 0.05, 0.025)
+        mid_defects = [let D = ForwardDiff.jacobian(z -> ex1_midpoint(z, τ), z0_ex1)
+                           opnorm(D' * J2 * D - J2)
+                       end
+                       for τ in taus_ex1]
+        trap_defects = [let D = ForwardDiff.jacobian(z -> ex1_trapezoidal(z, τ), z0_ex1)
+                            opnorm(D' * J2 * D - J2)
+                        end
+                        for τ in taus_ex1]
+        @test maximum(mid_defects) < 1e-13
+        @test all(>(0), trap_defects)
+        for i in 1:(length(taus_ex1) - 1)
+            @test 7.5 < trap_defects[i] / trap_defects[i + 1] < 8.5
+        end
     end
 
     @testset "docs/src/projection/charge.md: I-projection, cyclic-banded vs dense cost, worked example" begin
@@ -334,6 +418,11 @@ end
         cites = extract_cite_keys(txt)
         @test "Csiszar:1975" in cites
         @test occursin(r"I-projection|Kullback[–-]Leibler"i, txt)
+        @test occursin(r"D_\{\\mathrm\{KL\}\}\(w\s*\\parallel\s*w\^\*\)", txt)
+        @test occursin(r"w'_a\(\\lambda\)\s*=\s*w\^\*_a\s*\\exp", txt)
+        @test occursin(
+            r"\\Phi\(\\lambda\)\s*=\s*\\sum_\{a=1\}\^\{N\}\s*w\^\*_a\s*\\exp\\big\(\(A\^\\top\s*\\lambda\)_a\\big\)\s*-\s*\\frac\{1\}\{q\}\s*\\lambda\^\\top\s*\\rho",
+            txt)
         @test occursin(r"cyclic[- ]banded"i, txt)
         @test occursin(r"O\(n\^2\s*N\s*\+\s*n\^3\)", txt)
         @test occursin(r"dense"i, txt)
@@ -366,6 +455,22 @@ end
         )
             @test occursin(printed, wex_sec)
         end
+
+        # Exercise 2: periodic cubic B-spline weights at cell centres vs grid knots
+        ex_sec = extract_section(txt, r"(?m)^##\s+Exercises\s*$")
+        @test !isempty(ex_sec)
+        @test !occursin("(1/6, 4/6, 1/6)", txt)
+        @test occursin("(1/48, 23/48, 23/48, 1/48)", ex_sec)
+        B_ex2 = UniformBasis(0.0, 2π / 16, 16, true)
+        λ_alt = [(-1.0)^i for i in 1:16]
+        A_centres = spline_charge_matrix(B_ex2, [(i - 0.5) * B_ex2.h for i in 1:16])
+        A_knots = spline_charge_matrix(B_ex2, [(i - 1.0) * B_ex2.h for i in 1:16])
+        @test sort(filter(>(1e-12), A_centres[:, 1])) ≈
+              [1 / 48, 1 / 48, 23 / 48, 23 / 48] rtol = 8 * eps(Float64)
+        @test maximum(abs, A_centres' * λ_alt) ≤ 8 * eps(Float64)
+        @test sort(filter(>(1e-12), A_knots[:, 1])) ≈ [1 / 6, 1 / 6, 4 / 6] rtol = 8 *
+                                                                                   eps(Float64)
+        @test maximum(abs, A_knots' * λ_alt) ≈ 1 / 3 rtol = 8 * eps(Float64)
     end
 
     @testset "docs/src/projection/lowrank.md: default rmin = 1, BUG first-order theory, tangent-space ODEs" begin
@@ -382,6 +487,8 @@ end
         @test occursin(r"tangent\s+space"i, txt)
         @test occursin(r"P_X|P_V", txt)
         @test occursin(r"tol\s*=\s*1e-13|10\^\{-13\}", txt)
+        @test occursin("2.3 \\cdot 10^{-8}", txt)
+        @test occursin("3.8 \\cdot 10^{-9}", txt)
     end
 
     @testset "docs/src/projection/holes.md: mirror-symmetric saddle derivation" begin
@@ -391,6 +498,63 @@ end
         @test occursin(r"\\nabla_\{\\theta_\{\\mathrm\{anti\}\}\}\s*J", txt)
         @test occursin(r"negative\s+curvature|indefinite|eigenvalue"i, txt)
         @test occursin(r"reflection|parity|odd[- ]mode"i, txt)
+        @test !occursin("even kick potentials", txt)
+        @test !occursin("odd drift potentials", txt)
+        @test occursin("odd kick potentials", txt)
+        @test occursin(r"\\kappa_s\(-\\xi,\s*w\)\s*=\s*-\\kappa_s\(\\xi,\s*w\)", txt)
+        @test occursin(r"\\partial_v\s*\\eta_s\s*\\equiv\s*0", txt)
+        @test occursin("even kick modes", txt)
+
+        # Verify S(x, v) = (2π - x, v) equivariance parity numerically on kick_drift_map
+        prob_s = hole_filling_problem(; nL = 12, hole_x = π)
+        par_s = KickDriftParametrisation(
+            prob_s.w0; nξ = 8, nv = 8, nw = 4, stages = 1,
+            variant = :weight_dependent, L = prob_s.L, V = prob_s.V)
+        nξ_s, nv_s, nw_s = length(par_s.Bξ), length(par_s.Bv), length(par_s.Bl)
+        nθ_s = remap_parameter_count(par_s)
+        ξ_nodes = [(i - 1) * (2π / nξ_s) for i in 1:nξ_s]
+        Mξ = zeros(nξ_s, nξ_s)
+        for i in 1:nξ_s
+            ParticleRemapping.eachnonzero(par_s.Bξ, ξ_nodes[i]) do j, Bval, _
+                Mξ[i, j] = Bval
+            end
+        end
+        θ_odd = zeros(nθ_s)
+        θ_even = zeros(nθ_s)
+        c_odd = Mξ \ sin.(ξ_nodes)
+        c_even = Mξ \ cos.(ξ_nodes)
+        for l in 1:nw_s
+            θ_odd[((l - 1) * nξ_s + 1):(l * nξ_s)] .= c_odd
+            θ_even[((l - 1) * nξ_s + 1):(l * nξ_s)] .= c_even
+        end
+        _, P_o1 = kick_drift_map(
+            par_s, θ_odd, prob_s.x0, prob_s.p0, prob_s.w0; m = prob_s.m)
+        _, P_o2 = kick_drift_map(
+            par_s, θ_odd, 2π .- prob_s.x0, prob_s.p0, prob_s.w0; m = prob_s.m)
+        _, P_e1 = kick_drift_map(
+            par_s, θ_even, prob_s.x0, prob_s.p0, prob_s.w0; m = prob_s.m)
+        _, P_e2 = kick_drift_map(
+            par_s, θ_even, 2π .- prob_s.x0, prob_s.p0, prob_s.w0; m = prob_s.m)
+        @test maximum(abs.(P_o2 .- P_o1) ./ (prob_s.m .* prob_s.w0)) < 1e-12
+        @test maximum(abs.(P_e2 .- P_e1) ./ (prob_s.m .* prob_s.w0)) > 1.0
+
+        v_nodes = collect(range(-prob_s.V, prob_s.V; length = nv_s))
+        Mv = zeros(nv_s, nv_s)
+        for i in 1:nv_s
+            ParticleRemapping.eachnonzero(par_s.Bv, v_nodes[i]) do j, Bval, _
+                Mv[i, j] = Bval
+            end
+        end
+        θ_dr = zeros(nθ_s)
+        d_odd = Mv \ (v_nodes .^ 3 ./ 20)
+        for l in 1:nw_s
+            θ_dr[(nξ_s * nw_s + (l - 1) * nv_s + 1):(nξ_s * nw_s + l * nv_s)] .= d_odd
+        end
+        X_d1, _ = kick_drift_map(
+            par_s, θ_dr, prob_s.x0, prob_s.p0, prob_s.w0; m = prob_s.m)
+        X_d2, _ = kick_drift_map(
+            par_s, θ_dr, 2π .- prob_s.x0, prob_s.p0, prob_s.w0; m = prob_s.m)
+        @test maximum(abs.(X_d2 .- (2π .- X_d1))) > 1.0
     end
 
     @testset "docs/src/projection/experiments.md: no spline copy-paste artifact or bare K-codes" begin
@@ -407,7 +571,7 @@ end
         @test occursin("ChargeConservingReweighting", txt)
         @test occursin("ErrorException", txt)
         @test occursin("charge_converged = false", txt)
-        # Updated hole-fill range 0.70 to 0.82
+        # Hole-fill retention range 0.70 to 0.82
         @test occursin("0.70", txt)
         @test occursin("0.82", txt)
         @test !occursin("from between ``0.93`` and ``0.94`` to ``0.70``", txt)
@@ -428,8 +592,12 @@ end
     @testset "docs/src/verification/projection.md: both hole positions and consolidated audit ledger" begin
         @test !occursin("at ``x_h = \\pi`` only", verif_txt)
         @test !occursin("at `x_h = \\pi` only", verif_txt)
-        @test occursin("x_h = \\pi/2", verif_txt)
-        @test occursin("x_h = \\pi", verif_txt)
+        recon_sec = extract_section(
+            verif_txt, r"(?m)^##\s+Reconciliation with the source note\s*$")
+        @test !isempty(recon_sec)
+        @test !occursin(r"\\pi`*\s*only\b", recon_sec)
+        @test occursin("x_h = \\pi", recon_sec)
+        @test occursin("x_h = \\pi/2", recon_sec)
         @test occursin("@ref verification-known-issues", verif_txt)
         for kid in ("K10", "K11", "K12", "K16", "K17", "K18", "K19", "K20", "K21",
             "K39", "K40", "K44", "K45")
@@ -468,10 +636,10 @@ end
         @test !occursin("~/", verif_txt)
         @test !occursin("/Users/", verif_txt)
 
-        all_pages = [(f, texts[f]) for f in PROJ_TUTORIAL_FILES]
-        push!(all_pages, ("verification/projection.md", verif_txt))
+        all_pages = [(joinpath(PROJ_DIR, f), texts[f]) for f in PROJ_TUTORIAL_FILES]
+        push!(all_pages, (VERIF_PROJ_MD, verif_txt))
 
-        for (_, txt) in all_pages
+        for (page_path, txt) in all_pages
             # Every Markdown.Table parses with intact column count and zero unparsed `` fragments
             doc = Markdown.parse(txt)
             for tbl in filter(x -> x isa Markdown.Table, doc.content)
@@ -479,6 +647,7 @@ end
                 for row in tbl.rows
                     @test length(row) == ncols
                     for cell in row
+                        @test !has_unparsed_double_backticks(cell)
                         @test !occursin("``", sprint(Markdown.plaininline, cell))
                     end
                 end
@@ -502,6 +671,17 @@ end
                 ok_def, ok_doc = binding_documented(spec)
                 @test ok_def
                 @test ok_doc
+            end
+            # Every relative Markdown link resolves to an existing file
+            cleaned_inline = strip_code(txt)
+            for m in eachmatch(r"\[[^\]]+\]\(([^)\s]+)\)", cleaned_inline)
+                target = m.captures[1]
+                (startswith(target, "@") || startswith(target, "#") ||
+                 startswith(target, "http://") || startswith(target, "https://") ||
+                 startswith(target, "mailto:")) && continue
+                file_part = first(split(target, '#'))
+                endswith(file_part, ".md") || continue
+                @test isfile(normpath(joinpath(dirname(page_path), file_part)))
             end
             # Every @cite key resolves in refs.bib
             for key in extract_cite_keys(txt)

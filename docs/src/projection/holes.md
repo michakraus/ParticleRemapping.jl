@@ -59,10 +59,15 @@ across the axis ``x = \pi``. At ``x_h = \pi``:
    points ``(x^*_a, v^*_a)`` are all ``\mathcal{S}``-invariant, and the centroid stays at
    ``X_{\mathrm{c}} = \pi``.
 2. **Invariant subspace and vanishing transverse gradient.** Decompose the kick–drift parameter
-   space into reflection-symmetric and symmetry-breaking (odd-mode) components,
-   ``\theta = (\theta_{\mathrm{sym}}, \theta_{\mathrm{anti}})``, where ``\theta_{\mathrm{sym}}``
-   generates ``\mathcal{S}``-equivariant maps (even kick potentials ``\kappa_s(-\xi, w) =
-   \kappa_s(\xi, w)`` and odd drift potentials ``\eta_s``). Because the least-squares objective is
+   space into reflection-equivariant and symmetry-breaking components,
+   ``\theta = (\theta_{\mathrm{sym}}, \theta_{\mathrm{anti}})``. Because ``\mathcal{S}`` reflects
+   ``\xi \mapsto -\xi`` while leaving ``v`` unchanged, ``\mathcal{S}``-equivariance requires
+   ``v'(-\xi, v) = v'(\xi, v)`` (forcing an even kick force ``\partial_\xi \kappa_s(-\xi, w) =
+   \partial_\xi \kappa_s(\xi, w)``, i.e. odd kick potentials ``\kappa_s(-\xi, w) =
+   -\kappa_s(\xi, w)`` modulo constants) and ``\xi'(-\xi, v) = -\xi'(\xi, v)`` (forcing zero drift
+   ``\partial_v \eta_s \equiv 0``); these odd-mode kick potentials form ``\theta_{\mathrm{sym}}``,
+   while even kick modes in ``\xi`` and nonzero drifts ``\eta_s`` form the symmetry-breaking
+   complement ``\theta_{\mathrm{anti}}``. Because the least-squares objective is
    invariant under reflection, ``J(\theta_{\mathrm{sym}}, -\theta_{\mathrm{anti}}) =
    J(\theta_{\mathrm{sym}}, \theta_{\mathrm{anti}})``, differentiating with respect to
    ``\theta_{\mathrm{anti}}`` at ``\theta_{\mathrm{anti}} = 0`` forces

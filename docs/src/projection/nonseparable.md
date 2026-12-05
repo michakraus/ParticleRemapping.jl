@@ -330,11 +330,13 @@ plot_stages(remap_states(method, ex.markers, r); columns = 5, period = (0, ex.L)
 
 ## Exercises
 
-1. **Symplecticity of midpoint versus trapezoidal rule.** For a nonlinear 1D Hamiltonian
-   ``H(x, p) = \tfrac{1}{4}(x^2 + p^2)^2``, show analytically that one step of the implicit
-   midpoint rule satisfies ``(D \Phi)^\top \mathbb{J} (D \Phi) = \mathbb{J}``, whereas the
-   trapezoidal rule ``z' = z + \tfrac{1}{2}\mathbb{J}(\nabla H(z) + \nabla H(z'))`` fails to
-   preserve ``\omega`` at ``O(\tau^3)`` even though it is time-reversible.
+1. **Symplecticity of midpoint versus trapezoidal rule.** For the anharmonic 1D Hamiltonian
+   ``H(x, p) = \tfrac{1}{4} x^4 + \tfrac{1}{2} p^2``, show analytically that one step of the
+   implicit midpoint rule ``z' = z + \tau \mathbb{J} \nabla H\big(\tfrac{z + z'}{2}\big)``
+   satisfies ``(D \Phi)^\top \mathbb{J} (D \Phi) = \mathbb{J}``, whereas the trapezoidal rule
+   ``z' = z + \tfrac{\tau}{2}\mathbb{J}(\nabla H(z) + \nabla H(z'))`` fails to preserve
+   ``\omega`` at ``O(\tau^3)`` even though it is time-reversible. (Verify numerically in Julia
+   that the symplecticity defect scales as ``\tau^3`` as ``\tau`` is halved.)
 2. **Row-swap algebra.** Verify explicitly that for ``P = \begin{pmatrix} 0 & 1 \\ 1 & 0
    \end{pmatrix}`` and ``S = \operatorname{diag}(1, -1)``, ``S (P \nabla^2 \phi) = \mathbb{J}
    \nabla^2 \phi``, while ``S \nabla^2 \phi`` does *not* have zero trace whenever

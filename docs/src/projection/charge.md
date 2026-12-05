@@ -233,11 +233,15 @@ detection are summarised in [Structural statements](@ref projection-checks) and
    \mathbf{1}_N`` by partition of unity, and deduce that ``\Phi(\lambda + c \mathbf{1})`` is
    strictly convex in ``c \in \mathbb{R}`` with unique minimiser enforcing ``\sum_a w'_a =
    \sum_a w_a``.
-2. **Singular Hessian on centred columns.** Place one marker at the centre of each of ``n = 16``
-   uniform periodic cubic B-spline cells on ``[0, 2\pi)``. Show that the alternating vector
-   ``\lambda_i = (-1)^i`` lies in ``\ker(A^\top)`` (using symmetry of the cubic B-spline weights
-   ``(1/6, 4/6, 1/6)`` at cell centres), so ``A \operatorname{diag}(w) A^\top`` is singular even
-   though every spline cell contains a marker.
+2. **Singular Hessian on centred columns.** Place one marker at the centre ``(i - \tfrac{1}{2})h``
+   of each of ``n = 16`` uniform periodic cubic B-spline cells on ``[0, 2\pi)``. Show that each
+   marker overlaps four consecutive splines with symmetric weights ``(1/48, 23/48, 23/48, 1/48)``,
+   so the alternating vector ``\lambda_i = (-1)^i`` satisfies
+   ``(A^\top \lambda)_a = \pm(1/48 - 23/48 + 23/48 - 1/48) = 0`` and lies in ``\ker(A^\top)``,
+   making ``A \operatorname{diag}(w) A^\top`` singular even though every spline cell contains a
+   marker. Verify by contrast that shifting the markers onto the grid knots ``(i - 1)h`` leaves
+   three nonzero weights per marker whose alternating sum is ``\pm 1/3 \neq 0``, giving a
+   nonsingular Hessian.
 3. **Cancellation in the Armijo test.** Suppose ``\Phi(\lambda) = 6`` and a Newton step near
    convergence reduces ``\Phi`` by ``10^{-18}`` in `Float64`. Explain why checking
    ``\Phi(\lambda + s\delta) \le \Phi(\lambda) + 10^{-4} s F^\top \delta`` via naive subtraction
