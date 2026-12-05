@@ -756,6 +756,12 @@
   `K`-codes; updated `K55` to `docs/src/background.md:165-166` in both `KNOWN_ISSUES.md` and
   `docs/src/verification/known_issues.md`. Added `test/verification/closing_docs.jl` under
   `"core"` in `test/runtests.jl`.
+- Compatibility with `SimpleSplines` widens from `"0.5"` to `"0.5, 0.6"` (compat-only bump; no
+  behavioural change and no change to the Julia `1.13` floor): core `ParticleRemapping` and `docs/`
+  resolve `SimpleSplines 0.6`, while `test/` and `scripts/` keep resolving alongside
+  `VlasovMethods 0.5.1` (`SimpleSplines = "0.4, 0.5"`). All other `[compat]` bounds across
+  `Project.toml`, `test/Project.toml`, `scripts/Project.toml`, and `docs/Project.toml` already
+  admit the latest registered releases.
 
 ### Removed
 
