@@ -34,10 +34,10 @@ periodically in ``x``, so any wrapping of output positions into ``[-L_x, L_x)`` 
    using the [sliced quantile potential](@ref sliced-lift-structure) ``S_1`` with parameters
    ``\beta_{\mathrm{mean}, q}``, ``\beta_{\mathrm{intra}, q}``, and ``\varepsilon_q``.
 3. **Position slices.** Sort the lifted markers by ``\tilde{x}`` into ``B_x`` slices of ``n_x``
-   markers and order each slice by ``\tilde{p}``. Marker ``a`` in slice ``b`` at rank ``j`` now
-   occupies slot ``(b, j)`` with position anchor ``x^{\mathrm{anc}}_a = -L_x + (2b - 1) L_x / B_x``
-   and momentum target ``\tau^p_j = m w_{\mathrm{ref}} v_j``, where
-   ``v_j = -V_{\max} + (2j - 1) V_{\max} / n_x`` is the slot velocity.
+   markers and order each slice by ``\tilde{p}``. Marker ``a`` in slice ``b`` at rank ``r`` now
+   occupies slot ``(b, r)`` with position anchor ``x^{\mathrm{anc}}_a = -L_x + (2b - 1) L_x / B_x``
+   and momentum target ``\tau^p_r = m w_{\mathrm{ref}} v_r``, where
+   ``v_r = -V_{\max} + (2r - 1) V_{\max} / n_x`` is the slot velocity.
 4. **Momentum lift ``\Psi_p``.** Compute
    ``(\hat{x}, \hat{p}) = \bigl(x^{\mathrm{anc}} + (\nabla^2 S_2(\tilde{p}))^{-1} (\tilde{x} - x^{\mathrm{anc}}), \, \nabla S_2(\tilde{p})\bigr)``
    using the potential ``S_2`` with parameters ``\beta_{\mathrm{mean}, p}``,
@@ -59,11 +59,11 @@ applies ``T_\mu``.
 For ``\Psi_q``, the adjacent position-target spacing is ``\tau^x_{r+1} - \tau^x_r = 2 L_x / n_v``,
 so the code sets ``\varepsilon_q = \texttt{ε\_q\_spacings} \cdot (2 L_x / n_v)`` (default
 ``\texttt{ε\_q\_spacings} = 2.0``). For ``\Psi_p``, the adjacent momentum-target spacing is
-``\tau^p_{j+1} - \tau^p_j = 2 m w_{\mathrm{ref}} V_{\max} / n_x``, whereas the largest momentum
+``\tau^p_{r+1} - \tau^p_r = 2 m w_{\mathrm{ref}} V_{\max} / n_x``, whereas the largest momentum
 target magnitude is
 
 ```math
-L_p = \max_{1 \le j \le n_x} \lvert \tau^p_j \rvert
+L_p = \max_{1 \le r \le n_x} \lvert \tau^p_r \rvert
     = m w_{\mathrm{ref}} V_{\max} \Big(1 - \frac{1}{n_x}\Big) .
 ```
 
@@ -183,6 +183,7 @@ J = ForwardDiff.jacobian(frozen_psi, vcat(x, momentum(mk)))
     q̃ = round.(res.info.q̃; digits = 4),
     p̃ = round.(res.info.p̃; digits = 4),
     q̂ = round.(res.info.q̂; digits = 4),
+    p̂ = round.(res.info.p̂; digits = 4),
     μ = round.(res.info.μ; digits = 4),
     x̄ = round.(res.markers.x; digits = 4),
     v̄ = round.(res.markers.v; digits = 4),
@@ -258,8 +259,13 @@ bins = sorted_slices([0.3, -1.2, 0.8, -0.1, 1.5, -0.7], [5.0, 1.0, 3.0, 2.0, 4.0
 2. For each marker ``a = a_r`` in slice ``b``, evaluate the mollified pairwise sum
    ``\rho_a = \sum_{s=1}^{n_b} \lvert \tau_r - \tau_s \rvert (u_a - u_{a_s}) / \sqrt{(u_a - u_{a_s})^2 + \varepsilon^2}``
    and set
-   ``\tilde{u}_a = \beta_{\mathrm{mean}} \bar{u} + (\beta_{\mathrm{intra}} - \beta_{\mathrm{mean}}) \bar{u}_b
-   + (1 - \beta_{\mathrm{intra}}) u_a + \beta_{\mathrm{intra}} \rho_a / (n_b \kappa_b)``.
+
+   ```math
+   \tilde{u}_a = \beta_{\mathrm{mean}} \bar{u}
+     + (\beta_{\mathrm{intra}} - \beta_{\mathrm{mean}}) \bar{u}_b
+     + (1 - \beta_{\mathrm{intra}}) u_a
+     + \frac{\beta_{\mathrm{intra}}}{n_b \kappa_b} \rho_a .
+   ```
 3. Assemble the symmetric positive-definite Hessian ``H = \nabla^2 S(u)``.
 4. Solve ``H (\tilde{v} - v^{\mathrm{anc}}) = v - v^{\mathrm{anc}}``.
 

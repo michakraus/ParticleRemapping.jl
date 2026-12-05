@@ -538,10 +538,12 @@ verifies its vanishing for constant weights, and confirms that flipping the sign
    and confirm it equals ``\delta \sum_c (1 - \mu_c) p_c``. When ``\delta = 0``, verify by direct
    matrix multiplication that ``M^\top M^{-\top} = I`` using the closed-form formula in the
    weight-squeeze proposition.
-4. **Canonical trade-off in tail slots.** Starting from the component formula of ``T_\mu``, suppose
-   a single tail marker has ``\mu_1 \ll 1`` while all other markers have ``\mu_a \approx 1`` and
-   ``x_1 - x^{\mathrm{anc}}_1 \ne 0``. Show that ``\lvert \bar{x}_1 - x^{\mathrm{anc}}_1 \rvert``
-   scales as ``O(1 / \mu_1)`` while ``\bar{v}_1`` stays ``O(1)``, and verify how this behaves under
+4. **Canonical trade-off in tail slots.** Starting from the component formula of ``T_\mu`` for
+   ``N \ge 2`` markers, suppose a single tail marker has ``\mu_1 \ll 1`` while all other markers
+   have ``\mu_a \approx 1`` and
+   ``x_1 - x^{\mathrm{anc}}_1 \ne \frac{1}{N} \sum_{c=1}^{N} (x_c - x^{\mathrm{anc}}_c)``. Show
+   that ``\lvert \bar{x}_1 - x^{\mathrm{anc}}_1 \rvert`` scales as ``\Theta(1 / \mu_1)`` while
+   ``\bar{v}_1`` stays ``O(1)``, and verify how this behaves under
    [`canonical_weight_squeeze`](@ref) as ``\mu_1 \to 0^+``.
 5. **Composition defect for a one-marker free flow.** Take ``N = 1``, ``\psi(x, p) = (x, p)``,
    ``H(x, p; \bar{w}) = p^2 / (2 m \bar{w})``, and a smooth weight rule ``\bar{W}(x, p) > 0``.

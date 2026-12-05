@@ -33,9 +33,9 @@ equal slice sizes ``n_v = N / B_v`` and ``n_x = N / B_x``. After the second sort
 each marker ``a`` into a position slice ``b \in \{1, \dots, B_x\}`` at intra-slice momentum rank
 ``r \in \{1, \dots, n_x\}``, the pair ``(b, r)`` — together with its target cell centre
 ``(x^{\mathrm{anc}}_a, v_r)`` — is called the marker's **slot**; the positive scalar ``\mu_a`` is
-the multiplier assigned to that slot. In the code, the result fields `q̃`, `p̃`, `q̂`, `p̂`, `q̄`, and
-`p̄` store these intermediate canonical states, and `q_anc` stores the position anchors
-``x^{\mathrm{anc}}``.
+the multiplier assigned to that slot. In the code, `result.info` stores these intermediate
+canonical states in the fields `q̃`, `p̃`, `q̂`, `p̂`, `q̄`, and `p̄`, and `result.info.plan` stores the
+position anchors ``x^{\mathrm{anc}}`` in `q_anc`.
 
 Two structural facts frame the chapter. First, for frozen slices, orders, anchors, and multipliers,
 the canonical map satisfies ``\psi^* \omega = \omega`` on ``(x, p)`` and the full remap satisfies
