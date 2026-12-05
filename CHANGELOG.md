@@ -570,6 +570,25 @@
   order, `FAILURE_LIMITS`, `run_case`, LF/CRLF, no-ranking, and 22-row fast-subset check strict;
   updated `committed_table_files` to ignore files under `docs/src/assets/standard/P_long/` while
   continuing to reject any other stray file.
+- Rewrote the Home and Foundations manual pages (`docs/src/index.md`, `docs/src/background.md`,
+  `docs/src/symplectic.md`, and `docs/src/obstructions.md`) as a graduate-level scientific
+  computing tutorial while preserving all existing `@id` anchors, `@example` quick-start and
+  animation blocks, and `wave_example()` / `HatProjection(16, 17)` quick-start invariants: added
+  a one-page structural taxonomy table, practitioner decision guide, and corrected roadmaps to
+  `index.md`; added the Vlasov–Poisson/Maxwell derivation, weak-form consistency, quantitative
+  phase-mixing analysis, classical PIC remapping literature citations (`BirdsallLangdon:2004`,
+  `HockneyEastwood:1988`, `Lapenta:2002`, `WangMillerColella:2011`, `Faghihi:2020`), and a
+  collision-free notation glossary to `background.md`; derived the weighted-marker Lagrangian and
+  Noether momentum conservation from Low's action, added a matrix-form exterior-calculus primer,
+  corrected the global exactness statement on `T^d × R^d` (`H^1(T^d; R) ≅ R^d` locally-Hamiltonian
+  / vanishing-flux caveat), and added a 2-marker gauge-step worked example and exercises to
+  `symplectic.md`; corrected the `PairwiseSplineHamiltonian` mean-field framing, tightened the
+  one-map global diffeomorphism hypothesis, corrected the Poisson-map Casimir pullback phrasing,
+  qualified the coarse-graining numerical diffusion statement, corrected the canonical-transport
+  construction ordinal, removed raw `test/*.jl` paths and tolerance dumps in favour of links to
+  `Verification`, and added two hand-calculable worked examples (2-marker weight-dependent
+  separation and explicit Maxwellian fold pair) and exercises to `obstructions.md`. Added
+  `test/verification/foundations_docs.jl` under `"core"` in `test/runtests.jl`.
 
 ### Removed
 

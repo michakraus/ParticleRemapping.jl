@@ -1,78 +1,145 @@
 # Background
 
-This chapter sets out the problem that the whole manual addresses. The weighted markers of a
-particle-in-cell method cluster in phase space, and a redistribution that moves them back should
-respect the Hamiltonian structure of the marker system. The chapter states the requirements on
-such a redistribution and gives the road map of the constructions. The canonical structure itself
-is the subject of the next chapter, [Canonical structure of weighted markers](symplectic.md).
+This chapter motivates the problem addressed throughout the manual. We derive the Vlasov–Poisson
+system and its weak-form discretisation by weighted particle-in-cell (PIC) markers, explain
+quantitatively why phase mixing and filamentation create clustering and phase-space holes,
+situate symplectic remapping within the classical non-symplectic PIC remapping literature, state
+the four design requirements (R1)–(R4), and fix a collision-free [Notation](@ref notation)
+glossary used across all chapters. The canonical structure of weighted markers is derived in the
+next chapter, [Canonical structure of weighted markers](symplectic.md).
 
-## The Vlasov equation and its particle discretisation
+## The Vlasov–Poisson system and its particle discretisation
 
-Consider one species of charged particles with mass ``m`` and charge ``q`` in a self-consistent
-or external electric field ``E``. The phase-space density ``f(x, v, t)`` solves the Vlasov
-equation
-
-```math
-\frac{\partial f}{\partial t} + v \cdot \nabla_x f + \frac{q}{m} E \cdot \nabla_v f = 0 .
-```
-
-A particle method samples ``f`` with ``N`` markers. Marker ``a`` has a position ``x_a``, a
-velocity ``v_a`` and a weight ``w_a > 0``, and the density is represented by the Klimontovich
-sum
+Consider a single collisionless species of charged particles with mass ``m > 0`` and charge
+``q`` moving in ``d`` spatial and ``d`` velocity dimensions, with position
+``x \in \Omega_x`` (either ``\mathbb{R}^d`` or the periodic torus ``\mathbb{T}^d`` of side
+length ``L``) and velocity ``v \in \mathbb{R}^d``. The distribution function ``f(x, v, t) \ge 0``
+evolves under the **Vlasov equation**
 
 ```math
-f(x, v) \approx f_N(x, v) = \sum_{a=1}^{N} w_a \, \delta(x - x_a) \, \delta(v - v_a) .
+\frac{\partial f}{\partial t} + v \cdot \nabla_x f + \frac{q}{m} E(x, t) \cdot \nabla_v f = 0 .
 ```
 
-The markers move along the characteristics ``\dot{x}_a = v_a``,
-``\dot{v}_a = (q/m) E(x_a)``. The density is constant along a characteristic, so the weights do
-not change in time. The total weight ``\sum_a w_a`` is the represented mass (in units of the
-particle number), and ``m \sum_a w_a v_a`` the represented momentum.
+In the electrostatic **Vlasov–Poisson** model, the self-consistent electric field
+``E(x, t) = -\nabla_x \phi(x, t)`` is determined by Poisson's equation
 
-### Marker density and weights
+```math
+-\Delta_x \phi(x, t) = \frac{\rho(x, t)}{\varepsilon_0} , \qquad
+\rho(x, t) = q \int_{\mathbb{R}^d} f(x, v, t) \, \mathrm{d}v + \rho_{\mathrm{bg}} ,
+```
 
-Let ``g(x, v)`` be the density of the markers in phase space, normalised to ``\int g = N``.
-Comparing ``f_N`` with ``f = w \, g`` gives the consistency condition
+where ``\varepsilon_0`` is the vacuum permittivity and ``\rho_{\mathrm{bg}}`` is a uniform
+neutralising background charge density chosen so that ``\int_{\Omega_x} \rho \, \mathrm{d}x = 0``
+on a periodic domain ``\Omega_x = \mathbb{T}^d``. In the electromagnetic **Vlasov–Maxwell**
+generalisation, the acceleration ``(q/m) E`` is replaced by the Lorentz acceleration
+``(q/m)(E + v \times B)`` coupled to Maxwell's equations; the marker kinematics and the
+symplectic remapping framework developed in this manual apply equally to both systems.
+
+Along the characteristic curves
+
+```math
+\dot{x} = v , \qquad \dot{v} = \frac{q}{m} E(x, t) ,
+```
+
+the distribution function is conserved, ``\frac{\mathrm{d}}{\mathrm{d}t} f(x(t), v(t), t) = 0``,
+and the phase-space flow is incompressible:
+``\nabla_x \cdot v + \nabla_v \cdot \big((q/m) E(x, t)\big) = 0``.
+
+### Weak-form marker consistency
+
+A PIC discretisation [HockneyEastwood:1988, BirdsallLangdon:2004](@cite) approximates ``f`` by
+an ensemble of ``N`` weighted markers ``(x_a, v_a, w_a)_{a=1}^N`` with ``w_a > 0`` via the
+Klimontovich empirical measure
+
+```math
+f(x, v, t) \approx f_N(x, v, t) = \sum_{a=1}^{N} w_a \, \delta(x - x_a(t)) \, \delta(v - v_a(t)) .
+```
+
+Because ``f`` is constant along characteristics, each marker moves according to
+``\dot{x}_a = v_a``, ``\dot{v}_a = (q/m) E(x_a, t)`` at constant weight ``\dot{w}_a = 0``.
+
+To relate the discrete weights ``w_a`` to the smooth distribution ``f``, let ``g(x, v) > 0`` be
+the **marker number density** in phase space, normalised to ``\iint g(x, v) \, \mathrm{d}x \,
+\mathrm{d}v = N`` (so ``g / N`` is the sampling probability density). Testing ``f_N`` against any
+smooth compactly supported observable ``\varphi(x, v)`` gives the Monte Carlo or quadrature
+approximation
+
+```math
+\langle f_N, \varphi \rangle
+= \sum_{a=1}^{N} w_a \, \varphi(x_a, v_a)
+\approx \iint_{\Omega_x \times \mathbb{R}^d} w(x, v) \, \varphi(x, v) \, g(x, v) \, \mathrm{d}x \, \mathrm{d}v ,
+```
+
+where ``w(x, v)`` is a smooth weight field interpolating ``w_a = w(x_a, v_a)``. Requiring weak
+consistency ``\langle f_N, \varphi \rangle \to \langle f, \varphi \rangle = \iint f(x, v) \,
+\varphi(x, v) \, \mathrm{d}x \, \mathrm{d}v`` for every smooth test function ``\varphi`` yields
+the pointwise consistency relation ``w \, g = f``, namely
 
 ```math
 w_a = \frac{f(x_a, v_a)}{g(x_a, v_a)} .
 ```
 
-Two loadings are common:
+Two standard loadings sit at opposite ends of this relation:
 
-- **uniform loading:** the markers are equidistributed in a box ``\Omega`` of phase space,
-  ``g = \bar{g} = N / |\Omega|``, and the weights are ``w_a = c \, f(x_a, v_a)`` with
-  ``c = |\Omega| / N``;
-- **importance sampling:** the markers are drawn from ``g \propto f`` and all weights are equal.
+- **Uniform (lattice or equidistributed) loading:** markers are placed uniformly over a bounded
+  box ``\Omega \subset \Omega_x \times \mathbb{R}^d`` with constant density
+  ``g = \bar{g} = N / |\Omega|``, giving spatially and velocity-varying weights
+  ``w_a = (|\Omega| / N) \, f(x_a, v_a)``.
+- **Importance sampling:** markers are drawn from ``g \propto f`` so that all markers carry the
+  same weight ``w_a = (\iint f) / N``.
+
+From the weak form with ``\varphi = 1`` and ``\varphi = m v``, the total weight
+``W = \sum_{a=1}^N w_a`` represents the total particle number (or mass in units of ``m``) and
+``P = m \sum_{a=1}^N w_a v_a`` represents the total physical momentum.
 
 ### The canonical momentum
 
-The weight enters the mechanics of the markers. In the Lagrangian of [Low:1958](@citet),
-discretised with weighted markers, marker ``a`` carries the kinetic energy
-``\frac{m}{2} w_a |\dot{x}_a|^2``, so its canonical momentum is
+The marker weights enter the mechanics directly. Substituting ``f_N`` into the phase-space
+Lagrangian of [Low:1958](@citet) assigns marker ``a`` the kinetic energy
+``\frac{1}{2} m w_a |\dot{x}_a|^2``, so its conjugate canonical momentum is
 
 ```math
 p_a = m \, w_a \, v_a .
 ```
 
-The positions and these momenta are canonical coordinates of the marker system, and the total
-momentum ``P = \sum_a p_a`` is the physical momentum of the represented density. The
-[next chapter](@ref canonical-coordinates) derives this and the symplectic form that it carries.
+The coordinates ``(x_a, p_a)_{a=1}^N`` are canonical for the marker ensemble, and the sum
+``P = \sum_{a=1}^N p_a`` is both the physical momentum and the Noether invariant of spatial
+translations. The [next chapter](@ref canonical-coordinates) derives this structure from Low's
+action in full detail.
 
-## Clustering and holes
+## Phase mixing, filamentation, and holes
 
-The characteristic flow preserves phase-space volume. In the continuum limit a uniform marker
-density therefore stays uniform. For a finite number of markers this is not true at the
-resolution scale. Phase mixing stretches the initial arrangement into filaments, the local marker
-spacing becomes anisotropic, and regions appear that contain few or no markers. Such regions are
-called **holes**. A hole increases the noise of every moment that the markers deposit on a grid,
-and it leaves a part of phase space unresolved. With importance sampling, a hole in ``f`` is also
-a hole in the marker distribution.
+Although the continuum characteristic flow preserves phase-space volume, any finite marker
+ensemble degrades under **phase mixing** and **filamentation**. The mechanism is already
+visible in one-dimensional free streaming (``E = 0``): an initial perturbation
+``f_0(x, v) = f_M(v) (1 + \alpha \cos(k x))`` evolves into
 
-The following example loads ``40 \times 40`` markers on a lattice in ``[0, 2\pi) \times [-4, 4]``
-with weights ``w \propto f``, for ``f(x, v) = (1 + 0.3 \cos x) \, e^{-v^2/2} / \sqrt{2\pi}``, and
-pushes them in the fixed field ``E(x) = -0.5 \sin x`` (with ``q/m = 1``) with the leapfrog scheme.
-The panels count the cells of a ``16 \times 16`` grid that hold no marker.
+```math
+f(x, v, t) = f_M(v) \big(1 + \alpha \cos(k x - k v t)\big) ,
+```
+
+whose velocity-space wavenumber grows linearly as ``k_v(t) = k t``. The characteristic filament
+thickness in velocity shrinks as ``\delta v(t) \sim 2\pi / (k t)``; once ``\delta v(t)`` falls
+below the initial inter-marker velocity spacing ``\Delta v_0``, discrete markers can no longer
+resolve the alternating ridges and troughs. In a nonlinear electrostatic wave, differential
+rotation inside trapping islands and exponential stretching near hyperbolic X-points amplify
+this anisotropy much faster: markers pile up along narrow filaments while leaving behind empty
+or sparsely populated regions called **holes**.
+
+In a PIC simulation, a hole degrades accuracy in two ways. First, every grid moment deposited
+from the markers carries statistical sampling variance scaling inversely with the local marker
+count, so under-sampled cells amplify electrostatic field noise
+[BirdsallLangdon:2004, HockneyEastwood:1988](@cite). Second, a hole leaves a region of phase
+space completely blind to newly growing instabilities (for example, in the suprathermal tail of
+a bump-on-tail distribution). Under importance sampling, any low-density region of ``f`` is
+simultaneously a hole in the marker distribution.
+
+The following example loads ``40 \times 40`` markers on a regular lattice in
+``[0, 2\pi) \times [-4, 4]`` with weights ``w_a \propto f(x_a, v_a)`` for
+``f(x, v) = (1 + 0.3 \cos x) \, e^{-v^2/2} / \sqrt{2\pi}``, and pushes them in the fixed
+electric field ``E(x) = -0.5 \sin x`` (with ``q/m = 1``) using the symplectic leapfrog scheme.
+Each panel counts the empty cells of a ``16 \times 16`` phase-space grid as filamentation
+develops.
 
 ```@example background
 using ParticleRemapping, CairoMakie
@@ -108,8 +175,8 @@ end
 fig
 ```
 
-The animation follows the leapfrog push of the lattice markers in the fixed field from the initial
-state to the end of the run.
+The animation tracks the same leapfrog evolution from the uniform lattice at ``t = 0`` through
+trapping and filamentation at ``t = 40``.
 
 ```@example background
 let x = x0, v = v0
@@ -128,94 +195,133 @@ nothing # hide
 <video src="./background-clustering.mp4" controls loop muted playsinline style="width:100%"></video>
 ```
 
-## Remapping
+## Classical PIC remapping versus symplectic redistribution
 
-A **redistribution** (remapping, resampling) step moves the markers back towards a regular
-arrangement and assigns new weights so that the represented density does not change. In its usual
-form it deposits the markers on a grid and samples new ones from the grid density. This is a
-coarse-graining step: it adds numerical diffusion and it does not respect the Hamiltonian structure
-of the marker system. This manual asks which redistributions of weighted markers are compatible
-with the canonical structure, and constructs four of them.
+To counteract clustering and holes, the classical PIC literature developed two main families of
+non-symplectic particle management techniques:
+
+- **Grid-based phase-space remapping:** markers are deposited onto an Eulerian or adaptive
+  phase-space grid to reconstruct a smooth approximation ``f_h`` and fresh markers are placed at
+  the grid nodes with weights proportional to ``f_h`` [WangMillerColella:2011](@cite), or
+  constrained resampling solves a local optimisation problem to preserve low-order moments on
+  each cell [Faghihi:2020](@cite).
+- **Particle rezoning (merging and splitting):** neighbouring markers in over-populated cells
+  are merged into fewer heavier markers, while heavy markers in sparse regions are split into
+  several lighter ones, subject to exact conservation of local charge, momentum, and kinetic
+  energy [Lapenta:2002](@cite).
+
+Both families reduce sampling noise effectively, but neither preserves the canonical symplectic
+two-form ``\omega = \sum_{a=1}^N \mathrm{d}x_a \wedge \mathrm{d}p_a`` of a geometric PIC
+discretisation:
+
+1. **Grid-based resampling breaks invertibility and adds diffusion.** Projecting markers onto a
+   fixed phase-space grid discards sub-grid filament structure, introducing irreversible
+   coarse-graining numerical diffusion. Moreover, resetting positions onto a state-independent
+   grid ``\bar{x}_a = x_a^{\mathrm{grid}}`` forces ``\mathrm{d}\bar{x}_a = 0``, so the pullback
+   of the canonical form vanishes identically, ``\Phi^* \omega \equiv 0 \neq \omega``
+   ([fixed-grid no-go](@ref variational-closure)).
+2. **Merging and splitting alter the phase-space manifold and Jacobian.** Changing the marker
+   count ``N`` maps between phase spaces of different dimensions, while even fixed-``N``
+   moment-matching replacements determine ``(\bar{x}_a, \bar{v}_a, \bar{w}_a)`` without enforcing
+   the symplectic Jacobian identity ``D\Phi^{\mathsf{T}} \mathbb{J} D\Phi = \mathbb{J}``.
+
+This manual asks the complementary geometric question: *when we insist on preserving the
+canonical two-form of the marker system, which redistributions exist, what obstructions govern
+them, and how do they perform on standard kinetic test problems?*
 
 ### [Requirements](@id requirements)
 
-A *redistribution map* takes the markers ``(x_a, v_a, w_a)_a`` to new markers
-``(\bar{x}_a, \bar{v}_a, \bar{w}_a)_a``, with the new momenta
-``\bar{p}_a = m \bar{w}_a \bar{v}_a``. The requirements are:
+A *redistribution map* takes an input ensemble ``(x_a, v_a, w_a)_{a=1}^N`` with ``w_a > 0`` to
+an output ensemble ``(\bar{x}_a, \bar{v}_a, \bar{w}_a)_{a=1}^N`` with ``\bar{w}_a > 0`` and new
+canonical momenta ``\bar{p}_a = m \bar{w}_a \bar{v}_a``. We formulate four requirements:
 
 - **(R1) Symplecticity.** The map ``(x, p) \mapsto (\bar{x}, \bar{p})`` preserves the canonical
-  form ``\omega = \sum_a \mathrm{d}x_a \wedge \mathrm{d}p_a``.
-- **(R2) Momentum.** ``\bar{P} = P``.
-- **(R3) Consistency.** The new weights represent the same density:
-  ``\bar{w}_a = c' f_h(\bar{x}_a, \bar{v}_a)``, where ``f_h`` is an approximation of the
-  represented density and ``c'`` a normalisation.
-- **(R4) Equidistribution.** The markers ``(\bar{x}_a, \bar{v}_a)`` are approximately
-  equidistributed afterwards.
+  symplectic two-form ``\omega = \sum_{a=1}^N \mathrm{d}x_a \wedge \mathrm{d}p_a`` (equivalently,
+  the redistribution preserves the presymplectic pullback ``\omega_N = \Pi^* \omega`` on
+  ``(x, v, w)``).
+- **(R2) Momentum conservation.** Total momentum is preserved exactly: ``\bar{P} = P``.
+- **(R3) Density consistency.** The output weights represent the same phase-space density:
+  ``\bar{w}_a = c' f_h(\bar{x}_a, \bar{v}_a)``, where ``f_h`` approximates the represented
+  density and ``c' > 0`` is a normalisation factor (or more generally ``\bar{w}_a \approx
+  f_h(\bar{x}_a, \bar{v}_a) / \bar{g}(\bar{x}_a, \bar{v}_a)``).
+- **(R4) Equidistribution.** The output markers ``(\bar{x}_a, \bar{v}_a)`` cover phase space
+  more evenly than the clustered input, reducing holes and spacing anisotropy.
 
-Each construction meets (R1) exactly. Which of (R2)–(R4) it meets exactly, which approximately,
-and which further quantities (grid charge, kinetic energy, total weight) it keeps, is stated in its
-chapter and collected in the [comparison](comparison.md).
+Every construction in this manual satisfies (R1) exactly (for frozen parameters, and in the case
+of gauge rezoning for arbitrary state dependence). Which of (R2)–(R4) and which additional
+invariants (total weight, grid charge, grid current, kinetic energy) each construction keeps
+exactly or approximately are summarised below and compared quantitatively in
+[Comparison and open questions](@ref comparison).
 
 ## [The constructions](@id constructions)
 
-The weights add freedom. A change of weight at a fixed canonical momentum,
-``(x, v, w) \mapsto (x, \lambda v, w / \lambda)``, is the identity on ``(x, p)``, so it is
-symplectic for any ``\lambda > 0``, even one that depends on the state of the whole ensemble. The
-[factorisation lemma](@ref factorisation-lemma) of the next chapter shows that *every* symplectic
-redistribution is a canonical map ``\psi`` of ``(x, p)`` followed by such a
-[gauge step](@ref gauge-step). The chapter after it,
-[Symplectic redistribution](@ref obstructions), shows what this leaves possible: a
-smooth canonical map applied to every marker moves a hole but cannot shrink it
-([Liouville](@ref liouville-holes)), so a redistribution that fills holes either changes the
-weights, or moves the markers with a map that depends on their weights or couples them.
+The marker weights supply a crucial geometric degree of freedom. Rescaling velocity and weight
+inversely at fixed canonical momentum, ``(x_a, v_a, w_a) \mapsto (x_a, \lambda_a v_a,
+w_a / \lambda_a)`` with ``\lambda_a > 0``, acts as the identity on ``(x, p)`` and therefore
+preserves ``\omega_N`` for *any* positive stretches ``\lambda_a``, even when ``\lambda_a``
+depends on the state of the entire ensemble. The [factorisation lemma](@ref factorisation-lemma)
+proves that *every* symplectic redistribution factors into a canonical map ``\psi`` on
+``(x, p)`` followed by such a [gauge step](@ref gauge-step). Conversely,
+[Symplectic redistribution](@ref obstructions) proves that any single canonical map applied
+identically to all markers moves holes without shrinking their canonical volume
+([Liouville](@ref liouville-holes)); filling holes therefore requires changing the weights,
+using a weight-dependent Hamiltonian, or coupling markers beyond a mean field.
 
-The four constructions of the manual differ in how they choose ``\psi`` and the new weights:
+The four constructions of this manual choose ``\psi`` and the new weights ``\bar{w}`` as
+follows:
 
-| chapter | module | the canonical map ``\psi`` | the new weights | kept exactly |
+| Chapter | Module | Canonical map ``\psi`` | New weights ``\bar{w}`` | Exact invariants |
 |:--|:--|:--|:--|:--|
-| [Hamiltonian particle projection](@ref projection-index) | [`Projection`](@ref) | kicks and drifts, or non-separable stages, of a weight-dependent Hamiltonian, fitted to target points | a projected density, or a charge-conserving reweighting | ``\omega`` for fixed parameters, ``P``, total weight; grid charge in the charge-conserving variant |
-| [Spline-projection redistribution](@ref redistribution-overview) | [`Redistribution`](@ref) | one symplectic step of a pairwise spline Hamiltonian, solved to reach relaxed targets | a positive spline projection with exact mass and momentum | ``\omega`` for fixed parameters, ``P``, total weight |
-| [Gauge rezoning and canonical transport](@ref remap-overview) | [`Remapping`](@ref) | the identity (gauge rezoning), or a given canonical map (canonical transport) | stretches from a constrained optimisation; or current-quantile matching | ``\omega`` (the gauge rezoning for any state dependence), ``x``, ``p``, grid current; grid charge and kinetic energy by constraints |
-| [Sliced redistribution](@ref sliced-overview) | [`SlicedRedistribution`](@ref) | sliced quantile cotangent lifts and a canonical weight squeeze, explicit | the squeeze multipliers | ``\omega`` for fixed slices and multipliers, ``P``, total weight |
+| [Hamiltonian particle projection](@ref projection-index) | [`Projection`](@ref) | Kicks and drifts, or non-separable stages, of a weight-dependent Hamiltonian fitted to density-interpolation targets | Projected or dynamical low-rank density, or charge-conserving reweighting | ``\omega`` (frozen parameters), ``P``, total weight; grid charge in the charge-conserving variant |
+| [Spline-projection redistribution](@ref redistribution-overview) | [`Redistribution`](@ref) | Symplectic step (or substeps) of a translation- and permutation-invariant pairwise spline Hamiltonian solved to relaxed targets | Positive, moment-compatible KKT spline projection at the targets | ``\omega`` (frozen parameters), ``P``, total weight |
+| [Gauge rezoning and canonical transport](@ref remap-overview) | [`Remapping`](@ref) | Identity (gauge rezoning), or a prescribed canonical map (canonical transport) | Stretches from constrained optimisation (gauge rezoning), or current-quantile matching (canonical transport) | ``\omega`` (closed-loop for gauge rezoning), ``x``, ``p``, ``P``, grid current; constrained grid charge and kinetic energy |
+| [Sliced redistribution](@ref sliced-overview) | [`SlicedRedistribution`](@ref) | Explicit sliced quantile cotangent lifts and a canonical weight squeeze | Squeeze multipliers from kernel density ratio | ``\omega`` (frozen slices and multipliers), ``P``, total weight |
 
-The first two chapters move the markers to target points with a map whose parameters are fitted
-or solved for. The third keeps the canonical map fixed, the identity or a given map, and chooses
-the new weights. The fourth builds an explicit map that couples the markers. Every chapter runs
-the same [standard experiments](@ref standard-experiments). Where the
-parameters, slices or multipliers are computed from the markers, the map is symplectic for their
-frozen values; [Parameters that depend on the state](@ref state-dependent-parameters) states what
-this means and when it can be closed. Each
-construction implements the common interface [`remap`](@ref)`(method, markers)`, which returns a
-[`RemapResult`](@ref) with the new markers and the diagnostics of the method.
-[`conservation_report`](@ref) compares two marker sets.
-
-The constructions come from four sets of research notes: *Hamiltonian remapping of weighted
-particles in 1D-1V*, *Hamiltonian particle projection: a symplectic redistribution of weighted
-markers*, *Symplectic redistribution of weighted particles in phase space*, and a derivation of
-the sliced redistribution, whose note is written from the [sliced chapter](@ref sliced-overview).
-The
-[verification](@ref verification) chapter lists which number of each source the package
-reproduces.
+The first two chapters fit or solve for the parameters of a Hamiltonian flow to reach target
+points. The third fixes ``\psi`` (either the identity or a prescribed canonical map) and focuses
+all design freedom on the weights. The fourth builds an explicit coupled map directly from
+order-based slices. Every construction shares the common interface
+[`remap`](@ref)`(method, markers)` returning a [`RemapResult`](@ref), evaluated against the same
+[standard experiments](@ref standard-experiments) with [`conservation_report`](@ref). Where
+parameters, slices, or multipliers are computed from the incoming markers, symplecticity holds
+at their frozen values; [Parameters that depend on the state](@ref state-dependent-parameters)
+characterises the exact closed-loop defect and when variational closure eliminates it.
 
 ## [Notation](@id notation)
 
-| symbol | meaning |
-|:--|:--|
-| ``N``, ``a`` | number of markers, marker index |
-| ``d`` | number of position (and velocity) components |
-| ``m``, ``q`` | mass and charge of the species |
-| ``x_a``, ``v_a``, ``w_a`` | position, velocity and weight of marker ``a`` |
-| ``p_a = m w_a v_a`` | canonical momentum |
-| ``P = \sum_a p_a`` | total momentum |
-| ``\omega = \sum_a \mathrm{d}x_a \wedge \mathrm{d}p_a`` | canonical symplectic form on ``(x, p)`` |
-| ``\Pi(x, v, w) = (x, p)``, ``\omega_N = \Pi^* \omega`` | kinematic projection, presymplectic form on ``(x, v, w)`` |
-| ``\mathcal{Z}``, ``\mathcal{M}``, ``\zeta = (\xi, \eta)`` | ensemble phase space ``(x, p)``, single-marker phase space and its points |
-| ``\mathbb{J}`` | canonical matrix ``\begin{pmatrix} 0 & I \\ -I & 0 \end{pmatrix}`` |
-| ``f``, ``f_h``, ``g``, ``n`` | represented density, its approximation, marker density in ``(x, v)``, marker density in ``(x, p)`` |
-| ``L``, ``N_g``, ``\Delta x`` | length of the periodic domain, number of grid nodes, grid spacing |
-| ``S_i`` | linear B-spline (hat) shape function of node ``i`` |
-| ``\mathcal{M}_i^{(k)}`` | grid moment ``\sum_a w_a S_i(x_a) v_a^k`` |
-| ``\psi``, ``\lambda_a`` | canonical map and stretches of a redistribution |
+The table below fixes the notation shared across the Foundations and construction chapters,
+avoiding symbol collisions between phase-space coordinates, weights, moments, grids, and maps.
 
-Each chapter states how it marks the image of its map (a bar, a hat, a prime or a capital
-letter) and its own symbols.
+| Symbol | Meaning |
+|:--|:--|
+| ``d`` | Number of spatial (and velocity) dimensions (``1\text{D}1\text{V}`` has ``d = 1``, ``3\text{D}3\text{V}`` has ``d = 3``) |
+| ``N``, ``a, b`` | Number of markers and marker indices (``a, b \in \{1, \dots, N\}``) |
+| ``m``, ``q``, ``\varepsilon_0`` | Species mass, species charge, and vacuum permittivity |
+| ``\Omega_x``, ``\Omega`` | Spatial domain (``\mathbb{R}^d`` or ``\mathbb{T}^d``) and bounded phase-space box |
+| ``x_a``, ``v_a``, ``w_a`` | Position, velocity, and positive weight (``w_a > 0``) of marker ``a`` |
+| ``p_a = m w_a v_a`` | Canonical momentum of marker ``a`` |
+| ``W = \sum_a w_a``, ``P = \sum_a p_a`` | Total weight (represented mass in units of ``m``) and total canonical momentum |
+| ``K = \tfrac{1}{2} m \sum_a w_a \lvert v_a \rvert^2`` | Total marker kinetic energy (``= \sum_a \lvert p_a \rvert^2 / (2 m w_a)``) |
+| ``\mathcal{M}``, ``\zeta = (\xi, \eta)`` | Single-marker phase space (``\mathbb{T}^d \times \mathbb{R}^d`` or ``\mathbb{R}^{2d}``) and its generic point |
+| ``\mathcal{Z} = \mathcal{M}^N``, ``z = (z_1, \dots, z_N)`` | Ensemble canonical phase space with ``z_a = (x_a, p_a)`` |
+| ``\mathbb{J}`` | Canonical symplectic matrix ``\begin{pmatrix} 0 & I \\ -I & 0 \end{pmatrix}`` |
+| ``\vartheta``, ``\omega = -\mathrm{d}\vartheta = \sum_a \mathrm{d}x_a \wedge \mathrm{d}p_a`` | Poincaré–Cartan one-form and canonical symplectic two-form on ``\mathcal{Z}`` |
+| ``\Pi(x, v, w) = (x, p)``, ``\omega_N = \Pi^* \omega`` | Kinematic projection and presymplectic two-form on the ``(2d + 1)N``-dimensional state space |
+| ``\mathrm{d}``, ``\iota_\xi``, ``\mathcal{L}_X``, ``\Phi^*`` | Exterior derivative, interior product, Lie derivative, and pullback along a map ``\Phi`` |
+| ``\{A, B\}`` | Canonical Poisson bracket ``\sum_i (\partial_{\xi^i} A \, \partial_{\eta_i} B - \partial_{\eta_i} A \, \partial_{\xi^i} B)`` |
+| ``f``, ``f_N``, ``f_h`` | Continuum phase-space density, Klimontovich marker sum, and finite-resolution density approximation |
+| ``g``, ``n``, ``\mu_N`` | Marker density in ``(x, v)``, marker density in ``(x, p)``, and empirical measure ``\sum_a \delta_{z_a}`` |
+| ``\phi``, ``E = -\nabla_x \phi``, ``\rho`` | Electrostatic potential, electric field, and charge density |
+| ``L``, ``N_g``, ``\Delta x = L / N_g`` | Periodic domain length, number of spatial grid nodes, and grid spacing |
+| ``S_i`` | Linear B-spline (hat) shape function centred at grid node ``x_i`` |
+| ``\mathcal{M}_i^{(k)} = \sum_a w_a S_i(x_a) v_a^k`` | ``k``-th grid velocity moment at node ``i`` (charge ``\rho_i = q \mathcal{M}_i^{(0)}``, current ``j_i = q \mathcal{M}_i^{(1)}``) |
+| ``\mathcal{R}``, ``\psi``, ``G_\lambda``, ``\lambda_a`` | Redistribution map, canonical map on ``\mathcal{Z}``, gauge step, and positive velocity stretches |
+| ``(\bar{x}_a, \bar{v}_a, \bar{w}_a, \bar{p}_a)`` | Output (post-remapping) state of marker ``a`` (individual chapters note any chapter-specific hats or primes) |
+| ``\theta``, ``\Theta(z)``, ``\tau`` | Parameter vector of a Hamiltonian family, state-dependent parameter map, and pseudo-time step |
+| ``v_{\mathrm{th}}``, ``p_{\max}`` | Thermal velocity and peak canonical momentum of the velocity–momentum fold |
+
+In [Symplectic redistribution](@ref obstructions), two chapter-local map symbols carry explicit
+arguments to distinguish them from the scalar ensemble totals ``W`` and ``P``: ``W(\zeta)``
+(or ``W(x, p)``) denotes the smooth weight field in canonical coordinates, and
+``P_{\bar{x}}(\bar{v})`` denotes the single-marker velocity–momentum fold map at fixed position
+``\bar{x}``.
