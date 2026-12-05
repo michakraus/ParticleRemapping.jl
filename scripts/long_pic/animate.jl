@@ -1,0 +1,681 @@
+# Render single-method and multi-panel overview MP4 animations from HDF5 trajectories
+# produced by `scripts/long_pic/simulate.jl`.
+#
+#     julia --startup-file=no --project=scripts scripts/long_pic/animate.jl \
+#         --case two_stream [--tier A|B|all] [--trigger fixed|adaptive|both] \
+#         [--runs-dir DIR] [--results-dir DIR] [--fps 12] \
+#         [--methods csv] [--no-single] [--no-overview]
+
+using CairoMakie
+using CairoMakie: RGBf
+using Printf
+
+if !isdefined(@__MODULE__, :load_long_pic_hdf5)
+    include(joinpath(@__DIR__, "io.jl"))
+end
+
+const NEGATIVE_CLIP_COLOR = RGBf(0.85, 0.22, 0.30)
+const NEGATIVE_CLIP_EPS = -1e-10
+const TRACE_FLOOR = 1e-16
+
+const ALL_REALISTIC_CASES = (
+    "two_stream", "bump_on_tail", "linear_landau", "nonlinear_landau")
+const VALID_TIERS = ("A", "B")
+const VALID_TRIGGERS = ("fixed", "adaptive")
+const DEFAULT_PIC_METHOD_ORDER = (
+    "none", "gauge", "sliced", "projection", "projection_charge",
+    "nonseparable", "nonseparable_charge", "grid_lumped", "moment_merge_split")
+const REFERENCE_SOLVERS = ("spline_galerkin", "grid_arakawa")
+const VALID_ANIMATE_METHODS = (
+    DEFAULT_PIC_METHOD_ORDER..., "reference_spline_galerkin", "reference_grid_arakawa")
+
+"""
+    is_continuum_run(run) -> Bool
+
+Return `true` when `run` is a continuum reference trajectory rather than a PIC run.
+"""
+function is_continuum_run(run)
+    run.tier == "reference" || run.method in REFERENCE_SOLVERS
+end
+
+"""
+    output_stem(run) -> String
+
+Return the output filename stem for `run`: `"reference_<solver>"` for continuum runs and
+`run.method` for PIC runs.
+"""
+function output_stem(run)
+    is_continuum_run(run) ? "reference_$(run.method)" : String(run.method)
+end
+
+"""
+    status_badge(run) -> String
+
+Format a compact status badge for failed or timed-out runs, or `""` for successful runs.
+"""
+function status_badge(run)
+    if run.status == "success"
+        return ""
+    elseif run.status == "timeout"
+        return run.failed_at > 0 ? "[TIMEOUT @ step $(run.failed_at)]" : "[TIMEOUT]"
+    else
+        return run.failed_at > 0 ? "[FAILED @ step $(run.failed_at)]" : "[FAILED]"
+    end
+end
+
+"""
+    clamp_error_trace(vals; floor = TRACE_FLOOR) -> Vector{Float64}
+
+Map each finite value `v` to `max(abs(Float64(v)), floor)` and each non-finite value to
+`NaN` for safe `log10` plotting.
+"""
+function clamp_error_trace(vals::AbstractVector{<:Real}; floor::Float64 = TRACE_FLOOR)
+    out = Vector{Float64}(undef, length(vals))
+    for i in eachindex(vals)
+        v = Float64(vals[i])
+        out[i] = isfinite(v) ? max(abs(v), floor) : NaN
+    end
+    out
+end
+
+"""
+    log_ylimits(series_list; floor = TRACE_FLOOR, fallback = (TRACE_FLOOR, 1.0)) -> Tuple{Float64, Float64}
+
+Compute positive `log10`-safe y-axis limits across `series_list`. Returns `fallback` when
+every entry across all series is non-finite or non-positive.
+"""
+function log_ylimits(series_list; floor::Float64 = TRACE_FLOOR,
+        fallback::Tuple{Float64, Float64} = (TRACE_FLOOR, 1.0))
+    has_finite = false
+    ymin = Inf
+    ymax = -Inf
+    for s in series_list
+        for raw in s
+            v = Float64(raw)
+            if isfinite(v) && v > 0.0
+                has_finite = true
+                if v < ymin
+                    ymin = v
+                end
+                if v > ymax
+                    ymax = v
+                end
+            end
+        end
+    end
+    has_finite || return fallback
+    lo_exp = floor10(min(floor, ymin))
+    hi_exp = ceil(log10(max(ymax, 10.0^(lo_exp + 2.0)))) + 0.5
+    (10.0^lo_exp, 10.0^hi_exp)
+end
+
+floor10(x::Real) = floor(log10(x))
+
+function _format_pow10(e::Int)
+    rich("10", superscript(replace(string(e), "-" => "−")))
+end
+
+function safe_ticks_log(lo::Float64, hi::Float64)
+    e0 = ceil(Int, log10(lo))
+    e1 = floor(Int, log10(hi))
+    step_e = max(1, ceil(Int, (e1 - e0) / 5))
+    exps = collect(e0:step_e:e1)
+    isempty(exps) && (exps = [e0])
+    (10.0 .^ exps, [_format_pow10(e) for e in exps])
+end
+
+"""
+    frame_index_for_time(t_vec, t_target) -> Int
+
+Return the last frame index in `t_vec` with `t_vec[idx] <= t_target + 1e-9`, clamped to
+`1:length(t_vec)`, or `0` when `t_vec` is empty.
+"""
+function frame_index_for_time(t_vec::AbstractVector{<:Real}, t_target::Real)
+    isempty(t_vec) && return 0
+    idx = searchsortedlast(t_vec, Float64(t_target) + 1e-9)
+    clamp(idx, 1, length(t_vec))
+end
+
+"""
+    phase_space_slice(run, k::Int) -> Tuple{Vector{Float64}, Vector{Float64}, Matrix{Float64}}
+
+Return `(xs, vs, F)` for frame `k` of `run`: cell-edge coordinates for PIC histograms,
+periodic-wrapped `x` column for continuum grids, and a zero placeholder slice when `run`
+has zero frames.
+"""
+function phase_space_slice(run, k::Int)
+    nx_e, nv_e, nf = size(run.f)
+    F = if nf == 0
+        zeros(Float64, max(nx_e, 1), max(nv_e, 1))
+    else
+        idx = clamp(k, 1, nf)
+        Float64.(run.f[:, :, idx])
+    end
+    if !is_continuum_run(run)
+        xs = collect(range(0.0, run.L; length = size(F, 1) + 1))
+        vs = collect(range(-run.V, run.V; length = size(F, 2) + 1))
+        return xs, vs, F
+    else
+        x_base = isempty(run.x_eval) ?
+                 collect(range(0.0, run.L; length = size(F, 1) + 1)[1:size(F, 1)]) :
+                 run.x_eval
+        v_base = isempty(run.v_eval) ?
+                 collect(range(-run.V, run.V; length = size(F, 2))) : run.v_eval
+        xs = vcat(x_base, run.L)
+        Fp = vcat(F, F[1:1, :])
+        return xs, v_base, Fp
+    end
+end
+
+function compute_shared_fmax(runs)
+    cont_runs = [r for r in runs if is_continuum_run(r) && size(r.f, 3) >= 1]
+    pool = isempty(cont_runs) ? [r for r in runs if size(r.f, 3) >= 1] : cont_runs
+    fmax = 0.0
+    for r in pool
+        frame1 = view(r.f, :, :, 1)
+        for val in frame1
+            fv = Float64(val)
+            if isfinite(fv) && fv > fmax
+                fmax = fv
+            end
+        end
+    end
+    fmax > 0.0 ? max(fmax, 1e-6) : 1.0
+end
+
+function _plot_safe_trace!(ax, t::AbstractVector{<:Real}, y::AbstractVector{<:Real};
+        kwargs...)
+    (isempty(t) || isempty(y)) && return nothing
+    n = min(length(t), length(y))
+    n_fin = count(i -> isfinite(t[i]) && isfinite(y[i]), 1:n)
+    n_fin == 0 && return nothing
+    if n_fin == 1
+        idx = findfirst(i -> isfinite(t[i]) && isfinite(y[i]), 1:n)
+        col = get(kwargs, :color, :steelblue)
+        lbl = get(kwargs, :label, nothing)
+        if lbl === nothing
+            return scatter!(ax, [t[idx]], [y[idx]]; color = col, markersize = 7)
+        else
+            return scatter!(ax, [t[idx]], [y[idx]]; color = col, markersize = 7,
+                label = lbl)
+        end
+    end
+    lines!(ax, t[1:n], y[1:n]; kwargs...)
+end
+
+function _plot_safe_scatter!(ax, t::AbstractVector{<:Real}, y::AbstractVector{<:Real};
+        kwargs...)
+    (isempty(t) || isempty(y)) && return nothing
+    n = min(length(t), length(y))
+    mask = [isfinite(t[i]) && isfinite(y[i]) for i in 1:n]
+    any(mask) || return nothing
+    scatter!(ax, t[1:n][mask], y[1:n][mask]; kwargs...)
+end
+
+function _format_single_title(run, k::Int)
+    tval = isempty(run.t) ? 0.0 : run.t[clamp(k, 1, length(run.t))]
+    badge = status_badge(run)
+    suffix = isempty(badge) ? "" : "   |   $badge"
+    if is_continuum_run(run)
+        return @sprintf("%s — %s   |   t = %.2f   |   %d×%d%s",
+            run.label, run.case_title, tval, run.nx, run.nv, suffix)
+    else
+        n_so_far = count(rt -> rt <= tval + 1e-9, run.remap_times)
+        return @sprintf("%s — %s   |   t = %.2f   |   N = %d   |   remaps = %d/%d%s",
+            run.label, run.case_title, tval, run.N, n_so_far, run.n_remaps, suffix)
+    end
+end
+
+"""
+    render_single_animation(run, outpath; fmax, fps = 12) -> String
+
+Render a three-panel MP4 animation for a single PIC or continuum run:
+- Top row: phase-space heatmap `f(x, v, t)` on `[NEGATIVE_CLIP_EPS, fmax]` (`:viridis` with
+  crimson `lowclip`).
+- Bottom-left: `log10` relative mass, momentum, and energy errors with remap ticks and a
+  moving time cursor.
+- Bottom-right: `log10` cumulative composite symplecticity defect and per-remap open-loop
+  and closed-loop markers with a moving time cursor.
+"""
+function render_single_animation(run, outpath::AbstractString;
+        fmax::Float64, fps::Int = 12)
+    fps >= 1 || throw(ArgumentError("fps must be >= 1, got $fps"))
+    mkpath(dirname(abspath(outpath)))
+
+    nf = length(run.t)
+    nframes_rec = max(1, nf)
+    t_vals = nf == 0 ? [0.0] : run.t
+    t_end = max(isempty(run.t) ? run.tfinal : run.t[end], 1e-6)
+
+    rel_M = clamp_error_trace(run.rel_mass)
+    rel_P = clamp_error_trace(run.rel_momentum)
+    rel_E = clamp_error_trace(run.rel_energy)
+    yl_mpe = log_ylimits((rel_M, rel_P, rel_E))
+
+    symp_cum = clamp_error_trace(run.symp_cumulative)
+    symp_open = clamp_error_trace(run.symp_open_loop)
+    symp_closed = clamp_error_trace(run.symp_closed_loop)
+    yl_symp = log_ylimits((symp_cum, symp_open, symp_closed))
+
+    xs_plot, vs_plot, _ = phase_space_slice(run, 1)
+    frame_idx = Observable(1)
+    f_obs = @lift(phase_space_slice(run, $frame_idx)[3])
+    t_obs = @lift(t_vals[clamp($frame_idx, 1, length(t_vals))])
+    title_obs = @lift(_format_single_title(run, $frame_idx))
+
+    fig = Figure(size = (1160, 840), fontsize = 13)
+    gl = fig[1, 1] = GridLayout()
+
+    ax_ps = Axis(gl[1, 1:2];
+        xlabel = "x",
+        ylabel = "v",
+        title = title_obs,
+        limits = ((0.0, run.L), (-run.V, run.V)))
+    hm = heatmap!(ax_ps, xs_plot, vs_plot, f_obs;
+        colorrange = (NEGATIVE_CLIP_EPS, fmax),
+        colormap = :viridis,
+        lowclip = NEGATIVE_CLIP_COLOR)
+    Colorbar(gl[1, 3], hm; label = "f(x, v)   [red: f < 0]")
+
+    badge = status_badge(run)
+    if !isempty(badge)
+        badge_visible = @lift(nf == 0 || $frame_idx >= nf)
+        text!(ax_ps, 0.98 * run.L, 0.88 * run.V;
+            text = badge,
+            align = (:right, :top),
+            color = :crimson,
+            font = :bold,
+            fontsize = 14,
+            visible = badge_visible)
+    end
+
+    ax_mpe = Axis(gl[2, 1];
+        xlabel = "t",
+        ylabel = "Relative error",
+        title = "Mass, Momentum, Energy",
+        yscale = log10,
+        limits = ((0.0, t_end), yl_mpe),
+        yticks = safe_ticks_log(yl_mpe[1], yl_mpe[2]))
+    if !isempty(run.remap_times)
+        vlines!(ax_mpe, run.remap_times; color = (:gray50, 0.25), linewidth = 0.8)
+    end
+    p_m = _plot_safe_trace!(ax_mpe, run.t, rel_M;
+        label = "Mass |ΔM / M₀|", color = :steelblue, linewidth = 2)
+    p_p = _plot_safe_trace!(ax_mpe, run.t, rel_P;
+        label = "Momentum |ΔP / P_scale|", color = :darkorange,
+        linewidth = 2, linestyle = :dash)
+    p_e = _plot_safe_trace!(ax_mpe, run.t, rel_E;
+        label = "Energy |ΔE / E₀|", color = :crimson, linewidth = 2.2)
+    vlines!(ax_mpe, t_obs; color = (:black, 0.65), linestyle = :dot, linewidth = 1.5)
+    if any(!isnothing, (p_m, p_p, p_e))
+        axislegend(ax_mpe; position = :rb, framevisible = true,
+            backgroundcolor = (:white, 0.82), labelsize = 11)
+    else
+        text!(ax_mpe, 0.5 * t_end, sqrt(yl_mpe[1] * yl_mpe[2]);
+            text = "No finite conservation frames", align = (:center, :center),
+            color = :gray40, fontsize = 12)
+    end
+
+    ax_symp = Axis(gl[2, 2];
+        xlabel = "t",
+        ylabel = "Symplectic 2-form defect",
+        title = "Symplecticity Diagnostic",
+        yscale = log10,
+        limits = ((0.0, t_end), yl_symp),
+        yticks = safe_ticks_log(yl_symp[1], yl_symp[2]))
+    p_sc = _plot_safe_trace!(ax_symp, run.t, symp_cum;
+        label = "Cumulative composite", color = :teal, linewidth = 2)
+    p_so = _plot_safe_scatter!(ax_symp, run.remap_times, symp_open;
+        label = "Open-loop (per remap)", color = :darkorange,
+        marker = :circle, markersize = 7)
+    p_scl = _plot_safe_scatter!(ax_symp, run.remap_times, symp_closed;
+        label = "Closed-loop (per remap)", color = :purple,
+        marker = :diamond, markersize = 7)
+    vlines!(ax_symp, t_obs; color = (:black, 0.65), linestyle = :dot, linewidth = 1.5)
+    if any(!isnothing, (p_sc, p_so, p_scl))
+        axislegend(ax_symp; position = :rb, framevisible = true,
+            backgroundcolor = (:white, 0.82), labelsize = 11)
+    else
+        text!(ax_symp, 0.5 * t_end, sqrt(yl_symp[1] * yl_symp[2]);
+            text = "No symplecticity defect data", align = (:center, :center),
+            color = :gray40, fontsize = 12)
+    end
+
+    rowsize!(gl, 1, Relative(0.56))
+    rowsize!(gl, 2, Relative(0.44))
+    colsize!(gl, 1, Relative(0.46))
+    colsize!(gl, 2, Relative(0.46))
+    colgap!(gl, 18)
+    rowgap!(gl, 16)
+
+    record(fig, outpath, 1:nframes_rec; framerate = fps) do k
+        frame_idx[] = k
+    end
+    String(outpath)
+end
+
+"""
+    render_overview_animation(runs, outpath; fmax, fps = 12) -> String
+
+Render a multi-panel overview MP4 comparing all loaded `runs` (remapping methods, `none`,
+and continuum reference when present). Uses the maximum frame count across runs and holds
+the final frame with a failure/timeout annotation for runs that terminated early.
+"""
+function render_overview_animation(runs::AbstractVector, outpath::AbstractString;
+        fmax::Float64, fps::Int = 12)
+    isempty(runs) && throw(ArgumentError("no runs available for overview animation"))
+    fps >= 1 || throw(ArgumentError("fps must be >= 1, got $fps"))
+    mkpath(dirname(abspath(outpath)))
+
+    n = length(runs)
+    ncols = n <= 4 ? min(2, n) : (n <= 9 ? 3 : 4)
+    nrows = cld(n, ncols)
+
+    # Master timeline from the run with the most recorded frames
+    master_idx = argmax([length(r.t) for r in runs])
+    master_run = runs[master_idx]
+    t_master = isempty(master_run.t) ? [0.0] : master_run.t
+    nframes = length(t_master)
+    t_end_max = maximum(r -> isempty(r.t) ? 0.0 : r.t[end], runs)
+    t_end = max(t_end_max, t_master[end], 1e-6)
+
+    rel_Es = [clamp_error_trace(r.rel_energy) for r in runs]
+    symp_cums = [clamp_error_trace(r.symp_cumulative) for r in runs]
+    yl_shared = log_ylimits(vcat(rel_Es, symp_cums))
+    yt_shared = safe_ticks_log(yl_shared[1], yl_shared[2])
+
+    frame_idx = Observable(1)
+    t_obs = @lift(t_master[$frame_idx])
+    super_title = @lift(@sprintf("%s — Method Comparison Overview   |   t = %.2f",
+        master_run.case_title, t_master[$frame_idx]))
+
+    fig = Figure(size = (460 * ncols + 110, 400 * nrows + 110), fontsize = 12)
+    Label(fig[0, 1:ncols], super_title; fontsize = 17, font = :bold)
+    Legend(fig[1, 1:ncols],
+        [LineElement(color = :crimson, linewidth = 2),
+            LineElement(color = :teal, linewidth = 2, linestyle = :dash)],
+        ["Energy error |ΔE / E₀|", "Cumulative symplectic defect"];
+        orientation = :horizontal, framevisible = true,
+        backgroundcolor = (:white, 0.9), tellheight = true)
+
+    local hm_ref
+    for (idx, run) in enumerate(runs)
+        r = fld(idx - 1, ncols) + 1
+        c = mod(idx - 1, ncols) + 1
+        cell = fig[r + 1, c] = GridLayout()
+
+        xs_plot, vs_plot, _ = phase_space_slice(run, 1)
+        run_k_obs = @lift(frame_index_for_time(run.t, t_master[$frame_idx]))
+        f_obs = @lift(phase_space_slice(run, $run_k_obs)[3])
+
+        badge = status_badge(run)
+        panel_title = isempty(badge) ? run.label : "$(run.label)  $badge"
+        ax_ps = Axis(cell[1, 1];
+            title = panel_title,
+            ylabel = c == 1 ? "v" : "",
+            limits = ((0.0, run.L), (-run.V, run.V)),
+            xticklabelsvisible = false,
+            yticklabelsvisible = (c == 1))
+        hm = heatmap!(ax_ps, xs_plot, vs_plot, f_obs;
+            colorrange = (NEGATIVE_CLIP_EPS, fmax),
+            colormap = :viridis,
+            lowclip = NEGATIVE_CLIP_COLOR)
+        idx == 1 && (hm_ref = hm)
+
+        if !isempty(badge)
+            last_t = isempty(run.t) ? -Inf : run.t[end]
+            held_obs = @lift(isempty(run.t) || t_master[$frame_idx] >= last_t - 1e-9)
+            text!(ax_ps, 0.97 * run.L, 0.88 * run.V;
+                text = badge,
+                align = (:right, :top),
+                color = :crimson,
+                font = :bold,
+                fontsize = 11,
+                visible = held_obs)
+        end
+
+        ax_diag = Axis(cell[2, 1];
+            xlabel = r == nrows ? "t" : "",
+            ylabel = c == 1 ? "Error / defect" : "",
+            yscale = log10,
+            limits = ((0.0, t_end), yl_shared),
+            yticks = yt_shared,
+            xticklabelsvisible = (r == nrows),
+            yticklabelsvisible = (c == 1))
+        _plot_safe_trace!(ax_diag, run.t, rel_Es[idx]; color = :crimson, linewidth = 1.8)
+        _plot_safe_trace!(ax_diag, run.t, symp_cums[idx];
+            color = :teal, linewidth = 1.6, linestyle = :dash)
+        vlines!(ax_diag, t_obs; color = (:black, 0.6), linestyle = :dot, linewidth = 1.3)
+
+        rowsize!(cell, 1, Relative(0.62))
+        rowsize!(cell, 2, Relative(0.38))
+        rowgap!(cell, 6)
+    end
+
+    Colorbar(fig[2:(nrows + 1), ncols + 1], hm_ref; label = "f(x, v)   [red: f < 0]")
+    colgap!(fig.layout, 20)
+    rowgap!(fig.layout, 14)
+
+    record(fig, outpath, 1:nframes; framerate = fps) do k
+        frame_idx[] = k
+    end
+    String(outpath)
+end
+
+function _parse_animate_methods(raw::AbstractString)
+    isempty(strip(raw)) &&
+        throw(ArgumentError("--methods requires a non-empty comma-separated method list"))
+    methods = String[]
+    for part in split(raw, ",")
+        token = String(strip(part))
+        isempty(token) &&
+            throw(ArgumentError("--methods contains an empty entry in \"$raw\""))
+        token in VALID_ANIMATE_METHODS || throw(ArgumentError(
+            "unknown method \"$token\" in --methods; valid methods are $VALID_ANIMATE_METHODS"))
+        token in methods || push!(methods, token)
+    end
+    methods
+end
+
+"""
+    parse_animate_args(args) -> NamedTuple
+
+Validate and parse CLI options for `scripts/long_pic/animate.jl`. Throws `ArgumentError`
+on unknown flags, missing values, invalid option names, empty paths, or non-positive `--fps`.
+"""
+function parse_animate_args(args)
+    case_arg = "all"
+    tier_arg = "A"
+    trigger_arg = "fixed"
+    runs_dir = joinpath(dirname(dirname(@__DIR__)), "runs", "long_pic")
+    results_dir = joinpath(dirname(dirname(@__DIR__)), "results", "long_pic")
+    fps = 12
+    methods_override = nothing
+    no_single = false
+    no_overview = false
+
+    nargs = length(args)
+    i = 1
+    while i <= nargs
+        flag = String(args[i])
+        if flag == "--no-single"
+            no_single = true
+            i += 1
+            continue
+        elseif flag == "--no-overview"
+            no_overview = true
+            i += 1
+            continue
+        elseif flag in ("--case", "--tier", "--trigger", "--runs-dir",
+            "--results-dir", "--fps", "--methods")
+            i < nargs || throw(ArgumentError("$flag requires a value"))
+            val = String(args[i + 1])
+            if flag == "--case"
+                case_arg = val
+            elseif flag == "--tier"
+                tier_arg = val
+            elseif flag == "--trigger"
+                trigger_arg = val
+            elseif flag == "--runs-dir"
+                isempty(strip(val)) &&
+                    throw(ArgumentError("--runs-dir requires a non-empty directory path"))
+                runs_dir = val
+            elseif flag == "--results-dir"
+                isempty(strip(val)) &&
+                    throw(ArgumentError("--results-dir requires a non-empty directory path"))
+                results_dir = val
+            elseif flag == "--fps"
+                parsed = tryparse(Int, val)
+                (parsed !== nothing && parsed >= 1) || throw(ArgumentError(
+                    "--fps requires an integer >= 1, got \"$val\""))
+                fps = parsed
+            elseif flag == "--methods"
+                methods_override = _parse_animate_methods(val)
+            end
+            i += 2
+        else
+            throw(ArgumentError("unknown CLI flag \"$flag\""))
+        end
+    end
+
+    cases = if case_arg == "all"
+        collect(ALL_REALISTIC_CASES)
+    else
+        case_arg in ALL_REALISTIC_CASES || throw(ArgumentError(
+            "--case must be one of $ALL_REALISTIC_CASES or all, got \"$case_arg\""))
+        [case_arg]
+    end
+
+    tiers = if tier_arg == "all"
+        collect(VALID_TIERS)
+    else
+        tier_arg in VALID_TIERS || throw(ArgumentError(
+            "--tier must be A, B, or all, got \"$tier_arg\""))
+        [tier_arg]
+    end
+
+    triggers = if trigger_arg == "both"
+        collect(VALID_TRIGGERS)
+    else
+        trigger_arg in VALID_TRIGGERS || throw(ArgumentError(
+            "--trigger must be fixed, adaptive, or both, got \"$trigger_arg\""))
+        [trigger_arg]
+    end
+
+    (; cases, tiers, triggers, runs_dir, results_dir, fps,
+        methods = methods_override, no_single, no_overview)
+end
+
+"""
+    discover_runs(runs_dir, case_name, tier, trigger; methods = nothing) -> Vector{NamedTuple}
+
+Load continuum reference HDF5 trajectories (`reference_<solver>.h5`) and PIC HDF5
+trajectories (`<tier>_<trigger>/<method>.h5`) for `(case_name, tier, trigger)` in canonical
+order.
+"""
+function discover_runs(runs_dir::AbstractString, case_name::AbstractString,
+        tier::AbstractString, trigger::AbstractString;
+        methods::Union{Nothing, Vector{String}} = nothing)
+    case_dir = joinpath(runs_dir, case_name)
+    combo_dir = joinpath(case_dir, "$(tier)_$(trigger)")
+    runs = NamedTuple[]
+
+    # Continuum reference(s) first so ground truth anchors overview grids
+    for solver in REFERENCE_SOLVERS
+        ref_key = "reference_$(solver)"
+        if methods !== nothing && !(ref_key in methods)
+            continue
+        end
+        ref_path = joinpath(case_dir, "$(ref_key).h5")
+        if isfile(ref_path)
+            push!(runs, load_long_pic_hdf5(ref_path))
+        end
+    end
+
+    if isdir(combo_dir)
+        pic_keys = if methods === nothing
+            present = String[]
+            for m in DEFAULT_PIC_METHOD_ORDER
+                isfile(joinpath(combo_dir, "$(m).h5")) && push!(present, m)
+            end
+            for entry in sort(readdir(combo_dir))
+                endswith(entry, ".h5") || continue
+                stem = entry[1:(end - 3)]
+                stem in present || push!(present, stem)
+            end
+            present
+        else
+            [m for m in methods if !startswith(m, "reference_")]
+        end
+
+        for key in pic_keys
+            h5_path = joinpath(combo_dir, "$(key).h5")
+            isfile(h5_path) && push!(runs, load_long_pic_hdf5(h5_path))
+        end
+    end
+
+    runs
+end
+
+"""
+    run_animate_plan(opts; io = stdout) -> Vector{String}
+
+Render all requested individual and overview animations described by `opts`, returning the
+list of written MP4 file paths.
+"""
+function run_animate_plan(opts; io::IO = stdout)
+    written = String[]
+    found_any = false
+    for case_name in opts.cases
+        for tier in opts.tiers
+            for trigger in opts.triggers
+                runs = discover_runs(opts.runs_dir, case_name, tier, trigger;
+                    methods = opts.methods)
+                isempty(runs) && continue
+                found_any = true
+
+                out_dir = joinpath(opts.results_dir, case_name, "$(tier)_$(trigger)")
+                mkpath(out_dir)
+                fmax_global = compute_shared_fmax(runs)
+
+                println(io,
+                    @sprintf("[%s %s_%s] rendering %d runs (fmax=%.4g, fps=%d)",
+                        case_name, tier, trigger, length(runs), fmax_global, opts.fps))
+                flush(io)
+
+                if !opts.no_single
+                    for r in runs
+                        mp4_path = joinpath(out_dir, "$(output_stem(r)).mp4")
+                        render_single_animation(r, mp4_path;
+                            fmax = fmax_global, fps = opts.fps)
+                        push!(written, mp4_path)
+                        println(io, "  wrote $mp4_path")
+                        flush(io)
+                    end
+                end
+
+                if !opts.no_overview
+                    ov_path = joinpath(out_dir, "overview.mp4")
+                    render_overview_animation(runs, ov_path;
+                        fmax = fmax_global, fps = opts.fps)
+                    push!(written, ov_path)
+                    println(io, "  wrote $ov_path")
+                    flush(io)
+                end
+            end
+        end
+    end
+    found_any || throw(ArgumentError(
+        "no HDF5 runs found under \"$(opts.runs_dir)\" for cases=$(opts.cases), " *
+        "tiers=$(opts.tiers), triggers=$(opts.triggers)"))
+    written
+end
+
+function main(args = ARGS; io::IO = stdout)
+    opts = parse_animate_args(args)
+    run_animate_plan(opts; io)
+end
+
+if abspath(PROGRAM_FILE) == @__FILE__
+    main(ARGS)
+end
