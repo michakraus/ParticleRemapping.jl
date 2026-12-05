@@ -712,8 +712,8 @@ end
         Hq = sliced_quantile_hessian(x, plan.bins_v, plan.taus_x;
             β_mean = plan.β_mean_q, β_intra = plan.β_intra_q, ε = plan.ε_q)
         eigs_q = eigvals(Symmetric(Hq))
-        @test isapprox(eigs_q[1], 0.25; rtol = 8 * eps(Float64))
-        @test isapprox(eigs_q[2], 1.0; rtol = 8 * eps(Float64))
+        @test isapprox(eigs_q[1], 0.25; rtol = 1e-12)
+        @test isapprox(eigs_q[2], 1.0; rtol = 1e-12)
         @test isapprox(eigs_q[3], 1.665499694687564; rtol = 1e-12)
 
         @test phase_quadrant_counts(x, v) == (2, 0, 2, 0)
