@@ -322,6 +322,29 @@
     failures or wall-time timeouts.
   - `scripts/Project.toml`: adds `HDF5` (`compat = "0.17"`), `Dates` (`compat = "1"`), and
     `Statistics` (`compat = "1"`).
+- Headless `CairoMakie` animation and static diagnostic plotting suite for the realistic
+  long-time PIC benchmarks:
+  - `scripts/long_pic/animate.jl`: renders individual three-panel MP4 animations
+    (`<method>.mp4` and `reference_<solver>.mp4`) showing the phase-space distribution
+    `f(x, v, t)` on shared `[NEGATIVE_CLIP_EPS, fmax]` (`-1e-10` to `fmax`, `:viridis` with
+    crimson `lowclip`), `log10` relative mass/momentum/energy errors with remap ticks and
+    moving cursor, and `log10` symplecticity diagnostic (cumulative composite trace plus
+    per-remap open-loop and closed-loop markers), plus a multi-panel `overview.mp4` grid
+    comparing all loaded remapping methods with `none` and the continuum reference while
+    holding the final frame with a status badge for failed or timed-out runs. Includes
+    strict CLI parsing (`parse_animate_args`), `TRACE_FLOOR = 1e-16` clamping with
+    `(1e-16, 1.0)` fallback limits on all-`NaN` traces, and `abspath(PROGRAM_FILE) == @__FILE__`
+    entry guard.
+  - `scripts/long_pic/plot_summary.jl`: writes individual static diagnostic dashboards
+    (`individual/<method>_diagnostics.{png,pdf}` and
+    `individual/reference_<solver>_diagnostics.{png,pdf}`), four overview static figures
+    (`overview_{conservation,symplecticity,physics,sampling}.{png,pdf}`) comparing all loaded
+    remapping methods against `none` and the continuum reference (including relative `L²`
+    electric-field error on shared `x_eval`, analytic `exp(2γt)` slope on `energy_pot`, and
+    recurrence time `T_rec = 2π / (k_wave * dv_ref)` from the continuum reference `v_eval`),
+    and cross-trigger comparison figures (`<tier>_trigger_comparison.{png,pdf}`) when both
+    `fixed` and `adaptive` HDF5 runs exist, with strict CLI validation (`parse_plot_args`)
+    and failure-safe rendering up to the last finite frame.
 
 ### Fixed
 
