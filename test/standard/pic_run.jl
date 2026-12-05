@@ -743,3 +743,253 @@ end
         @test !isempty(fast_hist.rows)
     end
 end
+
+@testset "run_realistic_pic: conservation, symplecticity, histograms, and triggers" begin
+    @test !isempty(methods(ParticleRemapping.run_realistic_pic))
+    case = ParticleRemapping.realistic_pic_case(:two_stream; N = 100, seed = 1234, nx = 8,
+        dt = 0.05, tfinal = 1.0)
+    trig_fixed = ParticleRemapping.FixedCadenceTrigger(10)
+    trig_adapt = ParticleRemapping.AdaptiveDistortionTrigger(; check_every = 5,
+        min_steps_between = 5, t_min = 0.0, rstd_threshold = 0.01,
+        empty_frac_threshold = 0.01, gx = 8, gv = 8)
+
+    for key in (:none, :gauge, :grid_lumped, :moment_merge_split)
+        r = ParticleRemapping.run_realistic_pic(case, key; trigger = trig_fixed,
+            save_dt = 0.25, n_hist_x = 16, n_hist_v = 32, symp_pairs = 4, n_modes = 4)
+        @test r.status === :success
+        @test r.error_class === nothing && r.failed_at === nothing
+        nf = length(r.t)
+        @test nf == 5
+        @test r.t ≈ [0.0, 0.25, 0.5, 0.75, 1.0]
+        @test length(r.x_eval) == 16 && r.x_eval[1] == 0.0 && r.x_eval[end] < case.L
+        @test length(r.v_eval) == 32 && r.v_eval[1] == -case.V && r.v_eval[end] == case.V
+        @test r.f isa Array{Float32, 3}
+        @test size(r.f) == (16, 32, nf)
+        @test r.E isa Matrix{Float64}
+        @test size(r.E) == (16, nf)
+        @test r.mode_spectrum isa Matrix{Float64}
+        @test size(r.mode_spectrum) == (nf, 4)
+        @test all(isfinite, r.f) && all(isfinite, r.E) && all(isfinite, r.mode_spectrum)
+        @test length(r.mass) == length(r.momentum) == length(r.energy_kin) ==
+              length(r.energy_pot) == length(r.energy) == nf
+        @test length(r.rel_mass) == length(r.rel_momentum) == length(r.rel_energy) == nf
+        @test length(r.n_eff) == length(r.empty_cell_frac) == length(r.cell_rstd) ==
+              length(r.outside_count) == length(r.max_v) == length(r.symp_cumulative) == nf
+        @test all(isapprox.(r.energy, r.energy_kin .+ r.energy_pot; rtol = 8eps()))
+        @test all(>(0), r.n_eff)
+        @test all(x -> 0.0 <= x <= 1.0, r.empty_cell_frac)
+
+        # Verify P_scale formula for rel_momentum
+        M0 = r.mass[1]
+        P0 = r.momentum[1]
+        v_th = sqrt(2.0 * r.energy_kin[1] / M0)
+        P_scale = abs(P0) > 1e-6 * M0 * v_th ? abs(P0) : max(M0 * v_th, 1e-16)
+        @test all(isapprox.(r.rel_momentum, abs.(r.momentum .- P0) ./ P_scale;
+            rtol = 8eps(), atol = 1e-15))
+
+        if key === :none
+            @test isempty(r.remaps)
+            @test maximum(r.rel_mass) < 1e-12
+            @test all(isfinite, r.symp_cumulative)
+            @test maximum(r.symp_cumulative) < 1e-7
+        elseif key === :gauge
+            @test length(r.remaps) == 2
+            @test [rm.step for rm in r.remaps] == [10, 20]
+            @test maximum(r.rel_mass) < 1e-12
+            @test all(isfinite, r.symp_cumulative)
+            @test maximum(r.symp_cumulative) < 1e-7
+        elseif key === :grid_lumped
+            @test length(r.remaps) == 2
+            @test all(isfinite, r.symp_cumulative)
+            # Cumulative symplecticity must update across non-symplectic remaps
+            @test r.symp_cumulative[1] < 1e-12
+            @test r.symp_cumulative[end] > 1e-2
+        elseif key === :moment_merge_split
+            @test length(r.remaps) == 2
+            @test all(isfinite, r.symp_cumulative)
+        end
+
+        # Per-remap dK + dW ≈ dE
+        for rm in r.remaps
+            @test isapprox(rm.dK + rm.dW, rm.dE; atol = 1e-12, rtol = 1e-12)
+            @test rm.time >= 0.0
+            @test rm.outside_after >= 0
+            @test isfinite(rm.symp_open_loop) && isfinite(rm.symp_closed_loop)
+        end
+        if key === :grid_lumped
+            # Confirm dW is non-zero so dE reflects both kinetic and potential energy changes
+            @test maximum(rm -> abs(rm.dW), r.remaps) > 1e-7
+        end
+    end
+
+    # Adaptive trigger fires on reduced two_stream with low threshold
+    r_adapt = ParticleRemapping.run_realistic_pic(case, :gauge; trigger = trig_adapt,
+        save_dt = 0.25, n_hist_x = 16, n_hist_v = 32, symp_pairs = 2, n_modes = 3)
+    @test r_adapt.status === :success
+    @test !isempty(r_adapt.remaps)
+    @test size(r_adapt.mode_spectrum) == (5, 3)
+
+    # track_cumulative_symp = false yields NaN symp_cumulative
+    r_notrack = ParticleRemapping.run_realistic_pic(case, :gauge; trigger = trig_fixed,
+        save_dt = 0.5, n_hist_x = 8, n_hist_v = 16, track_cumulative_symp = false)
+    @test r_notrack.status === :success
+    @test all(isnan, r_notrack.symp_cumulative)
+
+    # Zero initial momentum (P0 == 0) uses thermal momentum scale M0 * v_th, not 1e-16
+    mk_sym = let n = 6, L = 4π, V = 6.0
+        dx, dv = L / n, 2V / n
+        xs = [-L / 2 + (i - 0.5) * dx for i in 1:n for j in 1:n]
+        vs = [-V + (j - 0.5) * dv for i in 1:n for j in 1:n]
+        ws = fill(L / (n * n), n * n)
+        Markers(xs, vs, ws; m = 1.0)
+    end
+    case_p0 = ParticleRemapping.RealisticPICCase(:two_stream, "Zero-P0", case.L, case.V,
+        case.k, case.gamma_analytic, case.f, mk_sym, 8, 0.05, 0.25, 0)
+    r_p0 = ParticleRemapping.run_realistic_pic(case_p0, Recorder(true);
+        trigger = ParticleRemapping.FixedCadenceTrigger(5), save_dt = 0.25,
+        n_hist_x = 8, n_hist_v = 16, symp_pairs = 1, track_cumulative_symp = false)
+    @test r_p0.status === :success
+    @test abs(r_p0.momentum[1]) < 1e-12
+    v_th_p0 = sqrt(2.0 * r_p0.energy_kin[1] / r_p0.mass[1])
+    @test isapprox(r_p0.rel_momentum[end],
+        abs(r_p0.momentum[end] - r_p0.momentum[1]) / (r_p0.mass[1] * v_th_p0);
+        rtol = 1e-12)
+    @test r_p0.rel_momentum[end] < 10.0  # would be > 1e15 if P_scale fell back to 1e-16
+end
+
+@testset "run_realistic_pic: timeout, failure partial history, and guards" begin
+    case = ParticleRemapping.realistic_pic_case(:two_stream; N = 100, seed = 1234, nx = 8,
+        dt = 0.05, tfinal = 1.0)
+    trig = ParticleRemapping.FixedCadenceTrigger(5)
+
+    # Timeout: wall_time_limit = 0.0 stops cleanly after step 1 with partial history
+    r_to = ParticleRemapping.run_realistic_pic(case, :none; trigger = trig,
+        save_dt = 0.25, wall_time_limit = 0.0, n_hist_x = 8, n_hist_v = 16)
+    @test r_to.status === :timeout
+    @test r_to.error_class == "WallTimeLimit"
+    @test r_to.failed_at == 1
+    nf_to = length(r_to.t)
+    @test nf_to >= 1
+    @test nf_to < 5
+    @test size(r_to.f) == (8, 16, nf_to)
+    @test size(r_to.E) == (8, nf_to)
+    @test size(r_to.mode_spectrum) == (nf_to, 4)
+    @test length(r_to.mass) == length(r_to.energy) == length(r_to.symp_cumulative) == nf_to
+    @test all(isfinite, r_to.mass) && all(isfinite, r_to.energy)
+
+    # Failure: NaNVelocity at step 5 preserves frames up to stop point
+    r_nan = ParticleRemapping.run_realistic_pic(case, NaNVelocity(); trigger = trig,
+        save_dt = 0.25, n_hist_x = 8, n_hist_v = 16)
+    @test r_nan.status === :failure
+    @test r_nan.error_class == "NonFiniteResult"
+    @test r_nan.failed_at == 5
+    nf_nan = length(r_nan.t)
+    @test nf_nan >= 1
+    @test size(r_nan.f) == (8, 16, nf_nan)
+    @test size(r_nan.E) == (8, nf_nan)
+    @test length(r_nan.mass) == length(r_nan.rel_energy) == nf_nan
+    @test all(isfinite, r_nan.mass)
+    @test isempty(r_nan.remaps)
+
+    # Failure: Scribble throws ArgumentError at step 5, preserves state and partial history
+    r_scr = ParticleRemapping.run_realistic_pic(case, Scribble(); trigger = trig,
+        save_dt = 0.25, n_hist_x = 8, n_hist_v = 16)
+    @test r_scr.status === :failure
+    @test r_scr.error_class == "ArgumentError"
+    @test r_scr.failed_at == 5
+    nf_scr = length(r_scr.t)
+    @test nf_scr >= 1
+    @test size(r_scr.f) == (8, 16, nf_scr)
+    @test all(isfinite, r_scr.mass) && all(isfinite, r_scr.energy)
+
+    # Non-_REMAP_FAILURES exception (Boom) rethrows
+    @test_throws ErrorException ParticleRemapping.run_realistic_pic(case, Boom();
+        trigger = trig, save_dt = 0.25, n_hist_x = 8, n_hist_v = 16)
+
+    # Entry guards
+    @test occursin(r"^ArgumentError: run_realistic_pic needs finite save_dt > 0",
+        shown(ArgumentError,
+            () -> ParticleRemapping.run_realistic_pic(case, :none;
+                trigger = trig, save_dt = 0.0)))
+    @test occursin(r"^ArgumentError: run_realistic_pic needs finite wall_time_limit >= 0",
+        shown(ArgumentError,
+            () -> ParticleRemapping.run_realistic_pic(case, :none;
+                trigger = trig, wall_time_limit = -1.0)))
+    @test occursin(r"^ArgumentError: run_realistic_pic needs n_hist_x >= 1",
+        shown(ArgumentError,
+            () -> ParticleRemapping.run_realistic_pic(case, :none;
+                trigger = trig, n_hist_x = 0)))
+    @test occursin(r"^ArgumentError: run_realistic_pic needs n_hist_v >= 1",
+        shown(ArgumentError,
+            () -> ParticleRemapping.run_realistic_pic(case, :none;
+                trigger = trig, n_hist_v = 0)))
+    @test occursin(r"^ArgumentError: run_realistic_pic needs symp_pairs >= 1",
+        shown(ArgumentError,
+            () -> ParticleRemapping.run_realistic_pic(case, :none;
+                trigger = trig, symp_pairs = 0)))
+    @test occursin(r"^ArgumentError: run_realistic_pic needs n_modes >= 1",
+        shown(ArgumentError,
+            () -> ParticleRemapping.run_realistic_pic(case, :none;
+                trigger = trig, n_modes = 0)))
+end
+
+@testset "run_continuum_reference: grid_arakawa and spline_galerkin guard" begin
+    @test !isempty(methods(ParticleRemapping.run_continuum_reference))
+    case = ParticleRemapping.realistic_pic_case(:two_stream; N = 100, nx = 16, dt = 0.05,
+        tfinal = 0.5)
+    r = ParticleRemapping.run_continuum_reference(case; solver = :grid_arakawa, nx = 16,
+        nv = 32, dt = 0.05, save_dt = 0.25)
+    @test r.status === :success
+    @test r.solver === :grid_arakawa
+    nf = length(r.t)
+    @test nf == 3
+    @test r.t ≈ [0.0, 0.25, 0.5]
+    @test length(r.x_eval) == 16 && r.x_eval[1] == 0.0 && r.x_eval[end] < case.L
+    @test length(r.v_eval) == 32 && r.v_eval[1] == -case.V && r.v_eval[end] == case.V
+    @test r.f isa Array{Float32, 3}
+    @test size(r.f) == (16, 32, nf)
+    @test r.E isa Matrix{Float64}
+    @test size(r.E) == (16, nf)
+    @test all(isfinite, r.f) && all(isfinite, r.E)
+    @test length(r.mass) == length(r.momentum) == length(r.energy_kin) ==
+          length(r.energy_pot) == length(r.energy) == length(r.casimir_l2) ==
+          length(r.entropy_boltzmann) == nf
+    @test all(isfinite, r.mass) && all(isfinite, r.momentum) &&
+          all(isfinite, r.energy) && all(isfinite, r.casimir_l2) &&
+          all(isfinite, r.entropy_boltzmann)
+    @test r.wall_seconds >= 0.0
+    @test maximum(abs.(r.mass .- r.mass[1])) / abs(r.mass[1]) < 1e-6
+    @test maximum(abs.(r.energy .- r.energy[1])) / abs(r.energy[1]) < 1e-6
+
+    # :spline_galerkin runs if GalerkinMidpoint is defined, otherwise throws guarded ArgumentError
+    if isdefined(VlasovMethods, :GalerkinMidpoint)
+        rs = ParticleRemapping.run_continuum_reference(case; solver = :spline_galerkin,
+            nx = 16, nv = 32, dt = 0.05, save_dt = 0.25)
+        @test rs.status === :success
+        @test size(rs.f) == (16, 32, length(rs.t))
+        @test all(isfinite, rs.f) && all(isfinite, rs.E)
+    else
+        msg = shown(ArgumentError,
+            () -> ParticleRemapping.run_continuum_reference(case;
+                solver = :spline_galerkin, nx = 16, nv = 32, dt = 0.05, save_dt = 0.25))
+        @test occursin(r"^ArgumentError: .*GalerkinMidpoint", msg)
+    end
+
+    # Guards
+    @test occursin(
+        r"^ArgumentError: run_continuum_reference: solver must be :grid_arakawa or :spline_galerkin",
+        shown(ArgumentError, () -> ParticleRemapping.run_continuum_reference(case;
+            solver = :bogus)))
+    @test occursin(r"^ArgumentError: run_continuum_reference needs nx >= 4",
+        shown(ArgumentError, () -> ParticleRemapping.run_continuum_reference(case;
+            nx = 2)))
+    @test occursin(r"^ArgumentError: run_continuum_reference needs nv >= 8",
+        shown(ArgumentError, () -> ParticleRemapping.run_continuum_reference(case;
+            nv = 4)))
+    @test occursin(r"^ArgumentError: run_continuum_reference needs finite dt > 0",
+        shown(ArgumentError, () -> ParticleRemapping.run_continuum_reference(case;
+            dt = 0.0)))
+    @test occursin(r"^ArgumentError: run_continuum_reference needs finite save_dt > 0",
+        shown(ArgumentError, () -> ParticleRemapping.run_continuum_reference(case;
+            save_dt = -0.1)))
+end

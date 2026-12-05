@@ -672,3 +672,283 @@ end
     @test mms_nocells isa MomentMergeSplit
     @test mms_nocells.nx == 8
 end
+
+@testset "realistic_pic_case and stratified_weighted_markers" begin
+    # Module-qualified only (no new top-level exports)
+    for sym in (:realistic_pic_case, :stratified_weighted_markers, :AbstractRemapTrigger,
+        :FixedCadenceTrigger, :AdaptiveDistortionTrigger, :should_remap,
+        :REALISTIC_PIC_METHODS, :realistic_pic_method, :run_realistic_pic,
+        :run_continuum_reference)
+        @test sym ∉ names(ParticleRemapping)
+    end
+
+    expected_meta = Dict(
+        :two_stream => (L = 4π, V = 6.0, k = 0.5, gamma = 0.2258),
+        :nonlinear_landau => (L = 4π, V = 6.0, k = 0.5, gamma = -0.1533),
+        :linear_landau => (L = 4π, V = 6.0, k = 0.5, gamma = -0.1533),
+        :bump_on_tail => (L = 2π / 0.3, V = 10.0, k = 0.3, gamma = 0.17)
+    )
+
+    # Independent midpoint quadrature on [0, L) × [-V, V]
+    function midpoint_mass(f, L, V; nqx = 128, nqv = 256)
+        hx, hv = L / nqx, 2V / nqv
+        s = 0.0
+        for j in 1:nqv
+            vj = -V + (j - 0.5) * hv
+            for i in 1:nqx
+                xi = (i - 0.5) * hx
+                s += f(xi, vj)
+            end
+        end
+        s * hx * hv
+    end
+
+    for name in (:two_stream, :nonlinear_landau, :linear_landau, :bump_on_tail)
+        meta = expected_meta[name]
+        for N in (100, 2500)
+            c = ParticleRemapping.realistic_pic_case(name; N, seed = 1234, nx = 8,
+                dt = 0.05, tfinal = 2.0)
+            @test c.name === name
+            @test !isempty(c.title)
+            @test c.L ≈ meta.L
+            @test c.V == meta.V
+            @test c.k == meta.k
+            @test c.gamma_analytic == meta.gamma
+            @test c.nx == 8
+            @test c.dt == 0.05
+            @test c.tfinal == 2.0
+            @test c.seed == 1234
+
+            mk = c.markers
+            @test length(mk) == N
+            @test mk.m == 1.0
+            # Strictly inside [-L/2, L/2) × [-V, V]
+            @test all(x -> -c.L / 2 < x < c.L / 2, mk.x)
+            @test all(v -> -c.V < v < c.V, mk.v)
+            # Strictly positive varying weights normalised to midpoint quadrature M0
+            @test all(w -> isfinite(w) && w > 0.0, mk.w)
+            @test maximum(mk.w) > minimum(mk.w)
+            M0 = midpoint_mass(c.f, c.L, c.V)
+            @test isapprox(sum(mk.w), M0; rtol = 1e-12)
+
+            # One marker per stratified cell, and jittered away from cell centres
+            n = isqrt(N)
+            dx, dv = c.L / n, 2 * c.V / n
+            centres_x = [-c.L / 2 + (i - 0.5) * dx for i in 1:n for j in 1:n]
+            centres_v = [-c.V + (j - 0.5) * dv for i in 1:n for j in 1:n]
+            @test maximum(abs, mk.x .- centres_x) > 1e-3 * dx
+            @test maximum(abs, mk.v .- centres_v) > 1e-3 * dv
+        end
+
+        # Seed reproducibility vs seed variation
+        c1 = ParticleRemapping.realistic_pic_case(name; N = 100, seed = 42)
+        c1b = ParticleRemapping.realistic_pic_case(name; N = 100, seed = 42)
+        c2 = ParticleRemapping.realistic_pic_case(name; N = 100, seed = 43)
+        @test c1.markers.x == c1b.markers.x
+        @test c1.markers.v == c1b.markers.v
+        @test c1.markers.w == c1b.markers.w
+        @test c1.markers.x != c2.markers.x
+        @test c1.markers.v != c2.markers.v
+    end
+
+    # Bump-on-tail uses 1 - ε cos(κ x) on [0, L)
+    bot = ParticleRemapping.realistic_pic_case(:bump_on_tail; N = 100)
+    @test bot.f(0.0, 0.0) < bot.f(bot.L / 2, 0.0)
+    @test isapprox(bot.f(0.0, 0.0) / bot.f(bot.L / 2, 0.0), (1 - 0.03) / (1 + 0.03);
+        rtol = 1e-13)
+    # Two-stream uses α = 0.05; linear_landau uses α = 0.01; nonlinear_landau uses α = 0.5
+    ts = ParticleRemapping.realistic_pic_case(:two_stream; N = 100)
+    @test isapprox(ts.f(0.0, 1.0) / ts.f(ts.L / 2, 1.0), 1.05 / 0.95; rtol = 1e-13)
+    ll = ParticleRemapping.realistic_pic_case(:linear_landau; N = 100)
+    @test isapprox(ll.f(0.0, 0.0) / ll.f(ll.L / 2, 0.0), 1.01 / 0.99; rtol = 1e-13)
+    nl = ParticleRemapping.realistic_pic_case(:nonlinear_landau; N = 100)
+    @test isapprox(nl.f(0.0, 0.0) / nl.f(nl.L / 2, 0.0), 1.5 / 0.5; rtol = 1e-13)
+
+    # Guards for realistic_pic_case and stratified_weighted_markers
+    @test occursin(r"^ArgumentError: unknown realistic PIC case :bogus",
+        shown(ArgumentError, () -> ParticleRemapping.realistic_pic_case(:bogus)))
+    for badN in (0, 1, 2, 3, 5, 99, 101)
+        @test occursin(r"^ArgumentError: stratified_weighted_markers needs N = n\^2 >= 4",
+            shown(ArgumentError, () -> ParticleRemapping.realistic_pic_case(:two_stream;
+                N = badN)))
+    end
+    @test occursin(r"^ArgumentError: stratified_weighted_markers needs seed >= 0",
+        shown(ArgumentError, () -> ParticleRemapping.realistic_pic_case(:two_stream;
+            N = 100, seed = -1)))
+    @test occursin(r"^ArgumentError: realistic_pic_case needs nx >= 1",
+        shown(ArgumentError, () -> ParticleRemapping.realistic_pic_case(:two_stream;
+            N = 100, nx = 0)))
+    for bad_dt in (0.0, -0.05, NaN, Inf)
+        @test occursin(r"^ArgumentError: realistic_pic_case needs finite dt > 0",
+            shown(ArgumentError, () -> ParticleRemapping.realistic_pic_case(:two_stream;
+                N = 100, dt = bad_dt)))
+    end
+    for bad_tf in (0.0, -1.0, NaN, Inf)
+        @test occursin(r"^ArgumentError: realistic_pic_case needs finite tfinal > 0",
+            shown(ArgumentError,
+                () -> ParticleRemapping.realistic_pic_case(:two_stream;
+                    N = 100, tfinal = bad_tf)))
+    end
+    @test occursin(r"^ArgumentError: stratified_weighted_markers needs finite L > 0",
+        shown(ArgumentError, () -> ParticleRemapping.stratified_weighted_markers(
+            (x, v) -> 1.0, -1.0, 2.0, 16)))
+    @test occursin(r"^ArgumentError: stratified_weighted_markers needs finite V > 0",
+        shown(ArgumentError, () -> ParticleRemapping.stratified_weighted_markers(
+            (x, v) -> 1.0, 2.0, 0.0, 16)))
+end
+
+@testset "REALISTIC_PIC_METHODS and realistic_pic_method" begin
+    @test ParticleRemapping.REALISTIC_PIC_METHODS ==
+          (:none, :gauge, :sliced, :projection, :projection_charge, :nonseparable,
+        :nonseparable_charge, :grid_lumped, :moment_merge_split)
+
+    for (N, nx) in ((100, 8), (2500, 64))
+        c = ParticleRemapping.realistic_pic_case(:two_stream; N, nx)
+        @test ParticleRemapping.realistic_pic_method(:none, c) === nothing
+
+        m_gauge = ParticleRemapping.realistic_pic_method(:gauge, c)
+        @test m_gauge isa GaugeRezoning
+        @test m_gauge.grid.L ≈ c.L
+        @test m_gauge.grid.Ng == nx
+
+        m_sliced = ParticleRemapping.realistic_pic_method(:sliced, c)
+        @test m_sliced isa SlicedQuantileRemap
+        @test m_sliced.Lx ≈ c.L / 2
+        @test N % m_sliced.B_v == 0 && N % m_sliced.B_x == 0
+
+        m_proj = ParticleRemapping.realistic_pic_method(:projection, c)
+        @test m_proj isa ShiftedRemap
+        @test m_proj.shift ≈ c.L / 2 && m_proj.L ≈ c.L
+        @test m_proj.method isa KickDriftRemap
+        @test m_proj.method.maxit == 10
+        @test m_proj.method.charge === nothing
+
+        # Charge-conserving variant carries ChargeConservingReweighting(L, nx)
+        m_proj_c = ParticleRemapping.realistic_pic_method(:projection_charge, c)
+        @test m_proj_c isa ShiftedRemap
+        @test m_proj_c.method isa KickDriftRemap
+        @test m_proj_c.method.maxit == 10
+        @test m_proj_c.method.charge isa ChargeConservingReweighting
+        @test m_proj_c.method.charge.basis.n == nx
+        @test isapprox(m_proj_c.method.charge.basis.h * nx, c.L; rtol = 1e-13)
+
+        m_ns = ParticleRemapping.realistic_pic_method(:nonseparable, c)
+        @test m_ns isa ShiftedRemap
+        @test m_ns.method isa NonSeparableRemap
+        @test m_ns.method.maxit == 5
+        @test m_ns.method.charge === nothing
+
+        m_ns_c = ParticleRemapping.realistic_pic_method(:nonseparable_charge, c)
+        @test m_ns_c isa ShiftedRemap
+        @test m_ns_c.method isa NonSeparableRemap
+        @test m_ns_c.method.maxit == 5
+        @test m_ns_c.method.charge isa ChargeConservingReweighting
+        @test m_ns_c.method.charge.basis.n == nx
+        @test isapprox(m_ns_c.method.charge.basis.h * nx, c.L; rtol = 1e-13)
+
+        m_grid = ParticleRemapping.realistic_pic_method(:grid_lumped, c)
+        @test m_grid isa GridResample
+        @test m_grid.L ≈ c.L && m_grid.V == c.V
+        @test m_grid.density === nothing
+
+        m_mms = ParticleRemapping.realistic_pic_method(:moment_merge_split, c)
+        @test m_mms isa MomentMergeSplit
+        @test m_mms.L ≈ c.L && m_mms.V == c.V
+        @test m_mms.nx == nx && m_mms.nv == 16
+        @test m_mms.max_per_cell == max(2, ceil(Int, 2.5 * N / (nx * 16)))
+
+        @test occursin(r"^ArgumentError: unknown realistic PIC method :bogus",
+            shown(ArgumentError, () -> ParticleRemapping.realistic_pic_method(:bogus, c)))
+    end
+
+    # Large-N (N = 50_625) MomentMergeSplit max_per_cell scaling
+    c_big = ParticleRemapping.realistic_pic_case(:two_stream; N = 50_625, nx = 64)
+    m_mms_big = ParticleRemapping.realistic_pic_method(:moment_merge_split, c_big)
+    @test m_mms_big.max_per_cell == ceil(Int, 2.5 * 50_625 / (64 * 16))
+    @test m_mms_big.max_per_cell > 2
+end
+
+@testset "FixedCadenceTrigger and AdaptiveDistortionTrigger" begin
+    L, V = 4π, 6.0
+    # Uniform markers on [-L/2, L/2) × [-V, V]
+    n = 16
+    dx, dv = L / n, 2V / n
+    xu = [-L / 2 + (i - 0.5) * dx for i in 1:n for j in 1:n]
+    vu = [-V + (j - 0.5) * dv for i in 1:n for j in 1:n]
+    mk_unif = Markers(xu, vu, fill(L / length(xu), length(xu)); m = 1.0)
+    # Strongly clustered markers in one corner of phase space
+    rng = Xoshiro(99)
+    xc = -0.2 .+ 0.4 .* rand(rng, 256)
+    vc = -0.2 .+ 0.4 .* rand(rng, 256)
+    mk_clust = Markers(xc, vc, fill(L / 256, 256); m = 1.0)
+
+    # FixedCadenceTrigger: R and t_min
+    ft = ParticleRemapping.FixedCadenceTrigger(10; t_min = 2.0)
+    @test ft isa ParticleRemapping.AbstractRemapTrigger
+    @test !ParticleRemapping.should_remap(ft, 0, 2.5, 0, mk_unif, L, V)
+    @test !ParticleRemapping.should_remap(ft, 10, 1.5, 0, mk_unif, L, V)  # t < t_min
+    @test !ParticleRemapping.should_remap(ft, 15, 2.5, 0, mk_unif, L, V)  # step % R != 0
+    @test ParticleRemapping.should_remap(ft, 20, 2.0, 0, mk_unif, L, V)   # t == t_min, step % R == 0
+    @test ParticleRemapping.should_remap(ft, 30, 3.0, 20, mk_unif, L, V)
+
+    # AdaptiveDistortionTrigger: check_every, t_min, min_steps_between, rstd, empty_frac
+    at = ParticleRemapping.AdaptiveDistortionTrigger(; check_every = 5,
+        min_steps_between = 20, t_min = 1.0, rstd_threshold = 0.5,
+        empty_frac_threshold = 0.2, gx = 8, gv = 8)
+    @test at isa ParticleRemapping.AbstractRemapTrigger
+    # Uniform markers: never trigger even when all schedule gates pass
+    @test !ParticleRemapping.should_remap(at, 25, 2.5, 0, mk_unif, L, V)
+    # Clustered markers: blocked by t < t_min
+    @test !ParticleRemapping.should_remap(at, 25, 0.5, 0, mk_clust, L, V)
+    # Blocked by check_every
+    @test !ParticleRemapping.should_remap(at, 23, 2.5, 0, mk_clust, L, V)
+    # Blocked by cooldown step - last_remap_step < min_steps_between
+    @test !ParticleRemapping.should_remap(at, 25, 2.5, 10, mk_clust, L, V)
+    # Passes all gates -> fires
+    @test ParticleRemapping.should_remap(at, 25, 2.5, 5, mk_clust, L, V)
+    @test ParticleRemapping.should_remap(at, 25, 2.5, 0, mk_clust, L, V)
+
+    # Separate rstd vs empty_frac thresholds: clustered with high empty_frac_threshold triggers via rstd
+    at_rstd = ParticleRemapping.AdaptiveDistortionTrigger(; check_every = 5,
+        min_steps_between = 5, t_min = 0.0, rstd_threshold = 0.5,
+        empty_frac_threshold = 1.0, gx = 8, gv = 8)
+    @test ParticleRemapping.should_remap(at_rstd, 10, 0.5, 0, mk_clust, L, V)
+
+    # Guards on trigger parameters
+    @test occursin(r"^ArgumentError: FixedCadenceTrigger needs R >= 1",
+        shown(ArgumentError, () -> ParticleRemapping.FixedCadenceTrigger(0)))
+    for bad_tmin in (-0.1, NaN, Inf)
+        @test occursin(r"^ArgumentError: FixedCadenceTrigger needs finite t_min >= 0",
+            shown(ArgumentError, () -> ParticleRemapping.FixedCadenceTrigger(10;
+                t_min = bad_tmin)))
+        @test occursin(
+            r"^ArgumentError: AdaptiveDistortionTrigger needs finite t_min >= 0",
+            shown(ArgumentError, () -> ParticleRemapping.AdaptiveDistortionTrigger(;
+                t_min = bad_tmin)))
+    end
+    @test occursin(r"^ArgumentError: AdaptiveDistortionTrigger needs check_every >= 1",
+        shown(ArgumentError, () -> ParticleRemapping.AdaptiveDistortionTrigger(;
+            check_every = 0)))
+    @test occursin(
+        r"^ArgumentError: AdaptiveDistortionTrigger needs min_steps_between >= 1",
+        shown(ArgumentError, () -> ParticleRemapping.AdaptiveDistortionTrigger(;
+            min_steps_between = 0)))
+    for bad_rstd in (0.0, -0.5, NaN, Inf)
+        @test occursin(
+            r"^ArgumentError: AdaptiveDistortionTrigger needs finite rstd_threshold > 0",
+            shown(ArgumentError,
+                () -> ParticleRemapping.AdaptiveDistortionTrigger(;
+                    rstd_threshold = bad_rstd)))
+    end
+    for bad_ef in (0.0, -0.1, 1.1, NaN, Inf)
+        @test occursin(
+            r"^ArgumentError: AdaptiveDistortionTrigger needs finite empty_frac_threshold in \(0, 1\]",
+            shown(ArgumentError,
+                () -> ParticleRemapping.AdaptiveDistortionTrigger(;
+                    empty_frac_threshold = bad_ef)))
+    end
+    @test occursin(r"^ArgumentError: AdaptiveDistortionTrigger needs gx >= 1",
+        shown(ArgumentError, () -> ParticleRemapping.AdaptiveDistortionTrigger(; gx = 0)))
+    @test occursin(r"^ArgumentError: AdaptiveDistortionTrigger needs gv >= 1",
+        shown(ArgumentError, () -> ParticleRemapping.AdaptiveDistortionTrigger(; gv = 0)))
+end
