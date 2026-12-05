@@ -287,7 +287,7 @@ The table collects what binds first in ``3\text{D}3\text{V}``.
 ### Tests and theory
 
 - **Self-consistent higher-dimensional and electromagnetic benchmarks.** Family P tests
-  self-consistent ``1\text{D}1\text{V}`` electrostatic instabilities (two-stream, bump-on-tail, and
+  self-consistent ``1\text{D}1\text{V}`` electrostatic cases (two-stream, bump-on-tail, and
   nonlinear Landau damping) over short and long times; extending self-consistent remapping
   benchmarks to ``2\text{D}2\text{V}``/``3\text{D}3\text{V}`` Vlasov–Poisson and Vlasov–Maxwell
   simulations with dynamically formed phase-space holes remains open.
