@@ -81,6 +81,7 @@ Entries are grouped by subsystem; closed IDs are omitted and never reused.
 | `K22` | `src/common/svg.jl:129` | `defect` | `_marker_styles` fails to separate equal weights with ``\lvert w \rvert \ge 2^{53}`` and overflows `(wa - lo) / (hi - lo)` at `±floatmax`, throwing `InexactError: Int64(NaN)`. |
 | `K23` | `src/common/svg.jl:124` | `found late` | `_marker_styles` reassigns captured locals `wref` and `hi`, boxing both and inferring `Vector{T} where T<:Tuple{Vector, Any}`. |
 | `K24` | `src/algorithm_figures.jl:188` | `found late` | `algorithm_svg` dispatches on runtime `Symbol` `key`, widening its intermediate stage `NamedTuple` to `Any` fields while keeping a concrete return type. |
+| `K76` | `src/common/grids.jl:22` | `found late` | `PeriodicGrid(L, Ng)` underflows `Δx = float(L) / Ng` to `0.0` for subnormal `L < Ng * nextfloat(0.0)`, causing `cellof` to throw `InexactError` on `0.0 / 0.0`. |
 
 ## Standard test set
 
@@ -103,6 +104,7 @@ Entries are grouped by subsystem; closed IDs are omitted and never reused.
 | `K51` | `test/standard.jl:203-270` | `missing test` | Every snapshot time tested in `test/standard.jl` is a multiple of `0.5`, so mutating `round(t; digits = 2)` to `digits = 1` in `standard_frames` survives. |
 | `K52` | `docs/src/figures.md:56` | `docs` | The opening sentence of `## Inventory` in `docs/src/figures.md` omits `X2` from the list of standard pictures even though the table and coverage paragraph include it. |
 | `K74` | `test/standard/results.jl:897` | `found late` | The `V = ...` negative lookahead `(?![\d.])` in `test/standard/results.jl` rejects an un-backticked sentence-ending period such as `"V = 4."`; `docs/src/standard.md` wraps box expressions in backticks. |
+| `K77` | `test/standard/pic.jl:387-417` | `missing test` | Skewed Bhatia–Davis 1-ULP regression tests (`mk64_lo`, `mk64_hi`, `mk32_bd`) in `test/standard/pic.jl` assert velocity box containment and positive weights but omit moment-conservation assertions. |
 
 ## Manual
 

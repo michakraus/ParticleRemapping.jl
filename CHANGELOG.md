@@ -256,6 +256,28 @@
   style-override limits in `scripts/check_notes_sync.jl`, and sentence-ending period lookahead on
   un-backticked `V = ...` in `test/standard/results.jl`). Tests:
   `test/verification/notes_sync.jl` (registered under `"core"` in `test/runtests.jl`).
+- Long-time self-consistent Vlasov–Poisson baseline and moment-preserving non-symplectic
+  merging/splitting construction:
+  - `MomentMergeSplit(; L, V, nx = 16, nv = 8, max_per_cell = 2)` (`src/standard/pic.jl`):
+    cell-local Bhatia–Davis-bounded 2-point merge aligned to `PeriodicGrid(L, nx)` cells with
+    deterministic heaviest-marker splitting that restores marker count and conserves total weight,
+    total momentum, kinetic energy, and linear-hat grid charge to round-off while keeping all
+    remapped velocities inside `[−V, V]` and breaking symplecticity.
+  - Family `:P3` (`landau_damping_case`), `LONG_PIC_METHODS`, `long_pic_method`, and
+    `run_long_pic` (`ext/ParticleRemappingVlasovMethodsExt/long_run.jl`), recording `t`, `W`, `K`,
+    `E = K + W`, `P`, relative energy drift, momentum drift, discrete spatial Fourier mode
+    amplitudes `mode_spectrum`, `saturation = (; W_max, t_max, W_late_mean, W_late_std)`, and
+    per-remap conservation and energy diagnostics for `:P1`, `:P2`, and `:P3` while keeping
+    `PIC_METHODS`, `pic_method`, and `run_pic` unchanged.
+  - `scripts/standard/long_time_pic.jl` (`--subset=full|fast`, `--results-dir=...`) and committed
+    long-time baseline tables `docs/src/assets/standard/P_long/summary.csv` and
+    `docs/src/assets/standard/P_long/histories.csv` covering 17 `(case, method)` runs over
+    200–300 plasma periods (`landau` `T = 250`, `two_stream` `T = 300`, `bump_on_tail` `T = 200`,
+    all 17 succeeding on Julia 1.13.4, ParticleRemapping 0.1.0, VlasovMethods 0.5.1).
+    `KNOWN_ISSUES.md` records K76 (subnormal `L` underflow of `Δx` in `PeriodicGrid`) and K77
+    (omitted moment-conservation assertions in the skewed Bhatia–Davis 1-ULP regression tests of
+    `test/standard/pic.jl`), mirrored in `docs/src/verification/known_issues.md`. Tests:
+    `test/standard/pic.jl` and `test/standard/pic_run.jl`.
 
 ### Fixed
 
@@ -589,6 +611,72 @@
   `Verification`, and added two hand-calculable worked examples (2-marker weight-dependent
   separation and explicit Maxwellian fold pair) and exercises to `obstructions.md`. Added
   `test/verification/foundations_docs.jl` under `"core"` in `test/runtests.jl`.
+- Rewrote all 10 tutorial pages of the Hamiltonian particle projection chapter
+  (`docs/src/projection/{index,construction,nonseparable,charge,lowrank,algorithm,experiments,checks,holes,limitations}.md`)
+  and updated `docs/src/verification/projection.md` as a graduate scientific-computing tutorial
+  while preserving all 29 existing `@id` anchors, the interactive `<AlgorithmPlayer>`, all 10
+  `<video>` embeds, and all benchmark and example invariants: fixed the row-swapped Hessian
+  relation `S (P ∇²φ_s) = J ∇²φ_s` in `nonseparable.md`; removed the minimum-image and hardcoded
+  `L/32` contradiction in `construction.md` in favour of lifted differences and `method.projection`
+  cell widths `ℓ_x = L / n_X`, `ℓ_v = 2V / (n_V - 1)`; distinguished cyclic-banded theoretical
+  `O(N)` cost from the dense `O(n²N + n³)` solver in `charge.md`; documented default `rmin = 1`
+  and first-order rank-adaptive BUG theory alongside the empirical `tol = 1e-13, rmin = 4` check
+  in `lowrank.md`; distinguished standalone `ChargeConservingReweighting` throws from
+  `charge_converged = false` returns, updated hole-fill retention to `0.70`–`0.82`, removed
+  implemented `target_exponent` from open questions, and replaced bare `K`-codes with verification
+  links in `limitations.md`; removed the spline copy-paste phrase and bare `K18` from
+  `experiments.md`; fixed the false `x_h = π`-only claim and consolidated CI rounding rules,
+  perturbation ranges, and the `K10`–`K45` audit ledger in `docs/src/verification/projection.md`;
+  added first-principles derivations (consistent `target_exponent` weights and Maxwellian fold shift,
+  Moser five-point discretisation, equal-weight B-spline fallback, Gauss–Newton QR/DogLeg trust
+  region, non-separable tangent sensitivities, KL `I`-projection, BUG tangent-space ODEs, and the
+  mirror-symmetric saddle at `x_h = π`), three numerically verified worked examples, and 13
+  graduate exercises. Added `test/verification/projection_docs.jl` under `"core"` in
+  `test/runtests.jl`.
+- Rewrote the ten Spline-projection redistribution tutorial pages (`docs/src/redistribution/index.md`,
+  `projection.md`, `hamiltonians.md`, `solver.md`, `closedloop.md`, `algorithm.md`, `experiments.md`,
+  `setup.md`, `holes.md`, and `limitations.md`) as a graduate-level scientific computing tutorial
+  and updated `docs/src/verification/redistribution.md` while preserving all 27 existing `@id`
+  anchors, `<AlgorithmPlayer :player="spline" />`, all eight `<video>` embeds, and all standard
+  benchmark invariants: aligned the mean-field obstruction framing in `index.md`, `hamiltonians.md`,
+  and `experiments.md` with `obstructions.md` (pairwise Hamiltonians remain mean-field in `(x, p)`
+  and break translation-invariant decoupling, while `(x, v)` hole filling comes from the KKT gauge
+  step and stretching); derived Greville abscissae and Marsden's identity (`Marsden:1970`,
+  `deBoor:2001`), relative-`L^2` KKT weighting, repulsive `+`-sign `cotangent_lift_modes`
+  Fourier-moment gradients, and Cayley-transform symplecticity (`HairerLubichWanner:2006`); added
+  explicit domain hypotheses (`(\bar{x}_a, \bar{v}_a) \in \Omega` in `projection.md`, bounded
+  momentum box `[-p_scale, p_scale]^{Nd}` in `hamiltonians.md`), corrected the Banach contraction
+  statement to the implicit-midpoint fixed-point operator `T` in the spectral norm (`opnorm`) in
+  `solver.md`, added the `p_scale = 2.5 max_a max(|p_a|, |p̄_a|)` formula and `τ` factors on all
+  Hessian blocks of the symplectic Euler IFT Jacobian, reconciled the 3d3v cost expressions using
+  `k_H = 4` and `d^2` in `limitations.md`, expanded `algorithm.md` with full equations and all 19
+  `SplineRedistribution` defaults, added four hand-verifiable worked examples and 12 chapter
+  exercises, removed all bare `K`-codes and dual-relaxation research-log digits from the tutorial
+  pages, and consolidated the dual-relaxation audit, the R1 `5.14e-11` (`fd4`) versus `3.9e-11`
+  (`fd_jacobian(...; order = 4)`) explanation, and `K1`–`K4`, `K36`, and `K67`–`K72` pointers in
+  `docs/src/verification/redistribution.md`. Added `test/verification/redistribution_docs.jl` under
+  `"core"` in `test/runtests.jl`.
+- Rewrote the Gauge rezoning and canonical transport chapter (`docs/src/remapping/index.md`,
+  `gauge.md`, `transport.md`, `algorithm.md`, `examples.md`, `experiments.md`, `limitations.md`) as
+  a graduate-level tutorial and updated `docs/src/verification/remapping.md` while preserving all
+  23 `@id` anchors, both `<AlgorithmPlayer>` embeds, all 16 `<video>` tags, and all standard
+  benchmark invariants: documented the Jacobi-equilibrated dense SVD pseudo-inverse
+  (`pinv(D⁻¹ S D⁻¹; rtol = 1e-10)`), rank-deficient `G` handling, non-finite Schur and zero-scale
+  / empty-node `ArgumentError` guards, and exact `\max(1, \max|\alpha|)\kappa(S) 8\varepsilon`
+  Schur–KKT agreement factor across `gauge.md`, `algorithm.md`, and `limitations.md`; documented
+  `DensityTarget` (with a runnable non-separable example) alongside `SeparableMaxwellianTarget` and
+  removed the stale separable-only claims in `limitations.md`; fixed the formula typos
+  `a = J_+^{-1/2}` → `a = J^{-1/2}` in `examples.md` and
+  `J_\pm^f = J(X) / \sqrt{2\pi}` → `J_\pm^f = \pm J(X) / \sqrt{2\pi}` in `transport.md`; added
+  explicit derivations of the `\ell^1` merit directional derivative (`NocedalWright:2006`), the
+  exact `1/e` no-fold weight threshold (`Corless:1996`), and the `d`-dimensional spherical volume
+  Jacobian; added verified citations (`Low:1958`, `Kraus:2017gempic`, `HairerLubichWanner:2006`,
+  `NocedalWright:2006`, `Corless:1996`) and six graduate exercises; qualified the worst-case
+  `O(N \log N)` sort cost and removed the outdated `"A dynamical test"` open question in
+  `limitations.md`; removed bare `K`-codes and raw `test/*.jl` paths from tutorial pages and
+  documented `K9`, `K41`, `K42`, `DensityTarget` tests, and `:kkt`/`:schur` solver benchmarks in
+  `docs/src/verification/remapping.md`. Added `test/verification/remapping_docs.jl` under `"core"`
+  in `test/runtests.jl`.
 - Rewrote the nine Sliced redistribution tutorial pages (`docs/src/sliced/{index,structure,algorithm,experiments,suites,long-time,holes,failures,limitations}.md`)
   as a graduate-level scientific computing tutorial and updated `docs/src/verification/sliced.md`,
   preserving all 41 existing `@id` anchors, `<AlgorithmPlayer :player="sliced" />`, all 16 `<video>`
