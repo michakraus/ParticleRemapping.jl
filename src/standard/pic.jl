@@ -1,6 +1,6 @@
 # The downstream family P of the standard test set: self-consistent Vlasov–Poisson runs of
-# VlasovMethods' particle model with a remap every R steps. P1 and the constructions of a run need
-# no VlasovMethods; P2 and the runner are methods of the extension ParticleRemappingVlasovMethodsExt.
+# VlasovMethods' particle model with a remap every R steps. P1, P3 and the constructions need no
+# VlasovMethods; P2 and the runners are methods of the extension ParticleRemappingVlasovMethodsExt.
 
 """
     two_stream_case(; N = 900, loader = :lattice, seed = 0, V = 6.0)

@@ -152,9 +152,9 @@ function _march_long(case::StandardCase, steps::Int, sample_every::Int, n_modes:
                 _record_long!(hist, k, W_before, x, v, w, m)
                 break
             end
-            x = Vector{Float64}(after.x) .+ hL
-            v = Vector{Float64}(after.v)
-            w = Vector{Float64}(after.w)
+            x = (Float64.(after.x) .+ hL)::Vector{Float64}
+            v = Vector{Float64}(after.v)::Vector{Float64}
+            w = Vector{Float64}(after.w)::Vector{Float64}
             length(a) == length(x) || (a = zeros(Float64, length(x)))
             max_v = max(max_v, Float64(maximum(abs, v)))
             Wk = Float64(_fresh_energy(field, x, w, k * dt))

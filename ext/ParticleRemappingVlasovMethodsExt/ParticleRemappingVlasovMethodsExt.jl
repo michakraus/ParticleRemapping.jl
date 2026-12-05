@@ -1,7 +1,7 @@
 module ParticleRemappingVlasovMethodsExt
 
 # The downstream family P of the standard test set on VlasovMethods' particle model: the case P2
-# of VlasovMethods' own bump-on-tail draw, and the runner of a case of family P with a remap every
+# of VlasovMethods' own bump-on-tail draw, and the runners of a case of family P with a remap every
 # R steps. `full_leapfrog_step!`, `energy` and `update!` are internal names of VlasovMethods;
 # `Potential` and `PeriodicBasisSpline` are PoissonSolvers' names, which VlasovMethods uses.
 
