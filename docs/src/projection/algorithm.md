@@ -4,28 +4,47 @@
 CurrentModule = ParticleRemapping.Projection
 ```
 
-The algorithm runs the steps of the [construction](@ref projection-construction) in this order:
+Putting the pieces of [Construction](@ref projection-construction) together, one remap of ``N``
+markers ``(x_a, v_a, w_a)_{a=1}^N`` in ``\Omega = [0, L)^d \times [-V, V]^d`` executes six steps in
+order:
 
-1. Project ``f_h`` and ``g_h``.
-2. Solve the Poisson problem and integrate the density-interpolation flow from ``t = 0`` to ``1``
-   for every marker to get ``y^*_a``. Compute ``w^*_a`` and ``p^*_a``.
-3. Lift the positions to ``\mathbb{R}^d`` and compute ``w_{\mathrm{tot}}`` and ``\alpha_a``.
-4. Minimise ``J`` over ``\theta``, starting from ``\theta = 0``.
-5. Apply ``R_\theta`` with the optimal ``\theta``.
-6. Apply the reweighting ``(x'_a, p'_a, w'_a) = (x^S_a \bmod L, p^S_a, w^*_a)``.
+1. **Project.** Compute the lumped projections ``f_h`` (represented density) and ``g_h`` (marker
+   density) on the hat basis `projection`.
+2. **Targets.** Form the target marker density ``g^*_h`` (uniform ``\bar{g}`` for
+   `target_exponent = 0`, or ``g^*_h \propto f_h^a`` for ``a > 0``), solve the five-point Poisson
+   problem ``\Delta_h \phi = g_h - g^*_h``, and integrate the Moser flow from ``t = 0`` to
+   ``t = 1`` for every marker to obtain lifted targets ``y^*_a = (x^*_a, v^*_a)``. Compute
+   consistent target weights ``w^*_a = c \, f(y^*_a) / g^*_h(y^*_a)`` (from ``f_h`` or a supplied
+   `density`) and target momenta ``p^*_a = m w^*_a v^*_a``.
+3. **Lift and parametrise.** Keep the lifted positions ``x_a``, compute ``w_{\mathrm{tot}}`` and
+   ``\alpha_a = w_a / w_{\mathrm{tot}}``, and construct the tensor-product cubic B-spline basis in
+   ``(\xi, v, \ln w)``. If all incoming weights are equal, the ``\ln w`` basis falls back to the
+   unit interval ``[\ln w, \ln w + 1]``, so every marker evaluates the same weight-independent
+   mean-field slice of the stage Hamiltonians.
+4. **Fit.** Minimise the regularised lifted least-squares objective ``J(\theta)`` using
+   `GaussNewton(; globalization = DogLeg())` with hat cell widths ``\ell_x = L / n_X`` and
+   ``\ell_v = 2 V / (n_V - 1)``, starting from ``\theta = 0`` (or from a seeded normal perturbation
+   when `seed` is set).
+5. **Apply the canonical map.** Advance ``(x_a, p_a)`` through ``R_\theta`` at the old weights
+   ``w_a`` to obtain ``(x^S_a, p^S_a)``.
+6. **Reweight (gauge step).** Wrap positions periodically and assign the new weights at fixed
+   canonical momentum: ``(x'_a, p'_a, w'_a) = (x^S_a \bmod L, p^S_a, w^*_a)`` and
+   ``v'_a = p'_a / (m w'_a)`` — or replace ``w^*_a`` by the exponentially tilted weights of
+   [charge-conserving reweighting](@ref projection-charge) when `charge` is attached.
 
-[`remap`](@ref) with a [`KickDriftRemap`](@ref) runs these steps for 1D-1V
-[`Markers`](@ref ParticleRemapping.Markers); [`NonSeparableRemap`](@ref) replaces the kicks and
-drifts by non-separable stages, and the option `charge` adds the [charge-conserving
-reweighting](@ref projection-charge). The [example](@ref projection-example) of the overview runs
-the algorithm on the 144 markers of the wave example ([`wave_example`](@ref
-ParticleRemapping.wave_example)) with the target weights ``c f``. The example below runs it on
-the same markers with the target weights from the lumped projection (the default) on
-``16 \times 17`` hats, the target marker density ``g \propto f_h^{1/4}``
-(`target_exponent = 0.25`) and a fit that ends after its budget of 10 iterations, with the return
-code `MAXITERS`. At the default exponent, the flow to ``\bar{g}``, the lumped projection vanishes
-at some targets of these markers, and `remap` refuses the zero target weights with a
-`DomainError`.
+## Running with the lumped projection
+
+[`remap`](@ref) with [`KickDriftRemap`](@ref) executes steps 1–6 for ``1\text{D}1\text{V}``
+[`Markers`](@ref ParticleRemapping.Markers); [`NonSeparableRemap`](@ref) substitutes
+[non-separable implicit-midpoint stages](@ref projection-nonseparable) in steps 3–5, and the
+keyword `charge` attaches [`ChargeConservingReweighting`](@ref) in step 6.
+
+Whereas the overview [example](@ref projection-example) supplies the exact density to isolate the
+canonical map, the run below uses the default **lumped projection** (`density = nothing`) on the
+same 144 markers of [`wave_example`](@ref ParticleRemapping.wave_example), with ``16 \times 17``
+hat functions, `target_exponent = 0.25`, and a budget of 10 fit iterations (`MAXITERS`). At the
+default `target_exponent = 0` (uniform targets over the whole box), some targets land in empty hat
+cells where ``f_h = 0``, so `remap` refuses the zero target weights with a `DomainError`.
 
 ```@example construction
 using ParticleRemapping, CairoMakie, Random
@@ -43,18 +62,17 @@ plot_remap(ex.markers, result.markers;
     titles = ("(a) before", "(b) after the remap, lumped projection"), period = (0, ex.L))
 ```
 
-The errors of the lumped projection pass to the velocities through ``v' = p' / (m w^*)``
-([reweighting](@ref projection-final-reweighting)).
+Notice how projection errors in ``f_h`` pass directly into post-remap velocities through the gauge
+step ``v'_a = p'_a / (m w^*_a)`` ([reweighting](@ref projection-final-reweighting)).
 
 ## The steps of the map
 
-The kick–drift map of the [example](@ref projection-example) of the overview with the
-charge-conserving reweighting on 12 periodic cubic B-splines, here with a fit that ends after its
-budget of 10 iterations (`MAXITERS`): the markers before the map, after each kick and each drift
-(velocities ``p / (m w)`` with the old weights), after the reweighting with the target weights
-and after the charge-conserving reweighting
-([`remap_states`](@ref ParticleRemapping.remap_states); view ``|v| \leq 3``, the velocity box of
-the example).
+Attaching [`ChargeConservingReweighting`](@ref)`(ex.L, 12)` to the kick–drift map on
+[`wave_example`](@ref ParticleRemapping.wave_example) (`HatProjection(16, 17)`,
+`target_exponent = 0.25`, 10 iterations ending on `MAXITERS`) lets us inspect every intermediate
+state via [`remap_states`](@ref ParticleRemapping.remap_states): before the map, after each kick
+and drift (with velocities ``p / (m w)`` at the old weights), after target reweighting, and after
+charge-conserving reweighting, displayed on ``|v| \leq 3``:
 
 ```@example construction
 method = KickDriftRemap(; L = ex.L, V = ex.V, projection = HatProjection(16, 17), maxit = 10,
@@ -65,5 +83,6 @@ plot_stages(remap_states(method, ex.markers, r_charge); columns = 4, period = (0
     window = (0, ex.L, -ex.V, ex.V))
 ```
 
-A kick moves the markers only in ``v``, a drift only in ``x``; the reweighting changes the
-velocities by ``w/w^*``.
+Each kick shifts markers vertically in ``v``, each drift shifts them horizontally in ``x``, target
+reweighting rescales velocities by ``w_a / w^*_a``, and charge-conserving reweighting adjusts them
+by ``w^*_a / w'_a`` to match the original grid charge exactly.
