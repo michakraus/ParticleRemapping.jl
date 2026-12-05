@@ -89,7 +89,7 @@ tracked in [Known issues](@ref verification-known-issues) and cross-referenced i
   additional rows remains open.
 - **Collective ``O(N)`` Fourier-moment solver.** [`FourierMomentHamiltonian`](@ref) evaluates
   ``H_\theta`` and ``\nabla H_\theta`` in ``O(N)`` operations, but the parameter matrix and Newton
-  solver currently target only [`PairwiseSplineHamiltonian`](@ref).
+  solver target only [`PairwiseSplineHamiltonian`](@ref).
 - **Repeated open-loop remaps.** Quantifying long-time phase-space drift under repeated remaps
   with state-dependent parameters ([open questions](@ref open-questions)).
 

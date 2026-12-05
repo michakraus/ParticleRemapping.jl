@@ -35,7 +35,7 @@ The spectral-norm contraction number ``4.85 \cdot 10^{8}`` places ``\theta^*`` m
 magnitude outside the contractive regime of [Proposition](@ref rd-linear-parameter-solver).
 Consequently, Newton's method diverges and the returned state ``(\hat{x}, \hat{p})`` does not
 solve the implicit midpoint equations: neither the targets nor total momentum conservation hold,
-and only the KKT target weights preserve total mass. Because `remap` does not currently throw on
+and only the KKT target weights preserve total mass. Because `remap` does not throw on
 non-convergence, callers must inspect `res.info.target_error` and `res.info.residual` (tracked in
 [Known issues](@ref verification-known-issues)).
 
