@@ -515,7 +515,7 @@ DG2 = ForwardDiff.jacobian(G2, y2)
 ```
 
 Even when the stretch depends nonlinearly on the marker state, [`pullback_residual`](@ref)
-(fourth-order central differences with step ``10^{-5}``) vanishes to the finite-difference
+(second-order central differences with step ``10^{-5}``) vanishes to the finite-difference
 truncation floor:
 
 ```@example symplectic

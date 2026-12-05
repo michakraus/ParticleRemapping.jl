@@ -301,7 +301,7 @@ avoiding symbol collisions between phase-space coordinates, weights, moments, gr
 | ``x_a``, ``v_a``, ``w_a`` | Position, velocity, and positive weight (``w_a > 0``) of marker ``a`` |
 | ``p_a = m w_a v_a`` | Canonical momentum of marker ``a`` |
 | ``W = \sum_a w_a``, ``P = \sum_a p_a`` | Total weight (represented mass in units of ``m``) and total canonical momentum |
-| ``K = \tfrac{1}{2} m \sum_a w_a |v_a|^2`` | Total marker kinetic energy (``= \sum_a |p_a|^2 / (2 m w_a)``) |
+| ``K = \tfrac{1}{2} m \sum_a w_a \lvert v_a \rvert^2`` | Total marker kinetic energy (``= \sum_a \lvert p_a \rvert^2 / (2 m w_a)``) |
 | ``\mathcal{M}``, ``\zeta = (\xi, \eta)`` | Single-marker phase space (``\mathbb{T}^d \times \mathbb{R}^d`` or ``\mathbb{R}^{2d}``) and its generic point |
 | ``\mathcal{Z} = \mathcal{M}^N``, ``z = (z_1, \dots, z_N)`` | Ensemble canonical phase space with ``z_a = (x_a, p_a)`` |
 | ``\mathbb{J}`` | Canonical symplectic matrix ``\begin{pmatrix} 0 & I \\ -I & 0 \end{pmatrix}`` |
@@ -319,3 +319,9 @@ avoiding symbol collisions between phase-space coordinates, weights, moments, gr
 | ``(\bar{x}_a, \bar{v}_a, \bar{w}_a, \bar{p}_a)`` | Output (post-remapping) state of marker ``a`` (individual chapters note any chapter-specific hats or primes) |
 | ``\theta``, ``\Theta(z)``, ``\tau`` | Parameter vector of a Hamiltonian family, state-dependent parameter map, and pseudo-time step |
 | ``v_{\mathrm{th}}``, ``p_{\max}`` | Thermal velocity and peak canonical momentum of the velocity–momentum fold |
+
+In [Symplectic redistribution](@ref obstructions), two chapter-local map symbols carry explicit
+arguments to distinguish them from the scalar ensemble totals ``W`` and ``P``: ``W(\zeta)``
+(or ``W(x, p)``) denotes the smooth weight field in canonical coordinates, and
+``P_{\bar{x}}(\bar{v})`` denotes the single-marker velocity–momentum fold map at fixed position
+``\bar{x}``.

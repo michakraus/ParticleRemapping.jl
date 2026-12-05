@@ -5,7 +5,11 @@
 using ParticleRemapping
 using ForwardDiff
 using LinearAlgebra
+using Printf
 using Test
+
+const Markdown = Base.loaded_modules[Base.PkgId(
+    Base.UUID("d6f4376e-aef5-505a-96c1-9c027394607a"), "Markdown")]
 
 const FOUNDATIONS_REPO = normpath(joinpath(@__DIR__, "..", ".."))
 const FOUNDATIONS_DOCS = joinpath(FOUNDATIONS_REPO, "docs", "src")
@@ -15,15 +19,53 @@ const BACKGROUND_MD = joinpath(FOUNDATIONS_DOCS, "background.md")
 const SYMPLECTIC_MD = joinpath(FOUNDATIONS_DOCS, "symplectic.md")
 const OBSTRUCTIONS_MD = joinpath(FOUNDATIONS_DOCS, "obstructions.md")
 
+const PR_DOC_MODULES = (
+    ParticleRemapping,
+    ParticleRemapping.Projection,
+    ParticleRemapping.Redistribution,
+    ParticleRemapping.Remapping,
+    ParticleRemapping.SlicedRedistribution
+)
+
 read_lf(path) = replace(read(path, String), "\r\n" => "\n")
 
 function extract_section(text::AbstractString, heading_rx::Regex; level::Int = 2)
     m = match(heading_rx, text)
     m === nothing && return ""
-    rest = text[(m.offset + length(m.match)):end]
+    rest = text[(m.offset + ncodeunits(m.match)):end]
     stop_rx = level == 3 ? r"(?m)^#{2,3}\s+" : r"(?m)^##\s+"
     next_h = match(stop_rx, rest)
     next_h === nothing ? rest : rest[1:(next_h.offset - 1)]
+end
+
+function binding_documented(spec::AbstractString)
+    parts = Symbol.(split(spec, '.'))
+    mod = ParticleRemapping
+    start_i = parts[1] == :ParticleRemapping ? 2 : 1
+    for i in start_i:(length(parts) - 1)
+        isdefined(mod, parts[i]) || return (false, false)
+        mod = getfield(mod, parts[i])
+    end
+    sym = parts[end]
+    isdefined(mod, sym) || return (false, false)
+    val = getfield(mod, sym)
+    if haskey(Base.Docs.meta(mod), Base.Docs.Binding(mod, sym))
+        return (true, true)
+    end
+    for m in PR_DOC_MODULES
+        if isdefined(m, sym) && getfield(m, sym) === val &&
+           haskey(Base.Docs.meta(m), Base.Docs.Binding(m, sym))
+            return (true, true)
+        end
+    end
+    if val isa Module
+        pm = parentmodule(val)
+        if haskey(Base.Docs.meta(pm), Base.Docs.Binding(pm, nameof(val))) ||
+           haskey(Base.Docs.meta(val), Base.Docs.Binding(val, nameof(val)))
+            return (true, true)
+        end
+    end
+    (true, false)
 end
 
 function extract_cite_keys(text::AbstractString)
@@ -61,6 +103,15 @@ end
     symp_txt = read_lf(SYMPLECTIC_MD)
     obs_txt = read_lf(OBSTRUCTIONS_MD)
 
+    @testset "extract_section handles non-ASCII headings" begin
+        sample = "# Title\n\n## Vlasov–Poisson\nBody line.\n\n## Next—Section\nOther.\n"
+        sec = extract_section(sample, r"(?m)^##\s+Vlasov–Poisson\s*$")
+        @test strip(sec) == "Body line."
+        sub_sample = "## Outer\n### Fold—Example\nInner body.\n### Next\nRest.\n"
+        sub_sec = extract_section(sub_sample, r"(?m)^###\s+Fold—Example\s*$"; level = 3)
+        @test strip(sub_sec) == "Inner body."
+    end
+
     @testset "docs/src/index.md: taxonomy, decision guide, roadmap, and quick start" begin
         # Structural taxonomy table (catches MU1)
         tax_sec = extract_section(index_txt, r"(?m)^##\s+.*taxonomy.*$"i)
@@ -79,12 +130,16 @@ end
         @test occursin(r"hole"i, tax_sec)
         @test occursin(r"3d3v|3\\text\{D\}3\\text\{V\}"i, tax_sec)
 
-        # Practitioner decision guide (catches MU1)
+        # Practitioner decision guide (catches MU1): bind checks to table data rows
         guide_sec = extract_section(index_txt, r"(?m)^##\s+.*decision guide.*$"i)
         @test !isempty(guide_sec)
-        @test occursin(r"equal[- ]weight|weighted"i, guide_sec)
-        @test occursin(r"hole"i, guide_sec)
-        @test occursin(r"3d3v|3\\text\{D\}3\\text\{V\}"i, guide_sec)
+        guide_tables = filter(x -> x isa Markdown.Table, Markdown.parse(guide_sec).content)
+        @test length(guide_tables) == 1
+        guide_rows = [join(sprint.(Markdown.plain, r), " | ")
+                      for r in only(guide_tables).rows[2:end]]
+        @test any(row -> occursin(r"equal[- ]weight|weighted"i, row), guide_rows)
+        @test any(row -> occursin(r"hole"i, row), guide_rows)
+        @test any(row -> occursin(r"3d3v|3\\text\{D\}3\\text\{V\}"i, row), guide_rows)
 
         # Complete Foundations and Closing chapters roadmaps
         for page_title in (
@@ -157,6 +212,20 @@ end
         )
             @test occursin(sym, not_sec)
         end
+        # Notation table parses cleanly (K row not split by bare | inside math)
+        not_tables = filter(x -> x isa Markdown.Table, Markdown.parse(not_sec).content)
+        @test length(not_tables) == 1
+        k_rows = filter(
+            r -> occursin("tfrac{1}{2}", join(string.(r), " ")), only(not_tables).rows)
+        @test length(k_rows) == 1
+        @test length(only(k_rows)) == 2
+        @test occursin("v_a", sprint(Markdown.plain, only(k_rows)[1]))
+        @test occursin("kinetic energy", lowercase(sprint(Markdown.plain, only(k_rows)[2])))
+        @test occursin("p_a", sprint(Markdown.plain, only(k_rows)[2]))
+        # Chapter-local map symbols W(ζ)/W(x, p) and P_{\bar{x}}(\bar{v}) are disambiguated
+        @test occursin("W(\\zeta)", not_sec)
+        @test occursin("W(x, p)", not_sec)
+        @test occursin("P_{\\bar{x}}(\\bar{v})", not_sec)
     end
 
     @testset "docs/src/symplectic.md: Low's action, exterior calculus, T^d exactness fix, example, exercises" begin
@@ -187,9 +256,17 @@ end
         @test occursin(r"locally\s+Hamiltonian"i, symp_txt)
         @test occursin(r"flux|period"i, symp_txt)
 
-        # 2-marker gauge-step worked example present and numerically verified
-        @test occursin(r"worked example"i, symp_txt)
-        @test occursin("gauge_step", symp_txt)
+        # Default pullback_residual FD order matches fd_jacobian (order = 2, h = 1e-5)
+        pb_m = match(r"\[`pullback_residual`\]\(@ref\)\s*\(([^)]+)\)", symp_txt)
+        @test pb_m !== nothing
+        @test occursin(r"second-order"i, pb_m.captures[1])
+        @test !occursin(r"fourth-order"i, pb_m.captures[1])
+
+        # 2-marker gauge-step worked example subsection present and numbers match Julia (catches MU3)
+        wex_sec = extract_section(symp_txt, r"(?m)^###\s+Worked example:.*$"i; level = 3)
+        @test !isempty(wex_sec)
+        @test occursin("gauge_step", wex_sec)
+        @test occursin("```@example symplectic", wex_sec)
         mk1 = Markers([0.5, 1.5], [2.0, -1.0], [0.25, 0.75]; m = 2.0)
         λ = [0.5, 2.0]
         mk1_bar = gauge_step(mk1, λ)
@@ -203,6 +280,20 @@ end
         @test total_weight(mk1_bar) ≈ 0.875 rtol = 8 * eps(Float64)
         @test kinetic_energy(mk1) ≈ 1.75 rtol = 8 * eps(Float64)
         @test kinetic_energy(mk1_bar) ≈ 2.0 rtol = 8 * eps(Float64)
+        for printed in (
+            @sprintf("%.2f", mk1_bar.w[1]),
+            @sprintf("%.3f", mk1_bar.w[2]),
+            @sprintf("%.3f", total_weight(mk1_bar)),
+            @sprintf("%.1f", total_momentum(mk1)),
+            @sprintf("%.2f", kinetic_energy(mk1)),
+            @sprintf("%.2f", kinetic_energy(mk1_bar)),
+            @sprintf("%.1f", mk1_bar.v[1]),
+            @sprintf("%.1f", mk1_bar.v[2]),
+            @sprintf("%.1f", momentum(mk1)[1]),
+            @sprintf("%.1f", momentum(mk1)[2])
+        )
+            @test occursin(printed, wex_sec)
+        end
         y1 = [0.5, 2.0, 0.25, 1.5, -1.0, 0.75]
         G_map(y) = [y[1], λ[1] * y[2], y[3] / λ[1], y[4], λ[2] * y[5], y[6] / λ[2]]
         DG = ForwardDiff.jacobian(G_map, y1)
@@ -236,11 +327,21 @@ end
         @test !occursin("canonical transport of the first construction", obs_txt)
         @test occursin("third construction", obs_txt)
 
-        # 2. PairwiseSplineHamiltonian mean-field fix (catches MU4)
-        @test !occursin("through their order or their pairs breaks the single-marker form", obs_txt)
+        # 2. PairwiseSplineHamiltonian mean-field fix scoped to uncoupled-maps (catches MU4)
+        uncoupled_sec = extract_section(obs_txt,
+            r"(?m)^###\s+\[Uncoupled maps\]\(@id uncoupled-maps\)";
+            level = 3)
+        @test !isempty(uncoupled_sec)
+        @test occursin(r"even pairwise potentials.*mean[- ]field"i, uncoupled_sec)
+        @test occursin(
+            r"still obeys\*?\s+Proposition \(one map for all markers\)"i, uncoupled_sec)
+        @test occursin(r"translation[- ]invariant decoupling"i, uncoupled_sec)
+        @test !occursin(
+            "through their order or their pairs breaks the single-marker form", obs_txt)
         @test !occursin("pairs breaks the single-marker form", obs_txt)
-        @test occursin(r"translation[- ]invariant decoupling|decoupling"i, obs_txt)
-        @test occursin(r"pairwise.*mean[- ]field|even pairwise"i, obs_txt)
+        @test !occursin(
+            r"pairwise\b[^\n.]*\b(break|breaks|escape|escapes)\b[^\n.]*\b(single[- ]marker|mean[- ]field)"i,
+            obs_txt)
 
         # 3. Tightened one-map diffeomorphism hypothesis
         one_map_sec = extract_section(obs_txt,
@@ -249,10 +350,16 @@ end
         @test occursin(r"global diffeomorphism"i, one_map_sec)
         @test occursin(r"contractive|small\s+``?\\tau"i, one_map_sec)
 
-        # 4. Poisson-map / Casimir pullback phrasing fix
-        @test !occursin("A Poisson map sends Casimirs to functions of Casimirs", obs_txt)
-        @test occursin(r"pullback"i, obs_txt)
-        @test occursin(r"\\Phi\^\*\s*C|\\Phi\^\*\s*w_a", obs_txt)
+        # 4. Poisson-map / Casimir pullback phrasing fix in two-readings
+        two_readings_sec = extract_section(obs_txt,
+            r"(?m)^###\s+\[Two readings of symplecticity\]\(@id two-readings\)";
+            level = 3)
+        @test !isempty(two_readings_sec)
+        @test !occursin(
+            "A Poisson map sends Casimirs to functions of Casimirs", two_readings_sec)
+        @test !occursin(r"pushforward|maps Casimirs forward"i, two_readings_sec)
+        @test occursin(r"pullback"i, two_readings_sec)
+        @test occursin(r"\\Phi\^\*\s*C|\\Phi\^\*\s*w_a", two_readings_sec)
 
         # 5. Qualified "no numerical diffusion" claim
         @test !occursin("it introduces no numerical diffusion", obs_txt)
@@ -264,8 +371,13 @@ end
         @test occursin("@ref projection-verification", obs_txt)
         @test occursin("@ref rd-verification", obs_txt)
 
-        # 7. Two worked examples present and numerically verified
-        @test length(collect(eachmatch(r"Worked example"i, obs_txt))) >= 2
+        # 7. Two worked examples present and printed values verified against Julia
+        wex_a = extract_section(
+            obs_txt, r"(?m)^###\s+Worked example:.*coincident.*$"i; level = 3)
+        @test !isempty(wex_a)
+        @test occursin("```@example obstructions", wex_a)
+        @test occursin("effective_divergence", wex_a)
+        @test occursin("compressibility_bracket", wex_a)
         # Example A: 2-marker coincident (x, p) distinct weights
         Ψ_ex(x, p, w) = 0.5 * log(w) * p[1]^2
         W_ex(x, p) = exp(0.4 * x[1])
@@ -276,8 +388,15 @@ end
         # Coincident (x₀, p₀) = (0, 1) with w₁ = 1/2, w₂ = 2 under τ = 1 flow:
         x1_bar, x2_bar = -log(2.0), log(2.0)
         @test abs(x2_bar - x1_bar) ≈ 2 * log(2.0) rtol = 8 * eps(Float64)
+        @test occursin(@sprintf("%.4f", abs(x1_bar)), wex_a)
+        @test occursin(@sprintf("%.4f", abs(x2_bar - x1_bar)), wex_a)
 
         # Example B: Maxwellian fold pair (v_sub, v_supra)
+        wex_b = extract_section(
+            obs_txt, r"(?m)^###\s+Worked example:.*Maxwellian.*$"i; level = 3)
+        @test !isempty(wex_b)
+        @test occursin("```@example obstructions", wex_b)
+        @test occursin("velocity_fold_momentum", wex_b)
         vth, m_f, ΔΩ = 1.3, 1.5, 0.2
         f_M(v) = isotropic_maxwellian(v; vth = vth)
         P_M(v) = velocity_fold_momentum(f_M, v; m = m_f, ΔΩ = ΔΩ)
@@ -297,6 +416,18 @@ end
         @test abs(D_M(vth)) ≤ 8 * eps(Float64)
         @test maxwellian_fold_roots(0.5 * maxwellian_fold_peak()) == 2
         @test maxwellian_fold_roots(1.5 * maxwellian_fold_peak()) == 0
+        for printed in (
+            @sprintf("%.6f", pmax),
+            @sprintf("%.6f", ΔΩ * f_M(v_sub)),
+            @sprintf("%.6f", P_M(v_sub)),
+            @sprintf("%.6f", D_M(v_sub)),
+            @sprintf("%.6f", v_supra / vth),
+            @sprintf("%.6f", v_supra),
+            @sprintf("%.6f", ΔΩ * f_M(v_supra)),
+            @sprintf("%.6f", D_M(v_supra))
+        )
+            @test occursin(printed, wex_b)
+        end
 
         # 8. Exercises section with at least 3 numbered exercises
         ex_sec = extract_section(obs_txt, r"(?m)^##\s+(?:\[)?Exercises(?:\]\(@id [^)]+\))?\s*$")
@@ -325,7 +456,7 @@ end
         @test occursin("plot_velocity_momentum_fold", obs_txt)
     end
 
-    @testset "Cross-page invariants: zero K-codes, zero local paths, no ranking words, valid @ref anchors" begin
+    @testset "Cross-page invariants: tables, links, @ref bindings, zero K-codes, zero local paths" begin
         anchors = all_doc_anchors(FOUNDATIONS_DOCS)
         for (name, txt) in (
             ("index.md", index_txt),
@@ -344,11 +475,42 @@ end
             if name != "index.md"
                 @test !occursin(r"\btest/[A-Za-z0-9_/]+\.jl\b", txt)
             end
-            # Every section (@ref <slug>) resolves to an existing (@id <slug>)
+
+            # Every Markdown.Table parses with intact column count and zero unparsed `` fragments
+            doc = Markdown.parse(txt)
+            for tbl in filter(x -> x isa Markdown.Table, doc.content)
+                ncols = length(tbl.rows[1])
+                for row in tbl.rows
+                    @test length(row) == ncols
+                    for cell in row
+                        @test !occursin("``", sprint(Markdown.plain, cell))
+                    end
+                end
+            end
+            for line in split(txt, '\n')
+                startswith(line, '|') || continue
+                for m in eachmatch(r"``[^`\n]+``", line)
+                    @test !occursin('|', m.match)
+                end
+            end
+
             cleaned = replace(txt, r"(?ms)^```.*?^```" => "")
+            # Every section (@ref <slug>) resolves to an existing (@id <slug>)
             for m in eachmatch(r"\[[^\]]+\]\(@ref\s+([a-z0-9][a-z0-9-]*)\)", cleaned)
                 target = m.captures[1]
                 @test target in anchors
+            end
+            # Every backticked symbol (@ref) resolves to a documented ParticleRemapping binding
+            for m in eachmatch(r"\[`([^`]+)`\]\(@ref(?:\s+([^)]+))?\)", cleaned)
+                spec = m.captures[2] !== nothing ? strip(m.captures[2]) :
+                       strip(m.captures[1])
+                ok_def, ok_doc = binding_documented(spec)
+                @test ok_def
+                @test ok_doc
+            end
+            # Every relative .md link resolves to an existing file in docs/src/
+            for m in eachmatch(r"\[[^\]]+\]\(([^)#\s]+\.md)(?:#[^)\s]+)?\)", cleaned)
+                @test isfile(joinpath(FOUNDATIONS_DOCS, m.captures[1]))
             end
         end
     end
