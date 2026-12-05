@@ -609,6 +609,27 @@ end
     @test r_drop.status === :success
     @test length(r_drop.remaps) == 2
 
+    # Push explosion on a non-sample step (dt = 1e200, sample_every = 5) stops cleanly at step 1
+    case_small = landau_damping_case(; N = 16)
+    case_blow = StandardCase(
+        case_small.family, merge(case_small.parameters, (; dt = 1e200)),
+        case_small.markers, case_small.L, case_small.V, case_small.represented,
+        case_small.positive, case_small.experiment)
+    r_blow = run_long_pic(case_blow; steps = 10, sample_every = 5)
+    @test r_blow.status === :failure
+    @test r_blow.failed_at == 1
+    @test r_blow.error_class == "NonFiniteField"
+    @test r_blow.error_message == "the field energy is not finite after step 1"
+    @test length(r_blow.t) == 2
+    @test isnan(r_blow.W[2])
+
+    r_blow_remap = run_long_pic(Recorder(false), case_blow; R = 1, steps = 10,
+        sample_every = 5)
+    @test r_blow_remap.status === :failure
+    @test r_blow_remap.failed_at == 1
+    @test r_blow_remap.error_class == "NonFiniteField"
+    @test isempty(r_blow_remap.remaps)
+
     # Guards
     wave = wave_case(; N = 16)
     @test occursin(

@@ -212,14 +212,14 @@ of `PeriodicGrid(L, nx)`, wrapped back into `[−L/2, L/2)`). Their velocities `
 
 To restore the exact marker count `length(after) == length(mk)`, the currently heaviest in-box
 marker (tie-broken by smallest index) is split `ΔN = Σ (n_c − 2)` times into two equal-weight
-daughters at `x_0L ± δ` with `δ = min(Δx / 8, x_0L − x_lo, x_hi − x_0L)` inside its
+daughters at `x_0L ± δ` staying strictly inside `[x_lo, prevfloat(x_hi)]` of its
 `PeriodicGrid(L, nx)` cell, preserving total weight, momentum, kinetic energy, and linear-hat grid
 charge on `PeriodicGrid(L, nx)` to round-off.
 
 `info` holds `(; merged_cells, merged_markers, split_markers, max_cell_count_before)`. An
 `ArgumentError` refuses non-positive or non-finite `L` or `V`, `nx < 1`, `nv < 1`,
-`max_per_cell < 2`, `d × N` markers, empty `mk`, or non-finite coordinates/weights; a `DomainError`
-refuses non-positive weights.
+`nx * nv` overflowing `Int`, `max_per_cell < 2`, `d × N` markers, empty `mk`, or non-finite
+coordinates/weights; a `DomainError` refuses non-positive weights.
 """
 struct MomentMergeSplit{T <: Real} <: AbstractRemap
     L::T
@@ -238,6 +238,9 @@ struct MomentMergeSplit{T <: Real} <: AbstractRemap
         nv >= 1 || throw(ArgumentError("MomentMergeSplit needs nv >= 1, got nv = $nv"))
         max_per_cell >= 2 || throw(ArgumentError(
             "MomentMergeSplit needs max_per_cell >= 2, got max_per_cell = $max_per_cell"))
+        _, ovf = Base.Checked.mul_with_overflow(nx, nv)
+        ovf && throw(ArgumentError(
+            "MomentMergeSplit grid size nx * nv overflows Int, got nx = $nx, nv = $nv"))
         new{T}(L, V, nx, nv, max_per_cell)
     end
 end
@@ -248,32 +251,45 @@ function MomentMergeSplit(; L::Real, V::Real, nx::Integer = 16, nv::Integer = 8,
     MomentMergeSplit(Lf, Vf, Int(nx), Int(nv), Int(max_per_cell))
 end
 
+# Wrap u ∈ [0, L] into [−L/2, L/2) without adding L/2 (avoiding overflow near floatmax and
+# precision loss near u = 0).
+function _wrap_0L_to_box(u::T, L::T, hL::T) where {T <: Real}
+    u >= hL ? max(-hL, u - L) : u
+end
+
 # Exact 2-point velocity/weight pair matching (W_c, v̄, σ²) inside [v_min, v_max] using the
 # Bhatia–Davis inequality σ² ≤ (v̄ − v_min)(v_max − v̄).
-function _bhatia_davis_pair(W_c::T, v_bar::T, var::T, v_min::T, v_max::T) where {T <: Real}
+function _bhatia_davis_pair(W_c::T, v_bar::T, σ::T, v_min::T, v_max::T) where {T <: Real}
     half = T(0.5)
     v_c = clamp(v_bar, v_min, v_max)
-    if var <= zero(T) || v_c <= v_min || v_c >= v_max
+    if σ <= zero(T) || v_c <= v_min || v_c >= v_max
         return (v_c, v_c, W_c * half, W_c * half)
     end
-    σ = sqrt(var)
     if v_c - σ >= v_min && v_c + σ <= v_max
         return (v_c - σ, v_c + σ, W_c * half, W_c * half)
     elseif v_c + σ > v_max
         Δ_hi = v_max - v_c
-        Δ_lo = min(v_c - v_min, var / Δ_hi)
-        span = Δ_hi + Δ_lo
-        v1 = v_c - Δ_lo
+        Δ_lo = min(v_c - v_min, (σ / Δ_hi) * σ)
+        v1 = max(v_min, v_c - Δ_lo)
         v2 = v_max
+        Δ_lo = v_c - v1
+        span = Δ_hi + Δ_lo
+        if Δ_lo <= zero(T) || span <= zero(T)
+            return (v_c, v_c, W_c * half, W_c * half)
+        end
         w1 = W_c * (Δ_hi / span)
         w2 = W_c * (Δ_lo / span)
         return (v1, v2, w1, w2)
     else
         Δ_lo = v_c - v_min
-        Δ_hi = min(v_max - v_c, var / Δ_lo)
-        span = Δ_lo + Δ_hi
+        Δ_hi = min(v_max - v_c, (σ / Δ_lo) * σ)
         v1 = v_min
-        v2 = v_c + Δ_hi
+        v2 = min(v_max, v_c + Δ_hi)
+        Δ_hi = v2 - v_c
+        span = Δ_lo + Δ_hi
+        if Δ_hi <= zero(T) || span <= zero(T)
+            return (v_c, v_c, W_c * half, W_c * half)
+        end
         w1 = W_c * (Δ_hi / span)
         w2 = W_c * (Δ_lo / span)
         return (v1, v2, w1, w2)
@@ -300,7 +316,6 @@ function remap(method::MomentMergeSplit, mk::Markers)
     nx, nv, max_per_cell = method.nx, method.nv, method.max_per_cell
     g = PeriodicGrid(L, nx)
     dx = g.Δx
-    dv = (T(2) * V) / T(nv)
 
     cells = [Int[] for _ in 1:(nx * nv)]
     out_indices = Int[]
@@ -308,7 +323,8 @@ function remap(method::MomentMergeSplit, mk::Markers)
         va = T(mk.v[a])
         if abs(va) <= V
             ix = cellof(g, T(mk.x[a]))
-            iv = clamp(floor(Int, (va + V) / dv) + 1, 1, nv)
+            frac = (va / V + one(T)) * T(0.5)
+            iv = frac >= one(T) ? nv : clamp(floor(Int, frac * T(nv)) + 1, 1, nv)
             push!(cells[(ix - 1) * nv + iv], a)
         else
             push!(out_indices, a)
@@ -326,6 +342,7 @@ function remap(method::MomentMergeSplit, mk::Markers)
     merged_markers = 0
     delta_N = 0
     max_cell_count_before = 0
+    s_x = ldexp(one(T), exponent(L))
 
     for cell in cells
         n_c = length(cell)
@@ -341,31 +358,60 @@ function remap(method::MomentMergeSplit, mk::Markers)
             merged_cells += 1
             merged_markers += n_c
             delta_N += n_c - 2
-            W_c = zero(T)
-            sum_u = zero(T)
-            sum_v = zero(T)
+            w_max = zero(T)
+            v_abs_max = zero(T)
             v_min = T(mk.v[cell[1]])
             v_max = v_min
             for a in cell
                 wa = T(mk.w[a])
-                ua = mod(T(mk.x[a]), L)
                 va = T(mk.v[a])
-                W_c += wa
-                sum_u += wa * ua
-                sum_v += wa * va
+                wa > w_max && (w_max = wa)
+                av = abs(va)
+                av > v_abs_max && (v_abs_max = av)
                 va < v_min && (v_min = va)
                 va > v_max && (v_max = va)
             end
-            u_bar = sum_u / W_c
-            v_bar = sum_v / W_c
-            var_num = zero(T)
+            # Power-of-two scaling avoids overflow and underflow with zero rounding error.
+            s_w = ldexp(one(T), exponent(w_max))
+            s_v = v_abs_max > zero(T) ? ldexp(one(T), exponent(v_abs_max)) : one(T)
+
+            W_c_s = zero(T)
+            sum_u_s = zero(T)
+            sum_v_s = zero(T)
             for a in cell
-                diff_v = T(mk.v[a]) - v_bar
-                var_num += T(mk.w[a]) * diff_v * diff_v
+                wa_s = T(mk.w[a]) / s_w
+                ua_s = mod(T(mk.x[a]), L) / s_x
+                va_s = T(mk.v[a]) / s_v
+                W_c_s += wa_s
+                sum_u_s += wa_s * ua_s
+                sum_v_s += wa_s * va_s
             end
-            var = var_num / W_c
-            v1, v2, w1, w2 = _bhatia_davis_pair(W_c, v_bar, var, v_min, v_max)
-            x_m = periodic_wrap(u_bar, hL)
+            u_bar = clamp((sum_u_s / W_c_s) * s_x, zero(T), L)
+            v_bar_s = sum_v_s / W_c_s
+            v_min_s = v_min / s_v
+            v_max_s = v_max / s_v
+
+            var_s = zero(T)
+            for a in cell
+                wa_s = T(mk.w[a]) / s_w
+                diff_s = T(mk.v[a]) / s_v - v_bar_s
+                var_s += wa_s * diff_s * diff_s
+            end
+            σ_s = sqrt(var_s / W_c_s)
+
+            v1_s, v2_s, w1_s, w2_s = _bhatia_davis_pair(W_c_s, v_bar_s, σ_s, v_min_s,
+                v_max_s)
+            v1 = v1_s * s_v
+            v2 = v2_s * s_v
+            w1 = w1_s * s_w
+            w2 = w2_s * s_w
+            if !(w1 > zero(T) && w2 > zero(T))
+                v1 = clamp(v_bar_s, v_min_s, v_max_s) * s_v
+                v2 = v1
+                w1 = (W_c_s * T(0.5)) * s_w
+                w2 = w1
+            end
+            x_m = _wrap_0L_to_box(u_bar, L, hL)
             push!(in_x, x_m, x_m)
             push!(in_v, v1, v2)
             push!(in_w, w1, w2)
@@ -380,13 +426,26 @@ function remap(method::MomentMergeSplit, mk::Markers)
         u = mod(in_x[idx], L)
         ix = cellof(g, u)
         x_lo = T(ix - 1) * dx
-        x_hi = T(ix) * dx
-        δ = min(eighth_dx, max(zero(T), u - x_lo), max(zero(T), x_hi - u))
+        x_hi = ix == nx ? L : T(ix) * dx
+        x_hi_in = prevfloat(x_hi)
+        δ = min(eighth_dx, max(zero(T), u - x_lo), max(zero(T), x_hi_in - u))
+        x_left = _wrap_0L_to_box(u - δ, L, hL)
+        x_right = _wrap_0L_to_box(u + δ, L, hL)
+        if δ > zero(T) && (cellof(g, x_left) != ix || cellof(g, x_right) != ix)
+            δ = δ / T(2)
+            x_left = _wrap_0L_to_box(u - δ, L, hL)
+            x_right = _wrap_0L_to_box(u + δ, L, hL)
+            if cellof(g, x_left) != ix || cellof(g, x_right) != ix
+                δ = zero(T)
+                x_left = _wrap_0L_to_box(u, L, hL)
+                x_right = x_left
+            end
+        end
         w_half = in_w[idx] / T(2)
         v_keep = in_v[idx]
-        in_x[idx] = periodic_wrap(u - δ, hL)
+        in_x[idx] = x_left
         in_w[idx] = w_half
-        push!(in_x, periodic_wrap(u + δ, hL))
+        push!(in_x, x_right)
         push!(in_v, v_keep)
         push!(in_w, w_half)
         split_markers += 1

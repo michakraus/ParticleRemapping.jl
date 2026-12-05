@@ -360,6 +360,141 @@ end
     @test eltype(res32.markers.v) === Float32
     @test eltype(res32.markers.w) === Float32
 
+    # max_per_cell > 2: merging n_c > max_per_cell frees (n_c - 2) slots, not (n_c - max_per_cell)
+    mk_mpc = Markers(
+        [0.1, 0.2, 0.3, 0.4, 0.5, 2.2, 2.5, 2.8, 3.1, 3.4],
+        [-0.5, -0.4, -0.3, -0.2, -0.1, -0.5, 0.5, -0.5, 0.5, 0.6],
+        collect(1.0:10.0) ./ 55.0;
+        m = 1.1)
+    res_mpc = remap(MomentMergeSplit(; L = 4.0, V = 2.0, nx = 2, nv = 2, max_per_cell = 4),
+        mk_mpc)
+    @test length(res_mpc.markers) == length(mk_mpc)
+    @test res_mpc.info.merged_cells == 1
+    @test res_mpc.info.merged_markers == 5
+    @test res_mpc.info.split_markers == 3
+    @test res_mpc.info.max_cell_count_before == 5
+    @test abs(total_weight(res_mpc.markers) - total_weight(mk_mpc)) /
+          total_weight(mk_mpc) < 1e-13
+    @test abs(total_momentum(res_mpc.markers) - total_momentum(mk_mpc)) /
+          (mk_mpc.m * sum(abs.(mk_mpc.w) .* abs.(mk_mpc.v))) < 1e-13
+    @test abs(kinetic_energy(res_mpc.markers) - kinetic_energy(mk_mpc)) /
+          kinetic_energy(mk_mpc) < 1e-13
+    g_mpc = PeriodicGrid(4.0, 2)
+    @test maximum(abs, grid_moment(g_mpc, res_mpc.markers, 0) .-
+                       grid_moment(g_mpc, mk_mpc, 0)) /
+          maximum(abs, grid_moment(g_mpc, mk_mpc, 0)) < 1e-13
+
+    # Skewed Float64 and Float32 cells where unguarded v_c ± Δ overshoots [v_min, v_max] by 1 ULP
+    m64_bd = MomentMergeSplit(; L = 4π, V = 6.0, nx = 3, nv = 1, max_per_cell = 2)
+    mk64_lo = Markers(
+        [-1.0, -0.99, -0.98, -0.97],
+        [-6.0, -6.0, -6.0, 5.933866872436175],
+        [1.0e-9, 1.0e-11, 1.0e-15, 1.0e-6];
+        m = 1.3)
+    r64_lo = remap(m64_bd, mk64_lo)
+    @test all(vv -> -6.0 <= vv <= 6.0, r64_lo.markers.v)
+    @test all(>(0), r64_lo.markers.w)
+
+    mk64_hi = Markers(
+        fill(-1.0, 8) .+ collect(0:7) .* 0.005,
+        [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, -5.999745703243858],
+        [0.1, 1.0e-13, 1.0e-8, 1.0e-14, 0.001, 1.0e-6, 0.0001, 1.0];
+        m = 1.3)
+    r64_hi = remap(m64_bd, mk64_hi)
+    @test all(vv -> -6.0 <= vv <= 6.0, r64_hi.markers.v)
+    @test all(>(0), r64_hi.markers.w)
+
+    m32_bd = MomentMergeSplit(;
+        L = Float32(4π), V = 6.0f0, nx = 3, nv = 1, max_per_cell = 2)
+    mk32_bd = Markers(
+        Float32[-0.9859388, -0.9513305, -0.99352634, -0.99063176, -0.99302244,
+            -0.958311, -0.99444526, -0.98609436, -0.99978685, -0.95862675],
+        Float32[6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0, -5.901064],
+        Float32[0.001, 1.0f-5, 0.01, 1.0f-12, 0.0001, 1.0f-7, 0.01, 0.01, 1.0f-10, 1.0];
+        m = 1.3f0)
+    r32_bd = remap(m32_bd, mk32_bd)
+    @test all(vv -> -6.0f0 <= vv <= 6.0f0, r32_bd.markers.v)
+    @test all(>(0), r32_bd.markers.w)
+
+    # Extreme scales: Float32 s = 1f30, Float64 V = 0.75*floatmax, Float32 V = floatmax,
+    # Float64 v ~ 1e155 finite-K, subnormal V, and split-boundary cell containment
+    s32 = 1.0f30
+    mk32_huge = Markers(
+        Float32[-π * s32, -π * s32 * 0.99f0, -π * s32 * 0.98f0],
+        Float32[0s32, 2s32, 5s32],
+        Float32[1s32, 2s32, 3s32];
+        m = 1.0f0)
+    r32_huge = remap(MomentMergeSplit(; L = Float32(4π) * s32, V = 6s32, nx = 4, nv = 2),
+        mk32_huge)
+    @test all(isfinite, r32_huge.markers.x) && all(isfinite, r32_huge.markers.v) &&
+          all(isfinite, r32_huge.markers.w)
+    @test all(>(0), r32_huge.markers.w)
+    @test all(vv -> abs(vv) <= 6s32, r32_huge.markers.v)
+
+    V_big64 = 0.75 * floatmax(Float64)
+    mk_bigV64 = Markers([-0.5, -0.4, -0.3], [0.5 * floatmax(Float64), 0.1, 0.2],
+        [1.0, 2.0, 3.0]; m = 1.0)
+    r_bigV64 = remap(MomentMergeSplit(; L = 4.0, V = V_big64, nx = 4, nv = 2), mk_bigV64)
+    @test all(isfinite, r_bigV64.markers.x) && all(isfinite, r_bigV64.markers.v) &&
+          all(isfinite, r_bigV64.markers.w)
+    @test all(vv -> abs(vv) <= V_big64, r_bigV64.markers.v)
+
+    # Opposite-sign velocities near floatmax (v_a - v_bar overflows without s_v scaling)
+    mk_opp64 = Markers([-0.5, -0.4, -0.3],
+        [-0.7 * floatmax(Float64), -0.7 * floatmax(Float64), 0.7 * floatmax(Float64)],
+        [10.0, 10.0, 1.0]; m = 1.0)
+    r_opp64 = remap(MomentMergeSplit(; L = 4.0, V = V_big64, nx = 4, nv = 1), mk_opp64)
+    @test all(isfinite, r_opp64.markers.x) && all(isfinite, r_opp64.markers.v) &&
+          all(isfinite, r_opp64.markers.w)
+    @test all(vv -> abs(vv) <= V_big64, r_opp64.markers.v)
+
+    # Huge weights whose cell sum exceeds floatmax(Float32) while each split daughter is finite
+    w_big32 = 0.4f0 * floatmax(Float32)
+    mk_bigW32 = Markers(Float32[-0.5, -0.4, -0.3], Float32[0.1, 0.2, 0.3],
+        Float32[w_big32, w_big32, w_big32]; m = 1.0f0)
+    r_bigW32 = remap(MomentMergeSplit(; L = 4.0f0, V = 3.0f0, nx = 4, nv = 2), mk_bigW32)
+    @test all(isfinite, r_bigW32.markers.x) && all(isfinite, r_bigW32.markers.v) &&
+          all(isfinite, r_bigW32.markers.w)
+    @test all(>(0), r_bigW32.markers.w)
+
+    V_big32 = floatmax(Float32)
+    mk_bigV32 = Markers(Float32[-0.5, -0.4, -0.3], Float32[0.5f0 * V_big32, 0.1f0, 0.2f0],
+        Float32[1.0, 2.0, 3.0]; m = 1.0f0)
+    r_bigV32 = remap(MomentMergeSplit(; L = 4.0f0, V = V_big32, nx = 4, nv = 2), mk_bigV32)
+    @test all(isfinite, r_bigV32.markers.x) && all(isfinite, r_bigV32.markers.v) &&
+          all(isfinite, r_bigV32.markers.w)
+
+    s64 = 1e155
+    mk_k155 = Markers([-0.5, -0.4, -0.3], [0.0, 1.0 * s64, 2.0 * s64],
+        [1e-20, 1e-20, 1e-20]; m = 1.0)
+    r_k155 = remap(MomentMergeSplit(; L = 4.0, V = 3.0 * s64, nx = 4, nv = 2), mk_k155)
+    ke_in_155 = 0.5 * s64 * sum((w * (v / s64)) * v for (w, v) in zip(mk_k155.w, mk_k155.v))
+    ke_out_155 = 0.5 * s64 *
+                 sum((w * (v / s64)) * v
+                 for (w, v) in zip(r_k155.markers.w, r_k155.markers.v))
+    @test abs(ke_out_155 - ke_in_155) / ke_in_155 < 1e-13
+
+    V_sub = nextfloat(0.0)
+    mk_sub = Markers([-0.5, -0.4, -0.3], [-V_sub, 0.0, V_sub], [1.0, 2.0, 3.0]; m = 1.0)
+    r_sub = remap(MomentMergeSplit(; L = 4.0, V = V_sub, nx = 4, nv = 2), mk_sub)
+    @test all(isfinite, r_sub.markers.x) && all(isfinite, r_sub.markers.v) &&
+          all(isfinite, r_sub.markers.w)
+
+    # Split daughter stays strictly inside the split marker's PeriodicGrid cell near x_hi
+    g_edge = PeriodicGrid(3.0, 3)
+    x_edge_hi = prevfloat(1.0)
+    mk_edge = Markers(
+        [0.1, 0.2, 0.3, x_edge_hi],
+        [0.1, 0.2, 0.3, -0.5],
+        [1.0, 1.0, 1.0, 100.0];
+        m = 1.0)
+    r_edge = remap(MomentMergeSplit(; L = 3.0, V = 2.0, nx = 3, nv = 2, max_per_cell = 2),
+        mk_edge)
+    @test all(xx -> cellof(g_edge, xx) == 1, r_edge.markers.x)
+    @test maximum(abs, grid_moment(g_edge, r_edge.markers, 0) .-
+                       grid_moment(g_edge, mk_edge, 0)) /
+          maximum(abs, grid_moment(g_edge, mk_edge, 0)) < 1e-13
+
     # Non-symplecticity on a merging cell
     method_ns = MomentMergeSplit(; L = 4.0, V = 3.0, nx = 4, nv = 2, max_per_cell = 2)
     x0 = [0.2, 0.35, 0.5, 0.65, 1.5, -1.5]
@@ -400,6 +535,9 @@ end
         shown(ArgumentError, () -> MomentMergeSplit(; L = 4.0, V = 3.0, nv = 0)))
     @test occursin(r"^ArgumentError: MomentMergeSplit needs max_per_cell >= 2",
         shown(ArgumentError, () -> MomentMergeSplit(; L = 4.0, V = 3.0, max_per_cell = 1)))
+    @test occursin(r"^ArgumentError: MomentMergeSplit grid size nx \* nv overflows Int",
+        shown(ArgumentError,
+            () -> MomentMergeSplit(; L = 4.0, V = 3.0, nx = typemax(Int), nv = 2)))
 
     m = MomentMergeSplit(; L = 4.0, V = 3.0, nx = 4, nv = 4)
     @test occursin(r"^ArgumentError: MomentMergeSplit acts on 1D-1V markers$",
@@ -517,4 +655,20 @@ end
                 shown(ArgumentError, () -> long_pic_method(bad, case)))
         end
     end
+
+    # Custom StandardCase with parameters.cells != 16 and one without :cells (checkerboard -> 8)
+    base_c = landau_damping_case(; N = 16)
+    case_c5 = StandardCase(:P3, merge(base_c.parameters, (; cells = 5)),
+        base_c.markers, base_c.L, base_c.V, base_c.represented, base_c.positive, :wave)
+    mms_c5 = long_pic_method(:moment_merge_split, case_c5)
+    @test mms_c5 isa MomentMergeSplit
+    @test mms_c5.nx == 5
+    @test mms_c5.nv == 8
+    @test mms_c5.max_per_cell == 2
+
+    case_nocells = StandardCase(:P3, (; N = 16), base_c.markers, base_c.L, base_c.V,
+        base_c.represented, base_c.positive, :checkerboard)
+    mms_nocells = long_pic_method(:moment_merge_split, case_nocells)
+    @test mms_nocells isa MomentMergeSplit
+    @test mms_nocells.nx == 8
 end

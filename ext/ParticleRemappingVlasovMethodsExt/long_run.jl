@@ -29,13 +29,19 @@ function _mode_amplitudes(x::AbstractVector{Float64}, w::AbstractVector{Float64}
         km = m * k0
         re = zero(L)
         im_part = zero(L)
+        finite_mode = true
         @inbounds for a in eachindex(x, w)
-            s, c = sincos(km * x[a])
+            arg = km * x[a]
             wa = w[a]
+            if !(isfinite(arg) && isfinite(wa))
+                finite_mode = false
+                break
+            end
+            s, c = sincos(arg)
             re += wa * c
             im_part -= wa * s
         end
-        row[m] = hypot(re, im_part) * invL
+        row[m] = finite_mode ? hypot(re, im_part) * invL : NaN
     end
     row
 end
@@ -103,13 +109,20 @@ function _march_long(case::StandardCase, steps::Int, sample_every::Int, n_modes:
 
     for k in 1:steps
         time_push += @elapsed full_leapfrog_step!(x, v, a, w, field, dt, (k - 0.5) * dt)
-        step_max_v = maximum(abs, v)
+        step_max_v = Float64(maximum(abs, v))
         max_v = max(max_v, step_max_v)
-        half_field_ok = isfinite(energy(field)) && isfinite(step_max_v) && all(isfinite, x)
+        coords_ok = isfinite(step_max_v) && all(isfinite, x)
+        half_field_ok = coords_ok && isfinite(energy(field))
         did_remap = method !== nothing && k % R == 0
         need_sample = (k % sample_every == 0) || (k == steps)
 
-        if did_remap
+        if !coords_ok || (!did_remap && !half_field_ok)
+            Wk = NaN
+            failure = (; step = k, class = "NonFiniteField",
+                message = "the field energy is not finite after step $k")
+            _record_long!(hist, k, Wk, x, v, w, m)
+            break
+        elseif did_remap
             before = Markers(periodic_wrap.(x .- hL, hL), v, w; m)
             W_before = Float64(_fresh_energy(field, x, w, k * dt))
             K_before = Float64(kinetic_energy(before))
@@ -125,23 +138,25 @@ function _march_long(case::StandardCase, steps::Int, sample_every::Int, n_modes:
             end
             elapsed = (time_ns() - start) / 1e9
             time_remap += elapsed
-            if result !== nothing
-                after = result.markers
-                n_bad = count(.!(isfinite.(after.x) .& isfinite.(after.v) .&
-                isfinite.(after.w)))
-                n_bad == 0 || (failure = (; step = k, class = "NonFiniteResult",
-                    message = "$n_bad of $(length(after)) markers have a non-finite " *
-                              "position, velocity or weight after the remap"))
-            end
-            if failure !== nothing
+            if result === nothing
                 _record_long!(hist, k, W_before, x, v, w, m)
                 break
             end
-            x = Float64.(after.x) .+ hL
-            v = Float64.(after.v)
-            w = Float64.(after.w)
+            after = result.markers
+            n_bad = count(.!(isfinite.(after.x) .& isfinite.(after.v) .&
+            isfinite.(after.w)))
+            if n_bad > 0
+                failure = (; step = k, class = "NonFiniteResult",
+                    message = "$n_bad of $(length(after)) markers have a non-finite " *
+                              "position, velocity or weight after the remap")
+                _record_long!(hist, k, W_before, x, v, w, m)
+                break
+            end
+            x = Vector{Float64}(after.x) .+ hL
+            v = Vector{Float64}(after.v)
+            w = Vector{Float64}(after.w)
             length(a) == length(x) || (a = zeros(Float64, length(x)))
-            max_v = max(max_v, maximum(abs, v))
+            max_v = max(max_v, Float64(maximum(abs, v)))
             Wk = Float64(_fresh_energy(field, x, w, k * dt))
             K_after = Float64(kinetic_energy(after))
             E_after = K_after + Wk
@@ -160,10 +175,10 @@ function _march_long(case::StandardCase, steps::Int, sample_every::Int, n_modes:
                     message = "the field energy is not finite after step $k")
                 break
             end
-        elseif need_sample || !half_field_ok
+        elseif need_sample
             Wk = Float64(_fresh_energy(field, x, w, k * dt))
             _record_long!(hist, k, Wk, x, v, w, m)
-            if !isfinite(Wk) || !half_field_ok
+            if !isfinite(Wk)
                 failure = (; step = k, class = "NonFiniteField",
                     message = "the field energy is not finite after step $k")
                 break
