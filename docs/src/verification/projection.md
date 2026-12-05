@@ -96,9 +96,9 @@ of `test/runtests.jl`. Full-resolution verification of every published table num
   ``12 \times 13`` hats), every quoted number and token on `docs/src/projection/index.md` (with LF
   and CRLF line ends), conservation to ``10^{-13}``, the lumped-projection `DomainError` control on
   clustered markers, and cross-page `wave_example()` / `HatProjection(16, 17)` consistency.
-- **`test/verification/projection_docs.jl`**: verifies all preserved anchors, `<video>` embeds,
+- **`test/verification/projection_docs.jl`**: verifies all `@id` anchors, `<video>` embeds,
   clean `Markdown.Table` parsing (no bare `|` inside table math), `@ref` and `@cite` resolution,
-  resolution of all mathematical and code-description defects, required derivations, worked-example
+  mathematical and code-description consistency, first-principles derivations, worked-example
   outputs against live Julia computations, chapter exercises, and zero bare `K`-codes, local paths,
   or ranking words in the 10 tutorial pages of `docs/src/projection/`.
 
@@ -181,11 +181,11 @@ Benchmark and experiment numbers in this chapter follow a uniform reproducibilit
 
 The structural numbers of the standalone note *Hamiltonian particle projection: a symplectic
 redistribution of weighted markers* match [Structural statements](@ref projection-checks). In the
-hole-filling and push tables, the note's original damped least-squares solver was superseded by
-`GeometricSolvers`'s `GaussNewton(; globalization = DogLeg())`, adding return codes, the
-mirror-symmetric saddle row, and seeded ranges at ``x_h = \pi``; `NOTE`, `NOTE_WEIGHTS`, and
-`REMAP_TABLE` in the experiment scripts hold the exact reference values. Three points of form
-differ between the scripts, tests, and note:
+hole-filling and push tables, the note uses a damped least-squares solver, whereas the package
+tables report `GeometricSolvers`'s `GaussNewton(; globalization = DogLeg())` together with return
+codes, the mirror-symmetric saddle row, and seeded ranges at ``x_h = \pi``; `NOTE`,
+`NOTE_WEIGHTS`, and `REMAP_TABLE` in the experiment scripts hold the exact reference values. Three
+points of form differ between the scripts, tests, and note:
 
 - **Projected target-weight errors at both hole positions:** both the source note and the
   [hole-filling page](@ref projection-hole-filling) record the RMS relative errors of the lumped
