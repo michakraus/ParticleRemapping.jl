@@ -611,6 +611,28 @@
   `Verification`, and added two hand-calculable worked examples (2-marker weight-dependent
   separation and explicit Maxwellian fold pair) and exercises to `obstructions.md`. Added
   `test/verification/foundations_docs.jl` under `"core"` in `test/runtests.jl`.
+- Rewrote all 10 tutorial pages of the Hamiltonian particle projection chapter
+  (`docs/src/projection/{index,construction,nonseparable,charge,lowrank,algorithm,experiments,checks,holes,limitations}.md`)
+  and updated `docs/src/verification/projection.md` as a graduate scientific-computing tutorial
+  while preserving all 29 existing `@id` anchors, the interactive `<AlgorithmPlayer>`, all 10
+  `<video>` embeds, and all benchmark and example invariants: fixed the row-swapped Hessian
+  relation `S (P ∇²φ_s) = J ∇²φ_s` in `nonseparable.md`; removed the minimum-image and hardcoded
+  `L/32` contradiction in `construction.md` in favour of lifted differences and `method.projection`
+  cell widths `ℓ_x = L / n_X`, `ℓ_v = 2V / (n_V - 1)`; distinguished cyclic-banded theoretical
+  `O(N)` cost from the dense `O(n²N + n³)` solver in `charge.md`; documented default `rmin = 1`
+  and first-order rank-adaptive BUG theory alongside the empirical `tol = 1e-13, rmin = 4` check
+  in `lowrank.md`; distinguished standalone `ChargeConservingReweighting` throws from
+  `charge_converged = false` returns, updated hole-fill retention to `0.70`–`0.82`, removed
+  implemented `target_exponent` from open questions, and replaced bare `K`-codes with verification
+  links in `limitations.md`; removed the spline copy-paste phrase and bare `K18` from
+  `experiments.md`; fixed the false `x_h = π`-only claim and consolidated CI rounding rules,
+  perturbation ranges, and the `K10`–`K45` audit ledger in `docs/src/verification/projection.md`;
+  added first-principles derivations (consistent `target_exponent` weights and Maxwellian fold shift,
+  Moser five-point discretisation, equal-weight B-spline fallback, Gauss–Newton QR/DogLeg trust
+  region, non-separable tangent sensitivities, KL `I`-projection, BUG tangent-space ODEs, and the
+  mirror-symmetric saddle at `x_h = π`), three numerically verified worked examples, and 13
+  graduate exercises. Added `test/verification/projection_docs.jl` under `"core"` in
+  `test/runtests.jl`.
 - Rewrote the ten Spline-projection redistribution tutorial pages (`docs/src/redistribution/index.md`,
   `projection.md`, `hamiltonians.md`, `solver.md`, `closedloop.md`, `algorithm.md`, `experiments.md`,
   `setup.md`, `holes.md`, and `limitations.md`) as a graduate-level scientific computing tutorial
