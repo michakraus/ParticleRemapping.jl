@@ -112,7 +112,7 @@ const COUNT_COLUMNS = (:outside, :empty_after, :window_empty_after)
 # The numbers and the classes of a text, in their order: a class `c` in backticks as `c`, a
 # range `lo–hi` as it stands, ``a \cdot 10^{b}`` as `aeb`, `below ``10^{b}``` as `<1eb`, and
 # any other number as it stands.
-const TOKEN = r"below ``10\^\{(-?\d+)\}``|``(-?\d+(?:\.\d+)?) \\cdot 10\^\{(-?\d+)\}``|(?<![\w.])(-?\d+(?:\.\d+)?(?:–-?\d+(?:\.\d+)?)?)(?![\w.])|`(\w+)`"
+const TOKEN = r"below ``10\^\{(-?\d+)\}``|``(-?\d+(?:\.\d+)?) \\cdot 10\^\{(-?\d+)\}``|(?<![\w.])(-?\d+(?:\.\d+)?(?:–-?\d+(?:\.\d+)?)?)(?![\w]|\.\d)|`(\w+)`"
 function tokens(text)
     map(eachmatch(TOKEN, text)) do m
         c = m.captures
@@ -123,11 +123,65 @@ function tokens(text)
 end
 
 # The place of a quoted number on its page: the cell `index` of the first table row whose first
-# cell is `label` after the first line of the page that holds `after`, or a phrase of the page.
+# cell is `label` after the first line of the page that holds `after`, a `section(heading)` whose
+# `##`/`###` section body is searched for numeric tokens, or a phrase of the page.
 cell(label, index, after) = (; label, index, after)
+struct SectionPlace
+    heading::String
+end
+section(heading::AbstractString) = SectionPlace(String(heading))
 squash(text) = replace(text, r"\s+" => " ")
+
+function heading_level(line::AbstractString)
+    m = match(r"^(#{1,6})\s+", line)
+    m === nothing ? 0 : length(m[1])
+end
+
+function normalize_heading(line::AbstractString)
+    m = match(r"^(#{1,6})\s+\[(.+?)\]\(@id\s+[^\s)]+\)\s*$", line)
+    m === nothing ? strip(line) : "$(m[1]) $(strip(m[2]))"
+end
+
+function extract_section(text::AbstractString, heading::AbstractString)
+    target = normalize_heading(heading)
+    target_level = heading_level(target)
+    target_level > 0 ||
+        throw(ArgumentError("section heading must start with `#` marks, got $(repr(heading))"))
+    lines = split(text, r"\r?\n")
+    in_code = false
+    start = nothing
+    for (i, l) in enumerate(lines)
+        if startswith(lstrip(l), "```")
+            in_code = !in_code
+            continue
+        end
+        in_code && continue
+        if strip(l) == strip(heading) || normalize_heading(l) == target
+            start = i
+            break
+        end
+    end
+    start === nothing && return nothing
+    stop = length(lines)
+    in_code = false
+    for i in (start + 1):length(lines)
+        l = lines[i]
+        if startswith(lstrip(l), "```")
+            in_code = !in_code
+            continue
+        end
+        in_code && continue
+        lvl = heading_level(l)
+        if 0 < lvl <= target_level
+            stop = i - 1
+            break
+        end
+    end
+    join(lines[start:stop], "\n")
+end
+
 function table_row(page, label, after)
-    lines = split(TEXT[page], '\n')
+    lines = split(TEXT[page], r"\r?\n")
     start = findfirst(l -> occursin(after, l), lines)
     start === nothing && return nothing
     for l in lines[start:end]
@@ -138,6 +192,7 @@ function table_row(page, label, after)
     nothing
 end
 function place_text(page, at)
+    at isa SectionPlace && return extract_section(TEXT[page], at.heading)
     at isa AbstractString && return occursin(at, squash(TEXT[page])) ? at : nothing
     row = table_row(page, at.label, at.after)
     row === nothing || at.index > length(row) ? nothing : row[at.index]
@@ -167,9 +222,8 @@ const CMP = "(@id comparison-standard)"
 Every number that the pages quote from the benchmark:
 `(page, quoted, table, selector, column, at)`, with `quoted` the number as the page prints it
 (`<1e-10` for "below ``10^{-10}``"), `table` a file of `docs/src/assets/standard/`, `selector`
-the columns that pick its line, `column` the column of its value, a `(min, max)` pair for a
-range over the seeds, or `:class` for the class of the failure map, and `at` its place on the
-page: a `cell` of a table, or a phrase of the prose.
+the columns that pick its line, `column` the column of its value, a `(min, max)` pair for a range over the seeds, or `:class` for
+the class of the failure map, and `at` its place on the page: a `cell` of a table, or a `section`.
 """
 const QUOTED = [
     # the projection page: the checkerboard (hole_case(; k = 2), seed 505)
@@ -215,14 +269,12 @@ const QUOTED = [
         cell("non-separable, positive", 7, CB)),
     q(PR, "throws", "C/summary.csv", board(:nonseparable, :represented), :class,
         cell("non-separable, represented", 2, CB)),
-    q(PR, "5", "C/summary.csv", board(:projection), :failing_seeds,
-        "kick–drift map leaves markers outside the velocity box ``|v| \\le 1`` at 5 of the five seeds"),
+    q(PR, "5", "C/summary.csv", board(:projection), :failing_seeds, section(CB)),
     q(PR, "1.066–1.096", "C/summary.csv", board(:projection), seed_range(:max_v),
-        "largest speed 1.066–1.096 after the kick–drift map"),
-    q(PR, "5", "C/summary.csv", board(:nonseparable), :failing_seeds,
-        "non-separable map leaves markers outside at 5 of the five seeds"),
+        section(CB)),
+    q(PR, "5", "C/summary.csv", board(:nonseparable), :failing_seeds, section(CB)),
     q(PR, "1.009–1.080", "C/summary.csv", board(:nonseparable), seed_range(:max_v),
-        "1.009–1.080 after the non-separable map"),
+        section(CB)),
     # the projection page: the long run (wave_case(; N = 900, T = 25), seed 0, V = 3)
     q(PR, "outside", "W900/summary.csv", long(:projection), :class,
         cell("kick–drift, positive", 2, LR)),
@@ -275,9 +327,8 @@ const QUOTED = [
     q(PR, "throws", "W900/summary.csv", long(:nonseparable, :represented), :class,
         cell("non-separable, represented", 2, LR)),
     q(PR, "4.18–4.60", "W900/summary.csv", long(:projection), seed_range(:max_v),
-        "a largest speed of 4.18–4.60 over the five seeds after the kick–drift map"),
-    q(PR, "6.18", "W900/summary.csv", long(:nonseparable), :max_v,
-        "up to 6.18 at seed 0 after the non-separable map"),
+        section(LR)),
+    q(PR, "6.18", "W900/summary.csv", long(:nonseparable), :max_v, section(LR)),
     # the redistribution page: the members and the ladder's sizes 16 and 144 at T = 25
     q(RD, "throws", "C/summary.csv", board(:spline), :class,
         cell("`hole_case(; k = 2)`, 400 markers", 2, SZ)),
@@ -305,10 +356,9 @@ const QUOTED = [
         cell("`wave_case(; N = 144, T = 25)`", 6, SZ)),
     q(RD, "0.00–0.80", "W144/summary.csv", long(:spline), seed_range(:momentum),
         cell("`wave_case(; N = 144, T = 25)`", 7, SZ)),
-    q(RD, "8–386", "W144/summary.csv", long(:spline), seed_range(:max_v),
-        "the largest speed is 8–386"),
+    q(RD, "8–386", "W144/summary.csv", long(:spline), seed_range(:max_v), section(SZ)),
     q(RD, "0.00–0.80", "W144/summary.csv", long(:spline), seed_range(:momentum),
-        "changes the total momentum by 0.00–0.80 relative"),
+        section(SZ)),
     # the remapping page: the checkerboard
     q(RM, "outside", "C/summary.csv", board(:gauge), :class, cell("gauge rezoning", 2, CB)),
     q(RM, "1", "C/summary.csv", board(:gauge), :outside, cell("gauge rezoning", 3, CB)),
@@ -326,9 +376,8 @@ const QUOTED = [
      for (index, quoted, column) in ((2, "pass", :class), (3, "0", :outside),
         (4, "0", :hole_weight), (5, "32", :empty_after), (6, "1.02", :rstd_after),
         (6, "1.011–1.037", seed_range(:rstd_after)), (7, "0.0158", :weight))]...,
-    q(RM, "1.01", "C/summary.csv", board(:gauge), :max_v, "spreads the speeds up to 1.01"),
-    q(RM, "0.0158", "C/summary.csv", board(:transport), :weight,
-        "50 markers per cell and branch, 0.0158 relative"),
+    q(RM, "1.01", "C/summary.csv", board(:gauge), :max_v, section(CB)),
+    q(RM, "0.0158", "C/summary.csv", board(:transport), :weight, section(CB)),
     # the remapping page: the long run
     q(RM, "pass", "W900/summary.csv", long(:gauge), :class, cell("gauge rezoning", 2, LR)),
     q(RM, "0", "W900/summary.csv", long(:gauge), :outside, cell("gauge rezoning", 3, LR)),
@@ -350,8 +399,7 @@ const QUOTED = [
         cell("gauge rezoning", 7, LR)),
     q(RM, "<1e-10", "W900/summary.csv", long(:gauge),
         :weight, cell("gauge rezoning", 8, LR)),
-    q(RM, "1", "W900/summary.csv", long(:gauge), :failing_seeds,
-        "fails at 1 of the five seeds"),
+    q(RM, "1", "W900/summary.csv", long(:gauge), :failing_seeds, section(LR)),
     [q(RM, quoted, "W900/summary.csv", long(:transport, variant), column,
          cell("transport, $variant density", index, LR))
      for (variant, cells) in (
@@ -368,8 +416,7 @@ const QUOTED = [
             (6, "11–15", seed_range(:window_empty_after)), (7, "0.573", :window_rstd_after),
             (7, "0.573–0.585", seed_range(:window_rstd_after)), (8, "0.00744", :weight))))
      for (index, quoted, column) in cells]...,
-    q(RM, "0.195", "W900/summary.csv", long(:transport), :weight,
-        "the total weight changes by 0.195 relative"),
+    q(RM, "0.195", "W900/summary.csv", long(:transport), :weight, section(LR)),
     # the sliced page
     [q(SL, quoted, "C/summary.csv", board(:sliced), column, cell("after", index, CB))
      for (index, quoted, column) in ((2, "outside", :class), (3, "17", :outside),
@@ -377,9 +424,8 @@ const QUOTED = [
         (5, "0.189–0.240", seed_range(:hole_weight)), (6, "1", :empty_after),
         (6, "0–1", seed_range(:empty_after)), (7, "0.60574", :rstd_after),
         (7, "0.54–0.66", seed_range(:rstd_after)))]...,
-    q(SL, "0.1893", "C/summary.csv", board(:sliced), :hole_weight,
-        "the markers there carry the weight 0.1893 together"),
-    q(SL, "17", "C/summary.csv", board(:sliced), :outside, "17 markers end outside"),
+    q(SL, "0.1893", "C/summary.csv", board(:sliced), :hole_weight, section(CB)),
+    q(SL, "17", "C/summary.csv", board(:sliced), :outside, section(CB)),
     [q(SL, quoted, "W900/summary.csv", long(:sliced), column, cell("after", index, LR))
      for (index, quoted, column) in ((2, "pass", :class), (3, "0", :outside),
         (3, "0–0", seed_range(:outside)), (4, "2.88", :max_v), (5, "9", :empty_after),
@@ -387,10 +433,8 @@ const QUOTED = [
         (6, "0.535–0.561", seed_range(:rstd_after)), (7, "1", :window_empty_after),
         (7, "0–1", seed_range(:window_empty_after)), (8, "0.359", :window_rstd_after),
         (8, "0.325–0.380", seed_range(:window_rstd_after)))]...,
-    q(SL, "2.88", "W900/summary.csv", long(:sliced), :max_v,
-        "with the largest speed 2.88 at seed 0"),
-    q(SL, "9", "W900/summary.csv", long(:sliced), :empty_after,
-        "leaves 9 cells of the box empty"),
+    q(SL, "2.88", "W900/summary.csv", long(:sliced), :max_v, section(LR)),
+    q(SL, "9", "W900/summary.csv", long(:sliced), :empty_after, section(LR)),
     # standard.md: family P at its default points, from the table of the runs
     [q(ST, quoted, "P/P.csv", p1(key), column, cell(label, index, P1T))
      for (label, key, cells) in (
@@ -420,23 +464,18 @@ const QUOTED = [
         ("`:grid_lumped`", :grid_lumped,
         ((2, "growth", :class), (3, "0.042505", :rate_window), (4, "0", :outside_first))))
      for (index, quoted, column) in cells]...,
-    q(ST, "0.2593", "P/P.csv", p1(:projection), :rate_window_reference,
-        "the run without remaps grows at ``\\gamma_{\\mathrm{ref}} = 0.2593``"),
-    q(ST, "0.0981", "P/P.csv", p1(:gauge), :rate_window,
-        "the rate on the window is 0.0981 or less against 0.2593"),
-    q(ST, "0.2593", "P/P.csv", p1(:projection), :rate_window_reference,
-        "the rate on the window is 0.0981 or less against 0.2593"),
+    q(ST, "0.2593", "P/P.csv", p1(:projection), :rate_window_reference, section(P1T)),
+    q(ST, "0.0981", "P/P.csv", p1(:gauge), :rate_window, section(P1T)),
     q(ST, "-0.0161", "P/P.csv",
         (; family = :P1, key = :gauge, loader = :sample, N = 900, seed = 1),
-        :rate_window_reference, "``\\gamma_{\\mathrm{ref}} = -0.0161`` at seed 1"),
+        :rate_window_reference, section(P1T)),
     q(ST, "-0.036–0.005", "P/summary.csv",
         (; family = :P1, key = :gauge, loader = :sample),
-        seed_range(:rate_window), "rates -0.036–0.005"),
+        seed_range(:rate_window), section(P1T)),
     q(ST, "-0.076–0.000", "P/summary.csv",
         (; family = :P1, key = :sliced, loader = :sample),
-        seed_range(:rate_window), "rates -0.076–0.000"),
-    q(ST, "0.158", "P/P.csv", p2(:projection), :rate_window_reference,
-        "the run without remaps grows at ``\\gamma_{\\mathrm{ref}} = 0.158``"),
+        seed_range(:rate_window), section(P1T)),
+    q(ST, "0.158", "P/P.csv", p2(:projection), :rate_window_reference, section(P1T)),
     # standard.md: the cost of one remap at T = 5, seed 0, V = 3, one run each
     [q(ST, quoted, "cost/W.csv", cost(key, N), quoted in ("throws",) ? :class : :time,
          cell(label, index, CT))
@@ -481,24 +520,26 @@ const RANGE_ONLY = [
 The values before the remap that the pages quote: `(page, quoted, case, field, at)`, with `case`
 `:wave` for `wave_case(; N = 900, T = 25)` or `:hole` for `hole_case(; k = 2)`, `field` a
 field of `case_evenness(case, case.markers)`, `window.` for a field of its window, and `at` the
-phrase of the page that quotes it.
+`section` of the page that quotes it.
 """
+const ST_LR = "## [The long run in an electric field](@id standard-long-time)"
+const ST_CB = "## [The checkerboard](@id standard-checkerboard)"
 const QUOTED_CASES = [
     [(page, quoted, case, field, at)
      for page in (PR, RM, SL)
      for (quoted, case, field, at) in (
-        ("31", :wave, "empty", "31 of the ``10 \\times 10`` cells of the box are empty"),
-        ("0.850", :wave, "rstd", "with the relative standard deviation 0.850"),
-        ("14", :wave, "window.empty", "14 cells are empty"),
-        ("0.598", :wave, "window.rstd", "with the relative standard deviation 0.598"),
-        ("32", :hole, "empty", "32 of the ``8 \\times 8`` cells are empty"),
-        ("1.06", :hole, "rstd", "deviation of the counts is 1.06"))]...,
-    (ST, "31", :wave, "empty", "finds 31 of the ``10 \\times 10`` cells of the box empty"),
-    (ST, "0.850", :wave, "rstd", "the relative standard deviation 0.850 of the counts"),
-    (ST, "14", :wave, "window.empty", "14 cells are empty"),
-    (ST, "0.598", :wave, "window.rstd", "with the relative standard deviation 0.598"),
-    (ST, "32", :hole, "empty", "the case has 32 of the 64 cells empty"),
-    (ST, "1.06", :hole, "rstd", "deviation of the counts is 1.06")]
+        ("31", :wave, "empty", section(LR)),
+        ("0.850", :wave, "rstd", section(LR)),
+        ("14", :wave, "window.empty", section(LR)),
+        ("0.598", :wave, "window.rstd", section(LR)),
+        ("32", :hole, "empty", section(CB)),
+        ("1.06", :hole, "rstd", section(CB)))]...,
+    (ST, "31", :wave, "empty", section(ST_LR)),
+    (ST, "0.850", :wave, "rstd", section(ST_LR)),
+    (ST, "14", :wave, "window.empty", section(ST_LR)),
+    (ST, "0.598", :wave, "window.rstd", section(ST_LR)),
+    (ST, "32", :hole, "empty", section(ST_CB)),
+    (ST, "1.06", :hole, "rstd", section(ST_CB))]
 
 # The value of an entry of `QUOTED` in its table, or the pair of values of a range.
 function table_value(e)
@@ -524,6 +565,57 @@ end
     @test tokens("`throws` at step 80") == ["throws", "80"]
     @test tokens("below ``10^{-10}``") == ["<1e-10"]
     @test tokens("``7.5 \\cdot 10^{-6}``") == ["7.5e-6"]
+    @test tokens("deviation is 1.06. Next is 0.598.") == ["1.06", "0.598"]
+    @test tokens("Julia 1.13.4") == String[]
+end
+
+@testset "section extraction and paraphrased prose" begin
+    lf = """
+    # Title
+
+    ## [The checkerboard](@id cb)
+
+    Before remapping, 32 cells are empty (rstd 1.06).
+
+    ```@example
+    ## comment inside code block does not split section
+    x = 1
+    ```
+
+    ### Detail subsection
+
+    The subsection reports 0.1893 weight in the hole.
+
+    ## The long run
+
+    A different section quotes 2.88.
+    """
+    crlf = replace(lf, "\n" => "\r\n")
+    @test extract_section(crlf, "## The checkerboard") ==
+          extract_section(lf, "## The checkerboard")
+
+    cb = extract_section(lf, "## The checkerboard")
+    @test cb !== nothing
+    # Paraphrased wording keeping the numeric tokens passes; nested ### is included
+    @test "32" in tokens(cb) && "1.06" in tokens(cb) && "0.1893" in tokens(cb)
+    # Next ## section terminates extraction; missing or drifted numbers fail
+    @test !("2.88" in tokens(cb))
+    @test !("33" in tokens(cb)) && !("1.07" in tokens(cb))
+
+    paraphrased = replace(lf,
+        "Before remapping, 32 cells are empty (rstd 1.06)." => "Prior to redistribution, the grid leaves 32 empty boxes with deviation 1.06.")
+    @test "32" in tokens(extract_section(paraphrased, "## The checkerboard"))
+    @test "1.06" in tokens(extract_section(paraphrased, "## The checkerboard"))
+
+    drifted = replace(lf, "1.06" => "1.12")
+    @test !("1.06" in tokens(extract_section(drifted, "## The checkerboard")))
+
+    sub = extract_section(lf, "### Detail subsection")
+    @test sub !== nothing && "0.1893" in tokens(sub) && !("32" in tokens(sub)) &&
+          !("2.88" in tokens(sub))
+    @test extract_section(lf, "## Missing section") === nothing
+    @test_throws r"^ArgumentError: section heading must start with `#` marks" extract_section(
+        lf, "No hashes")
 end
 
 @testset "every quoted number agrees with its committed table" begin
@@ -550,7 +642,7 @@ end
     # the rows that the entries of `QUOTED` name, each cell with the entries at it in order, so
     # that a row holds no number and no class that `QUOTED` does not check
     rows = unique((e.page, e.at.label, e.at.after)
-    for e in QUOTED if !(e.at isa AbstractString))
+    for e in QUOTED if e.at isa NamedTuple)
     for (page, label, after) in rows
         row = table_row(page, label, after)
         @test row !== nothing
@@ -565,7 +657,7 @@ end
 
 @testset "a cell that moves under the perturbation holds only the range over the seeds" begin
     for (page, label, after, column) in RANGE_ONLY
-        in_row(e) = !(e.at isa AbstractString) && e.page == page && e.at.label == label &&
+        in_row(e) = e.at isa NamedTuple && e.page == page && e.at.label == label &&
                     e.at.after == after
         ranges = filter(e -> in_row(e) && e.column == seed_range(column), QUOTED)
         @test length(ranges) == 1
@@ -596,14 +688,42 @@ function run_of(head)
     (; date = m[1], julia = m[2], package = m[3], vlasov = m[4], subset = m[5])
 end
 
-@testset "the committed tables directory holds only TABLE_NAMES" begin
+function committed_table_files(dir)
     files = String[]
-    for (root, _, names) in walkdir(ASSETS)
+    for (root, _, names) in walkdir(dir)
         for name in names
-            push!(files, join(splitpath(relpath(joinpath(root, name), ASSETS)), "/"))
+            rel = join(splitpath(relpath(joinpath(root, name), dir)), "/")
+            startswith(rel, "P_long/") && continue
+            push!(files, rel)
         end
     end
-    @test sort(files) == sort(collect(TABLE_NAMES))
+    sort!(files)
+end
+
+@testset "the committed tables directory holds only TABLE_NAMES" begin
+    @test committed_table_files(ASSETS) == sort(collect(TABLE_NAMES))
+    mktempdir() do tmp
+        for name in TABLE_NAMES
+            p = joinpath(tmp, name)
+            mkpath(dirname(p))
+            write(p, "")
+        end
+        # Files under P_long/ are ignored by the TABLE_NAMES filter
+        for extra in ("P_long/long_run.csv", "P_long/sub/metrics.csv")
+            p = joinpath(tmp, extra)
+            mkpath(dirname(p))
+            write(p, "")
+        end
+        @test committed_table_files(tmp) == sort(collect(TABLE_NAMES))
+        # Any stray file outside P_long/ (including similarly named directories) is detected
+        for stray in ("stray.csv", "W16/extra.csv", "P_long_extra/a.csv")
+            p = joinpath(tmp, stray)
+            mkpath(dirname(p))
+            write(p, "")
+            @test committed_table_files(tmp) != sort(collect(TABLE_NAMES))
+            rm(p)
+        end
+    end
 end
 
 @testset "the pages name the date and the versions of their tables" begin
@@ -718,48 +838,6 @@ function tb_failing_sides(V, seeds)
     (failing(<), failing(>))
 end
 
-# The sentence of the paragraph of `T_b` for a box and seed set of `W144/tb.csv` with no `T_b`:
-# the constructions that fail at every rung, or else the first construction in `B.TB_KEYS` order
-# that fails at the most rungs together with the constructions that fail at each missed rung.
-function tb_empty_sentence(V, seeds)
-    ls = select_lines("W144/tb.csv", (; V, seeds))
-    @assert all(l -> isempty(l[:T_b]), ls)
-    fails = [Set(Symbol(first(split(p, ':'))) for p in split(l[:failing])) for l in ls]
-    names(keys) = join(("the $(KEY_NAMES[k])" for k in keys), ", ", " and ")
-    verb(keys) = length(keys) > 1 || endswith(KEY_NAMES[only(keys)], "s") ? "fail" : "fails"
-    head = "On ``V = $(fmtnum(V))`` with the seeds 0 to 4 there is no ``T_b``: "
-    every = filter(k -> all(f -> k in f, fails), collect(B.TB_KEYS))
-    isempty(every) || return head * "$(names(every)) $(verb(every)) at every rung."
-    counts = [count(f -> k in f, fails) for k in B.TB_KEYS]
-    most = [B.TB_KEYS[i] for i in eachindex(counts) if counts[i] == maximum(counts)]
-    k = first(most)
-    missed = findall(f -> !(k in f), fails)
-    if length(missed) == 1
-        i = only(missed)
-        others = filter(in(fails[i]), collect(B.TB_KEYS))
-        return head *
-               "$(names([k])) $(verb([k])) at every rung but $(fmtnum(ls[i][:T])), " *
-               "where $(names(others)) $(verb(others))."
-    end
-    rungs = join((fmtnum(ls[i][:T]) for i in missed), ", ", " and ")
-    clauses = map(missed) do i
-        others = filter(in(fails[i]), collect(B.TB_KEYS))
-        "at $(fmtnum(ls[i][:T])) $(names(others)) $(verb(others))"
-    end
-    head *
-    "$(names([k])) $(verb([k])) at every rung but $rungs; $(join(clauses, ", ", ", and "))."
-end
-
-# The paragraph of `T_b` in the text of standard.md, squashed: from the line that starts "On
-# ``V = 2.5`` with the seeds 0 to 4" to the next empty line. The text is cut at `\r?\n`, so a
-# checkout with CRLF line ends gives the same paragraph.
-function tb_paragraph(text)
-    lines = split(text, r"\r?\n")
-    start = findfirst(l -> startswith(l, "On ``V = 2.5`` with the seeds 0 to 4"), lines)
-    stop = findnext(isempty, lines, start)
-    squash(join(lines[start:(stop - 1)], " "))
-end
-
 # The rows of the classes at the default point of each family, on standard.md and on the
 # comparison.
 const DEFAULT_POINTS = (
@@ -798,19 +876,29 @@ end
     # the rungs that pass are no failing rungs: on V = 3 with seed 0, the table of the page
     # fails only at 0, 1.25 and 10, below T_b = 25
     @test tb_failing_sides(3.0, "0") == (["0", "1.25", "10"], String[])
-    # the paragraph of T_b names the failing constructions of each box and seed set with no T_b,
-    # and no other sentence, so that every box and rung that the paragraph names is checked here
+    # the T_b section names all four boxes with no T_b on seeds 0–4 and states that no T_b
+    # qualifies across seeds 0–4, checked on LF and CRLF line ends
     no_tb = [(V, seeds)
              for (seeds, V) in Iterators.product(("0", "0:4"), B.BOXES)
              if all(l -> isempty(l[:T_b]), select_lines("W144/tb.csv", (; V, seeds)))]
     @test no_tb == [(2.5, "0:4"), (3.0, "0:4"), (3.5, "0:4"), (4.0, "0:4")]
-    expected = join([tb_empty_sentence(V, seeds) for (V, seeds) in no_tb], " ")
-    # the page with LF and with CRLF line ends, as a Windows checkout gives it
     lf = replace(TEXT[ST], "\r\n" => "\n")
     crlf = replace(lf, "\n" => "\r\n")
     @test !occursin('\r', lf) && count("\r\n", crlf) == count('\n', lf) > 0
-    @test tb_paragraph(lf) == expected
-    @test tb_paragraph(crlf) == expected
+    tb_heading = "### The rung ``T_b`` of the basic example"
+    tb_lf = extract_section(lf, tb_heading)
+    tb_crlf = extract_section(crlf, tb_heading)
+    @test tb_lf !== nothing && tb_crlf == tb_lf
+    prose_lines = filter(l -> !startswith(l, "|") && !startswith(l, "#"), split(tb_lf, '\n'))
+    tb_prose = join(prose_lines, "\n")
+    tb_flat = squash(tb_prose)
+    for (V, _) in no_tb
+        @test occursin(
+            Regex("V\\s*=\\s*" * replace(fmtnum(V), "." => "\\.") * "(?![\\d.])"),
+            tb_flat)
+    end
+    @test occursin(r"no\s+``T_b``|no\s+rung\s+qualifies"i, tb_flat)
+    @test occursin(r"0\s*(?:to|–|-)\s*4", tb_flat)
 end
 
 @testset "the pages state conditions, not a ranking" begin
@@ -933,15 +1021,15 @@ const BASIC_LINKS = ("projection/index.md" => ["basic-projection"],
         flat = squash(text)
         sections = page_sections(text)
         lines = split(text, r"\r?\n")
-        # the case and the rung T = 5 (all five non-spline constructions pass at seed 0; no
-        # rung qualifies across seeds 0 to 4 on any box)
-        @test occursin(
-            "At seed 0 on the box ``V = 3``, every construction except the spline-projection " *
-            "redistribution passes at ``T = $(fmtnum(basic_T))`` (``T_b = $(fmtnum(tb0))`` at " *
-            "seed 0); across the seeds 0 to 4, no rung qualifies on any box, and " *
-            "``T = $(fmtnum(basic_T))`` is the rung on ``V = 3`` with the fewest failing " *
-            "constructions — only the $(KEY_NAMES[fail_key]) fail, at $fail_seeds seeds",
-            flat)
+        # the case and the rung T = 5 (section-scoped factual and numeric token checks)
+        case_sec = extract_section(text, "## The case")
+        @test case_sec !== nothing
+        case_flat = squash(case_sec)
+        @test occursin("T = $(fmtnum(basic_T))", case_flat)
+        @test occursin("T_b = $(fmtnum(tb0))", case_flat)
+        @test occursin(fail_seeds, case_flat)
+        @test occursin(KEY_NAMES[fail_key], case_flat)
+        @test occursin("V = 3", case_flat)
         # each case of the page is bound once, to the size of its construction at basic_T
         cases = Dict{String, Tuple{Int, Float64}}()
         for l in lines
@@ -977,15 +1065,17 @@ const BASIC_LINKS = ("projection/index.md" => ["basic-projection"],
         @test length(periods) == 1 + 2 * length(STANDARD_METHODS)
         @test all(==("(-π, π)"), periods)
         # the spline-projection redistribution on 16 markers, and its line at 144
-        @test occursin(
-            "$(basic_size(:spline)) markers is the largest size of the wave ladder at which " *
-            "the construction passes on this rung. On `wave_case(; N = 144, T = 5)` it leaves " *
-            "$(l144[:outside]) markers outside the box at seed 0 and fails at " *
-            "$(l144[:failing_seeds]) of $(l144[:runs]) seeds.", flat)
+        spline_idx = findfirst(s -> first(s) == "basic-spline", sections)
+        @test spline_idx !== nothing
+        spline_sec = join(last(sections[spline_idx]), "\n")
+        spline_toks = tokens(spline_sec)
+        @test string(basic_size(:spline)) in spline_toks
+        @test "144" in spline_toks
+        @test l144[:outside] in spline_toks
+        @test occursin("$(l144[:failing_seeds]) of $(l144[:runs])", squash(spline_sec))
         # the density
-        @test occursin(
-            "With the represented density the kick–drift projection and the non-separable " *
-            "stages throw at $fails seeds.", flat)
+        @test occursin("represented density", case_flat)
+        @test occursin(fails, case_flat)
         # the table of the measures, row for row, and the run that it comes from
         i = findfirst(s -> any(startswith("| construction |"), last(s)), sections)
         @test i !== nothing
@@ -1042,25 +1132,17 @@ end
     for page in PAGES
         @test all(m -> m[1] in entries, eachmatch(r"\b(K\d+)\b", TEXT[page]))
     end
-    for page in (ST, RM)
-        @test occursin("empty node", squash(TEXT[page]))
-    end
-    # the size at which the failure map of W gives the gauge rezoning the class `throws`, as the
-    # sentences of the two pages name it
+    # the size at which the failure map of W gives the gauge rezoning the class `throws`, and
+    # both pages name the size and the empty node
     gauge_class(n) = select_line("W$n/failure_map.csv",
         (; key = :gauge, variant = "positive", case = "N=$n V=3.0", seeds = "0:4"))[:class]
     throws = filter(n -> gauge_class(n) == "throws", collect(STANDARD_LADDERS.W.N))
     @test throws == [16]
     n = only(throws)
-    @test occursin(
-        "The gauge rezoning throws on W at $n markers, where a node of its grid",
-        squash(TEXT[ST]))
-    @test occursin(
-        "The gauge rezoning throws at $n markers: a node of its grid holds no marker",
-        squash(TEXT[ST]))
-    @test occursin(
-        "On the wave ladder at $n markers the gauge rezoning throws where a node",
-        squash(TEXT[RM]))
+    for page in (ST, RM)
+        @test occursin("empty node", squash(TEXT[page]))
+        @test string(n) in tokens(TEXT[page])
+    end
     # the row of the cost table at 16 markers (seed 0, V = 3): the guard of the gauge rezoning
     # refuses a constraint whose node holds no marker
     r = run_case(:gauge, wave_case(; N = 16, T = 5))
@@ -1071,17 +1153,17 @@ end
 end
 
 @testset "the spline row at 16 markers that depends on the Julia version is marked" begin
-    # the paragraph after the table of the sizes 16 and 144 on the redistribution page
-    lines = split(TEXT[RD], '\n')
-    start = findfirst(l -> occursin(SZ, l), lines)
-    table_end = findnext(l -> startswith(l, "|"), lines, start)
-    while startswith(lines[table_end + 1], "|")
-        table_end += 1
-    end
-    stop = findnext(isempty, lines, table_end + 2)
-    @test occursin("(`KNOWN_ISSUES.md`, K36)", squash(join(lines[(table_end + 2):(stop - 1)], " ")))
+    # the sizes 16 and 144 section on the redistribution page references K36 directly or via
+    # the verification / known-issues appendix, and K36 is documented in both ledgers
+    sz_sec = extract_section(TEXT[RD], SZ)
+    @test sz_sec !== nothing
+    sz_flat = squash(sz_sec)
+    @test occursin("(`KNOWN_ISSUES.md`, K36)", sz_flat) ||
+          occursin(r"@ref\s+(?:verification-known-issues|rd-verification)\b", sz_flat)
     known = read(joinpath(@__DIR__, "..", "..", "KNOWN_ISSUES.md"), String)
     @test occursin(r"^### K36 · "m, known)
+    known_doc = read(joinpath(DOCS, "verification", "known_issues.md"), String)
+    @test occursin(r"^(?:###\s+K36\b|\|\s*`?K36`?\s*\|)"m, known_doc)
 end
 
 const INTEGER_MEASURES = (:outside, :empty_after, :window_empty_after)

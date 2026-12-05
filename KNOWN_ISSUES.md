@@ -983,6 +983,18 @@
 - **found:** 2026-12-03; the requirement that `docs/src/figures.md` adds lines only with zero
   deleted lines against its parent branch
 
+### K74 · The `V = ...` lookahead in `test/standard/results.jl` rejects an un-backticked sentence-ending period
+
+- **location:** `test/standard/results.jl:897`
+- **problem:** the rung `T_b` prose check matches box values with
+  `Regex("V\\s*=\\s*" * replace(fmtnum(V), "." => "\\.") * "(?![\\d.])")`, whose negative lookahead
+  `(?![\d.])` rejects an un-backticked sentence-ending period after an integer box value such as
+  `"V = 4."`; `docs/src/standard.md` wraps box expressions in backticks (`` ``V = 4`` ``).
+- **evidence:** `occursin(Regex("V\\s*=\\s*" * replace("4", "." => "\\.") * "(?![\\d.])"), "On V = 4.")`
+  evaluates to `false` on Julia 1.13.4, while `occursin(..., "On ``V = 4``.")` evaluates to `true`.
+- **kind:** found late
+- **found:** 2026-12-04
+
 ## Manual
 
 ### K55 · The empty-cell count of the clustering example counts markers outside its grid
@@ -997,3 +1009,27 @@
   `0`, `-8` and `-12`, with `0`, `30` and `26` markers at `|v| >= 4` (largest `|v|` `4.14`).
 - **kind:** docs
 - **found:** 2026-12-03
+
+### K73 · `strip_fenced_code` treats a line-start inline triple-backtick code span as an unclosed fence
+
+- **location:** `scripts/check_notes_sync.jl:283`
+- **problem:** `strip_fenced_code` opens a fenced code block on any line matching
+  `r"^(`{3,}|~{3,})"` after `lstrip`, so a Markdown line starting with an inline triple-backtick
+  code span (such as ```` ```foo``` ````) is treated as an unclosed fence and suppresses the rest
+  of the file; 0 lines in `docs/src/**/*.md` start with an inline triple-backtick code span.
+- **evidence:** `strip_fenced_code("```foo```\n[Bogus:2099](@cite)\n")` returns `""` on Julia 1.13.4,
+  dropping `[Bogus:2099](@cite)`.
+- **kind:** found late
+- **found:** 2026-12-04
+
+### K75 · `extract_docs_citations` does not match `DocumenterCitations` style-override `@cite%...%` syntax
+
+- **location:** `scripts/check_notes_sync.jl:356`
+- **problem:** `extract_docs_citations` matches `@cite` variants with
+  `r"\[([^\[\]]+)\]\(\s*@[cC]ite(?:t|p|alt|alp|num)?\*?(?:\s+([^)\s][^)]*))?\s*\)"`, which does not
+  match `DocumenterCitations` style-override links of the form `[Key](@cite%numeric%)`; 0 lines in
+  `docs/src/**/*.md` use `@cite%`.
+- **evidence:** `extract_docs_citations("See [Low:1958](@cite%numeric%).")` returns `String[]` on
+  Julia 1.13.4.
+- **kind:** found late
+- **found:** 2026-12-04
