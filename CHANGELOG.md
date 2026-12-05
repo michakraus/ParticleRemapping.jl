@@ -273,7 +273,10 @@
     long-time baseline tables `docs/src/assets/standard/P_long/summary.csv` and
     `docs/src/assets/standard/P_long/histories.csv` covering 17 `(case, method)` runs over
     200–300 plasma periods (`landau` `T = 250`, `two_stream` `T = 300`, `bump_on_tail` `T = 200`,
-    all 17 succeeding on Julia 1.13.4, ParticleRemapping 0.1.0, VlasovMethods 0.5.1). Tests:
+    all 17 succeeding on Julia 1.13.4, ParticleRemapping 0.1.0, VlasovMethods 0.5.1).
+    `KNOWN_ISSUES.md` records K76 (subnormal `L` underflow of `Δx` in `PeriodicGrid`) and K77
+    (omitted moment-conservation assertions in the skewed Bhatia–Davis 1-ULP regression tests of
+    `test/standard/pic.jl`), mirrored in `docs/src/verification/known_issues.md`. Tests:
     `test/standard/pic.jl` and `test/standard/pic_run.jl`.
 
 ### Fixed

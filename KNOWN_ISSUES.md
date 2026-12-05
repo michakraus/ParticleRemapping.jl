@@ -766,6 +766,19 @@
 - **kind:** found late
 - **found:** 2026-11-28
 
+### K76 · `PeriodicGrid` underflows `Δx` to `0.0` for subnormal `L`, causing `cellof` to throw `InexactError`
+
+- **location:** `src/common/grids.jl:22`
+- **problem:** `PeriodicGrid(L, Ng)` computes `Δx = float(L) / Ng`, which underflows to `0.0` when
+  `L < Ng * nextfloat(0.0)`, so `cellof(g, x)` divides `mod(x, g.L)` by `0.0` and throws
+  `InexactError(:Int64, NaN)` (for instance when called from `MomentMergeSplit`).
+- **evidence:** on Julia 1.13.4: `g = PeriodicGrid(nextfloat(0.0), 4)` gives `g.Δx == 0.0`,
+  `cellof(g, 0.0)` throws `InexactError(:Int64, (Int64, NaN))`, and
+  `remap(MomentMergeSplit(; L = nextfloat(0.0), V = 1.0, nx = 4, nv = 2), Markers([0.0, 0.0, 0.0], [0.0, 0.1, 0.2], [1.0, 1.0, 1.0]))`
+  throws the same `InexactError`.
+- **kind:** found late
+- **found:** 2026-12-05
+
 ## Standard test set
 
 ### K25 · The mass `g(V)` of S1 is far off on a large box, and the floor then refuses the box
@@ -994,6 +1007,18 @@
   evaluates to `false` on Julia 1.13.4, while `occursin(..., "On ``V = 4``.")` evaluates to `true`.
 - **kind:** found late
 - **found:** 2026-12-04
+
+### K77 · Skewed Bhatia–Davis 1-ULP regression tests in `test/standard/pic.jl` omit moment-conservation assertions
+
+- **location:** `test/standard/pic.jl:387-417`
+- **problem:** the skewed Bhatia–Davis regression cases (`mk64_lo`, `mk64_hi`, `mk32_bd`) in
+  `test/standard/pic.jl` assert velocity box containment (`-V <= v <= V`) and positive weights
+  (`w > 0`), without checking total weight, total momentum, and kinetic-energy conservation.
+- **evidence:** `test/standard/pic.jl:387-417` checks `all(vv -> -6.0 <= vv <= 6.0, ...)` and
+  `all(>(0), ...)` only; on Julia 1.13.4 the three cases conserve `(dw, dp, dk)` to
+  `(0.0, 0.0, 1.48e-16)`, `(0.0, 0.0, 0.0)`, and `(0.0f0, 0.0f0, 0.0f0)`.
+- **kind:** missing test
+- **found:** 2026-12-05
 
 ## Manual
 
