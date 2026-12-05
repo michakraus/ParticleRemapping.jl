@@ -6,8 +6,8 @@ test in `test/sliced/`, `test/verification/`, or `test/standard/`, a driver scri
 [`SlicedRedistribution`](@ref ParticleRemapping.SlicedRedistribution) ports the standalone
 verification script `verify_symplectic_redistribution.jl` and corresponds to the companion note
 `Sliced-Symplectic-Particle-Redistribution.tex`. Observations marked *derivation* on
-[Constructions that fail](@ref sliced-failures) come from the exploratory probes that motivated the
-final design. The tables of suites 1–5b appear on [structural suites](@ref sliced-suites),
+[Constructions that fail](@ref sliced-failures) summarise exploratory probes from that companion
+derivation. The tables of suites 1–5b appear on [structural suites](@ref sliced-suites),
 [hole filling](@ref sliced-holes), and
 [long-time run: variants and repeated remaps](@ref sliced-long-time-page).
 

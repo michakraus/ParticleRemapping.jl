@@ -148,7 +148,7 @@ are ``p = m w v = (-0.160, \, -0.060, \, 0.105, \, 0.135)``, and total momentum 
 3. **Weight squeeze ``T_\mu`` and gauge step ``\mathcal{F}``.** Three predictor–corrector passes
    give multipliers ``\mu \approx (1.0883, 0.9203, 0.8824, 1.1091)`` summing to ``4`` (larger in
    the originally populated ``Q_1, Q_3`` corners and smaller in the newly filled ``Q_2, Q_4``
-   quadrants), with common momentum shift ``c = \frac{1}{4}\sum_c (1 - \mu_c)\hat{p}_c \approx 0.0016``.
+   quadrants), with common momentum shift ``c = \frac{1}{4}\sum_{a=1}^{4} (1 - \mu_a)\hat{p}_a \approx 0.0016``.
    Applying ``T_\mu`` and ``\mathcal{F}`` produces
    ``\bar{x} \approx (-0.4690, 0.2062, -0.1596, 0.4425)``,
    ``\bar{v} \approx (-0.6434, -0.4757, 0.6181, 0.6065)``, and

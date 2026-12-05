@@ -265,7 +265,6 @@ end
     struct_txt = pages["structure.md"]
     algo_txt = pages["algorithm.md"]
     exp_txt = pages["experiments.md"]
-    suites_txt = pages["suites.md"]
     long_txt = pages["long-time.md"]
     holes_txt = pages["holes.md"]
     fail_txt = pages["failures.md"]

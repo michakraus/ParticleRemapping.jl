@@ -8,8 +8,8 @@ Understanding why natural alternatives fail clarifies why every component of the
 redistribution is necessary. Each section below identifies a failing construction, diagnoses the
 mathematical mechanism behind its failure, and gives a quantitative control. Controls marked *port*
 are implemented in [`SlicedRedistribution`](@ref) and checked automatically in the
-[verification ledger](@ref sliced-verification); historical remarks marked *derivation* summarise
-exploratory experiments that motivated the final design.
+[verification ledger](@ref sliced-verification); remarks marked *derivation* summarise
+exploratory probes from the companion derivation.
 
 ## Maps that do not couple the markers
 
