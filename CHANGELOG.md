@@ -716,8 +716,8 @@
   `verification.md` (`@id verification-quoting-rule`); removed the contradicted bump-on-tail open
   question and all bare `K`-codes from `comparison.md`, derived the Maxwellian fold shift
   `|v| = v_th / sqrt(1 - a)` under consistent weights `w* ∝ f / g* ∝ f^(1 - a)`, attributed the
-  `0.20`–`0.34 s` vs `0.004`–`0.007 s` timings to `scripts/projection/hole_filling.jl` (`N = 244`,
-  50-iteration cap), and integrated the long-time PIC comparison; updated `verification.md` with
+  `0.20`–`0.34 s` vs `0.004`–`0.007 s` timings to `scripts/projection/hole_filling.jl` (`nL = 48`,
+  `N = 2280`, 50-iteration cap), and integrated the long-time PIC comparison; updated `verification.md` with
   exact test-file counts (`core = 58`, `quality = 2`, `slow = 6`, `total = 66`), chapter order
   matching `docs/make.jl` including `Known issues`, the exact Schur–KKT agreement factor
   `max(1, max|α|) κ(S) 8ε`, `scripts/check_notes_sync.jl`, all `test/verification/*.jl` files,

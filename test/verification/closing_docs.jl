@@ -27,6 +27,10 @@ const KNOWN_ISSUES_ROOT = joinpath(CLOSING_REPO, "KNOWN_ISSUES.md")
 const KNOWN_ISSUES_DOC = joinpath(CLOSING_DOCS, "verification", "known_issues.md")
 const PLONG_SUMMARY_CSV = joinpath(
     CLOSING_DOCS, "assets", "standard", "P_long", "summary.csv")
+const W144_SUMMARY_CSV = joinpath(
+    CLOSING_DOCS, "assets", "standard", "W144", "summary.csv")
+const W16_SUMMARY_CSV = joinpath(
+    CLOSING_DOCS, "assets", "standard", "W16", "summary.csv")
 
 const CLOSING_DOC_MODULES = (
     ParticleRemapping,
@@ -102,8 +106,9 @@ function extract_bib_keys(bib_text::AbstractString)
     keys_found
 end
 
-function all_doc_anchors(docs_dir::AbstractString)
+function all_doc_anchors_and_headings(docs_dir::AbstractString)
     anchors = Set{String}()
+    headings = Set{String}()
     for (root, _, files) in walkdir(docs_dir)
         for f in files
             endswith(f, ".md") || continue
@@ -111,9 +116,34 @@ function all_doc_anchors(docs_dir::AbstractString)
             for m in eachmatch(r"\(@id\s+([^)\s]+)\)", txt)
                 push!(anchors, m.captures[1])
             end
+            for line in split(txt, '\n')
+                m_h = match(r"^#{1,6}\s+(.+?)\s*$", line)
+                m_h === nothing && continue
+                raw = strip(m_h.captures[1])
+                m_id = match(r"^\[(.+)\]\(@id\s+[^)\s]+\)$", raw)
+                push!(headings, m_id === nothing ? raw : strip(m_id.captures[1]))
+            end
         end
     end
-    anchors
+    (; anchors, headings)
+end
+
+function text_after_last_table(sec::AbstractString)
+    lines = split(sec, '\n')
+    last_tbl = findlast(l -> startswith(lstrip(l), '|'), lines)
+    last_tbl === nothing && return ""
+    join(lines[(last_tbl + 1):end], "\n")
+end
+
+function table_math_pipe_violations(text::AbstractString)
+    bad = String[]
+    for line in split(text, '\n')
+        startswith(lstrip(line), '|') || continue
+        for m in eachmatch(r"``[^`\n]+``", line)
+            occursin('|', m.match) && push!(bad, m.match)
+        end
+    end
+    bad
 end
 
 function binding_documented(spec::AbstractString)
@@ -189,12 +219,47 @@ function node_has_unparsed_backticks(node)
     false
 end
 
-function read_plong_summary(path::AbstractString)
+function read_summary_csv(path::AbstractString)
     lines = split(read_lf(path), '\n'; keepempty = false)
     head = lines[1]
     cols = Symbol.(split(lines[2], ','))
     rows = [Dict(zip(cols, split(l, ','))) for l in lines[3:end]]
     (; head, rows)
+end
+
+function plong_row(plong, case_name::AbstractString, method_name::AbstractString)
+    only(filter(r -> r[:case] == case_name && r[:method] == method_name, plong.rows))
+end
+
+function plong_extrema(plong, method_name::AbstractString, col::Symbol)
+    vals = [parse(Float64, r[col]) for r in plong.rows if r[:method] == method_name]
+    extrema(vals)
+end
+
+function plong_max_int(plong, method_name::AbstractString, col::Symbol)
+    maximum(parse(Int, r[col]) for r in plong.rows if r[:method] == method_name)
+end
+
+function w_basic_row(tbl, key::AbstractString)
+    only(filter(
+        r -> r[:key] == key && r[:variant] == "positive" &&
+             parse(Float64, r[:T]) == 5.0 && parse(Float64, r[:V]) == 3.0,
+        tbl.rows))
+end
+
+function check_quoted_captures(
+        text::AbstractString, rx::Regex, expected::Vararg{Float64})
+    m = match(rx, text)
+    m === nothing && return false
+    length(m.captures) == length(expected) || return false
+    all(quoted_matches_csv(m.captures[i], expected[i]) for i in eachindex(expected))
+end
+
+function check_int_captures(text::AbstractString, rx::Regex, expected::Vararg{Int})
+    m = match(rx, text)
+    m === nothing && return false
+    length(m.captures) == length(expected) || return false
+    all(parse(Int, m.captures[i]) == expected[i] for i in eachindex(expected))
 end
 
 function parse_quoted_float(s::AbstractString)
@@ -251,7 +316,9 @@ end
     make_txt = read_lf(MAKE_JL)
     known_root = read_lf(KNOWN_ISSUES_ROOT)
     known_doc = read_lf(KNOWN_ISSUES_DOC)
-    plong = read_plong_summary(PLONG_SUMMARY_CSV)
+    plong = read_summary_csv(PLONG_SUMMARY_CSV)
+    w144 = read_summary_csv(W144_SUMMARY_CSV)
+    w16 = read_summary_csv(W16_SUMMARY_CSV)
 
     @testset "Helper verification" begin
         sample = "# Title\n\n## Alpha–Beta\nLine 1.\n```julia\n## not a heading\n```\nLine 2.\n\n### Sub\nSub body.\n\n## Gamma\nRest.\n"
@@ -269,6 +336,11 @@ end
         @test !quoted_matches_csv("``8.20 \\cdot 10^{-4}``", 0.0008266055644736558)
         @test quoted_matches_csv("0.102", 0.1019133140889328)
         @test !quoted_matches_csv("0.105", 0.1019133140889328)
+
+        @test !isempty(table_math_pipe_violations("  | col | ``|v|`` |"))
+        @test isempty(table_math_pipe_violations("  | col | ``\\lvert v \\rvert`` |"))
+        @test strip(text_after_last_table("| a | b |\n|:--|:--|\n| 1 | 2 |\n\nAfter.")) ==
+              "After."
     end
 
     @testset "docs/src/standard.md: physics intuition, reading guide, long-time PIC baseline, and preserved anchors" begin
@@ -288,23 +360,52 @@ end
             "<video src=\"./standard-long-run.mp4\" controls loop muted playsinline style=\"width:100%\"></video>",
             standard_txt)
 
-        # Physics explanations for two-wave, two-stream, bump-on-tail, and nonlinear Landau damping
-        @test occursin(r"trapping|separatrix|resonance\s+overlap"i, standard_txt)
-        @test occursin(r"counter-streaming"i, standard_txt)
-        @test occursin(r"inverse\s+Landau\s+damping|resonant"i, standard_txt)
-        @test occursin(r"Landau\s+damping"i, standard_txt)
-        @test occursin("P3", standard_txt)
-        @test occursin("landau_damping_case", standard_txt)
-        @test occursin("MomentMergeSplit", standard_txt)
-        @test occursin("run_long_pic", standard_txt)
-        @test occursin("LONG_PIC_METHODS", standard_txt)
-        @test occursin("long_pic_method", standard_txt)
+        # Two-wave trapping and Chirikov resonance overlap inside standard-long-time
+        long_time_sec = extract_section(
+            standard_txt, r"^##\s+\[The long run in an electric field\]\(@id standard-long-time\)")
+        @test !isempty(long_time_sec)
+        @test occursin(r"Chirikov|resonance\s+overlap"i, long_time_sec)
+        @test occursin(raw"v_{\mathrm{ph},1}", long_time_sec)
+        @test occursin(raw"v_{\mathrm{ph},2}", long_time_sec)
+        @test occursin(r"separatrix"i, long_time_sec)
+        @test occursin(r"traps?\s+particles|trapping"i, long_time_sec)
 
-        # Plain-language reading guide in failure map section
+        # Family P physics descriptions (P1, P2, P3) and long-time PIC drivers inside standard-family-p
+        family_p_sec = extract_section(
+            standard_txt, r"^##\s+\[Family P\]\(@id standard-family-p\)")
+        @test !isempty(family_p_sec)
+        @test occursin("two_stream_case", family_p_sec)
+        @test occursin(r"counter-streaming"i, family_p_sec)
+        m_p2 = match(r"(?s)-\s+\*\*P2\b.*?(?=\n-\s+\*\*P3\b|\z)", family_p_sec)
+        @test m_p2 !== nothing
+        p2_bullet = m_p2 === nothing ? "" : m_p2.match
+        @test occursin("bump_on_tail_case", p2_bullet)
+        @test occursin(r"inverse\s+Landau\s+damping"i, p2_bullet)
+        m_p3 = match(r"(?s)-\s+\*\*P3\b.*?(?=\n\n|\z)", family_p_sec)
+        @test m_p3 !== nothing
+        p3_bullet = m_p3 === nothing ? "" : m_p3.match
+        @test occursin("landau_damping_case", p3_bullet)
+        @test occursin(r"nonlinear\s+Landau\s+damping"i, p3_bullet)
+        @test occursin("MomentMergeSplit", family_p_sec)
+        @test occursin("run_long_pic", family_p_sec)
+        @test occursin("LONG_PIC_METHODS", family_p_sec)
+        @test occursin("long_pic_method", family_p_sec)
+
+        # Plain-language reading guide body in failure map section
         fmap_sec = extract_section(
             standard_txt, r"^###\s+\[The failure map\]\(@id standard-failure-map\)"; level = 3)
         @test !isempty(fmap_sec)
-        @test occursin(r"how\s+to\s+read|reading\s+the\s+failure\s+map|reading\s+guide"i, fmap_sec)
+        m_guide = match(
+            r"(?s)\*\*Reading guide for the failure maps\.\*\*(.*?)(?:\n\n|\z)", fmap_sec)
+        @test m_guide !== nothing
+        guide_body = m_guide === nothing ? "" : strip(m_guide.captures[1])
+        @test !isempty(guide_body)
+        @test occursin(r"first.*failing\s+class"i, guide_body)
+        @test occursin("outside", guide_body)
+        @test occursin("evenness", guide_body)
+        @test occursin("pass", guide_body)
+        @test occursin(r"hide"i, guide_body)
+        @test occursin("omitted (`—`)", fmap_sec)
 
         # Absence of research-plan TODO prose
         @test !occursin("The benchmark does not test this hypothesis", standard_txt)
@@ -327,7 +428,6 @@ end
 
         # Parse table rows in long-time PIC section and verify every one of the 17 CSV rows
         plong_lines = [l for l in split(plong_sec, '\n') if startswith(l, "| ")]
-        # Header + 17 data rows
         data_lines = [l
                       for l in plong_lines
                       if !startswith(l, "| case |") && !startswith(l, "|:--")]
@@ -343,9 +443,7 @@ end
             m_name = replace(cells[2], '`' => "")
             @test haskey(case_labels, c_name)
             push!(seen_pairs, (c_name, m_name))
-            matches = filter(r -> r[:case] == c_name && r[:method] == m_name, plong.rows)
-            @test length(matches) == 1
-            row = only(matches)
+            row = plong_row(plong, c_name, m_name)
             @test quoted_matches_csv(cells[3], parse(Float64, row[:max_energy_drift]))
             @test quoted_matches_csv(cells[4], parse(Float64, row[:max_momentum_drift]))
             @test quoted_matches_csv(cells[5], parse(Float64, row[:W_late_mean]))
@@ -354,9 +452,97 @@ end
         end
         expected_pairs = Set((r[:case], r[:method]) for r in plong.rows)
         @test seen_pairs == expected_pairs
+
+        # Verify every numerical quote in the post-table conclusions against P_long/summary.csv
+        plong_prose = replace(text_after_last_table(plong_sec), r"\s+" => " ")
+        @test !isempty(plong_prose)
+        @test !occursin("across all three instabilities", plong_prose)
+        @test occursin("across all three cases", plong_prose)
+
+        g_ed_lo, g_ed_hi = plong_extrema(plong, "gauge", :max_energy_drift)
+        mms_ed_lo, mms_ed_hi = plong_extrema(plong, "moment_merge_split", :max_energy_drift)
+        none_ed_lo, none_ed_hi = plong_extrema(plong, "none", :max_energy_drift)
+        sl_ed_lo, sl_ed_hi = plong_extrema(plong, "sliced", :max_energy_drift)
+        ns_ed_lo, ns_ed_hi = plong_extrema(plong, "nonseparable", :max_energy_drift)
+        gl_ed_lo, gl_ed_hi = plong_extrema(plong, "grid_lumped", :max_energy_drift)
+        mms_t_lo, mms_t_hi = plong_extrema(plong, "moment_merge_split", :time_remap)
+
+        @test check_quoted_captures(
+            plong_prose,
+            r"`gauge` \(max relative energy drift ``([^`]+)`` to ``([^`]+)``\)",
+            g_ed_lo, g_ed_hi)
+        @test check_quoted_captures(
+            plong_prose,
+            r"`moment_merge_split` \(``([^`]+)`` to ``([^`]+)``\)",
+            mms_ed_lo, mms_ed_hi)
+        @test check_quoted_captures(
+            plong_prose,
+            r"unremapped leapfrog baseline \(``([^`]+)`` to ``([^`]+)``\)",
+            none_ed_lo, none_ed_hi)
+        @test check_quoted_captures(
+            plong_prose,
+            r"`sliced` \(``([^`]+)``–``([^`]+)``, i\.e\. ``(\d+)\s*\\%``–``(\d+)\s*\\%``\)",
+            sl_ed_lo, sl_ed_hi, 100 * sl_ed_lo, 100 * sl_ed_hi)
+        @test check_quoted_captures(
+            plong_prose,
+            r"`nonseparable` \(``([^`]+)``–``([^`]+)``, up to ``(\d+)\s*\\%``\)",
+            ns_ed_lo, ns_ed_hi, 100 * ns_ed_hi)
+        @test check_quoted_captures(
+            plong_prose,
+            r"`grid_lumped` \(``([^`]+)``–``([^`]+)``\)",
+            gl_ed_lo, gl_ed_hi)
+        @test check_int_captures(
+            plong_prose,
+            r"`outside_max = (\d+)`",
+            plong_max_int(plong, "moment_merge_split", :outside_max))
+        @test plong_max_int(plong, "grid_lumped", :outside_max) == 0
+        @test check_int_captures(
+            plong_prose,
+            r"`gauge` \(up to (\d+) markers outside",
+            plong_max_int(plong, "gauge", :outside_max))
+        @test check_quoted_captures(
+            plong_prose,
+            r"`gauge` \(up to \d+ markers outside, peak ``\\lvert v \\rvert = ([^`]+)`` in `landau`\)",
+            parse(Float64, plong_row(plong, "landau", "gauge")[:max_v]))
+        @test check_int_captures(
+            plong_prose,
+            r"`sliced` \(up to (\d+) outside\)",
+            plong_max_int(plong, "sliced", :outside_max))
+        @test check_int_captures(
+            plong_prose,
+            r"`nonseparable` \(up to (\d+) outside",
+            plong_max_int(plong, "nonseparable", :outside_max))
+        @test check_quoted_captures(
+            plong_prose,
+            r"`nonseparable` \(up to \d+ outside, peak ``\\lvert v \\rvert = ([^`]+)``\)",
+            parse(Float64, plong_row(plong, "landau", "nonseparable")[:max_v]))
+
+        bot_none = plong_row(plong, "bump_on_tail", "none")
+        bot_gauge = plong_row(plong, "bump_on_tail", "gauge")
+        bot_gl = plong_row(plong, "bump_on_tail", "grid_lumped")
+        bot_mms = plong_row(plong, "bump_on_tail", "moment_merge_split")
+        @test check_quoted_captures(
+            plong_prose,
+            r"\\overline\{W\}_\{\\mathrm\{late\}\} = ([^`]+)`` versus ``([^`]+)`` unremapped",
+            parse(Float64, bot_gl[:W_late_mean]), parse(Float64, bot_none[:W_late_mean]))
+        @test check_quoted_captures(
+            plong_prose,
+            r"bump-on-tail saturation mean \(``([^`]+)`` vs ``([^`]+)``\) at ``([^`]+)``–``([^`]+)`` s total remap cost",
+            parse(Float64, bot_mms[:W_late_mean]), parse(Float64, bot_none[:W_late_mean]),
+            mms_t_lo, mms_t_hi)
+        @test check_quoted_captures(
+            plong_prose,
+            r"momentum drift on `bump_on_tail` \(``([^`]+)`` vs ``([^`]+)``\)",
+            parse(Float64, bot_mms[:max_momentum_drift]),
+            parse(Float64, bot_none[:max_momentum_drift]))
+        @test check_quoted_captures(
+            plong_prose,
+            r"bump-on-tail momentum drift near the baseline \(``([^`]+)``\), but inflates the late-time field energy mean \(``([^`]+)``\)",
+            parse(Float64, bot_gauge[:max_momentum_drift]),
+            parse(Float64, bot_gauge[:W_late_mean]))
     end
 
-    @testset "docs/src/basic.md: pedagogical interpretation and consolidated quoting link" begin
+    @testset "docs/src/basic.md: pedagogical interpretation, nonseparable seed breakdown, and consolidated quoting link" begin
         for anchor in (
             "basic-example",
             "basic-projection",
@@ -379,16 +565,146 @@ end
         @test !occursin("within a tenth of a unit of its last digit", basic_txt)
         @test !occursin("second significant digit of its width", basic_txt)
 
-        # Quantitative interpretation in the measures section
+        # Verify each per-method section's quoted measures against W144/summary.csv and W16/summary.csv
+        w_proj = w_basic_row(w144, "projection")
+        w_nonsep = w_basic_row(w144, "nonseparable")
+        w_spline144 = w_basic_row(w144, "spline")
+        w_spline16 = w_basic_row(w16, "spline")
+        w_gauge = w_basic_row(w144, "gauge")
+        w_trans = w_basic_row(w144, "transport")
+        w_sliced = w_basic_row(w144, "sliced")
+
+        proj_sec = replace(
+            extract_section(basic_txt, r"^##\s+\[Kick–drift projection\]\(@id basic-projection\)"),
+            r"\s+" => " ")
+        @test occursin("Moser targets", proj_sec)
+        @test check_quoted_captures(
+            proj_sec,
+            r"\\lvert v \\rvert \\le ([^`]+)`` and reducing the cell-count relative standard deviation to ``([^`]+)``",
+            parse(Float64, w_proj[:max_v]), parse(Float64, w_proj[:rstd_after]))
+
+        nonsep_sec = replace(
+            extract_section(basic_txt, r"^##\s+\[Non-separable stages\]\(@id basic-nonseparable\)"),
+            r"\s+" => " ")
+        @test check_quoted_captures(
+            nonsep_sec,
+            r"\\lvert v \\rvert \\le ([^`]+)`` with relative standard deviation ``([^`]+)``",
+            parse(Float64, w_nonsep[:max_v]), parse(Float64, w_nonsep[:rstd_after]))
+        @test check_int_captures(
+            nonsep_sec,
+            r"(\d+) marker outside ``V = 3``",
+            parse(Int, w_nonsep[:outside_max]))
+        @test check_quoted_captures(
+            nonsep_sec,
+            r"\\max \\lvert v \\rvert = ([^`]+)``",
+            parse(Float64, w_nonsep[:max_v_max]))
+        @test occursin("2 of 5 seeds (seeds 1 and 2) fail `:evenness`", nonsep_sec)
+        @test occursin("seed 4 reduces the cell-count spread yet fails `:outside`", nonsep_sec)
+
+        spline_sec = replace(
+            extract_section(
+                basic_txt, r"^##\s+\[Spline-projection redistribution\]\(@id basic-spline\)"),
+            r"\s+" => " ")
+        @test check_int_captures(
+            spline_sec,
+            r"leaves (\d+) markers outside",
+            parse(Int, w_spline144[:outside]))
+        @test check_quoted_captures(
+            spline_sec,
+            r"\\lvert v \\rvert \\le ([^`]+)``",
+            parse(Float64, w_spline16[:max_v]))
+        @test check_quoted_captures(
+            spline_sec,
+            r"relative standard deviation \(``([^`]+)``\)",
+            parse(Float64, w_spline16[:rstd_after]))
+
+        gauge_sec = replace(
+            extract_section(basic_txt, r"^##\s+\[Gauge rezoning\]\(@id basic-gauge\)"),
+            r"\s+" => " ")
+        @test check_quoted_captures(
+            gauge_sec,
+            r"\\lvert v \\rvert \\le ([^`]+)``",
+            parse(Float64, w_gauge[:max_v]))
+        @test check_quoted_captures(
+            gauge_sec,
+            r"relative standard deviation ``([^`]+)``",
+            parse(Float64, w_gauge[:rstd_after]))
+
+        trans_sec = replace(
+            extract_section(basic_txt, r"^##\s+\[Canonical transport\]\(@id basic-transport\)"),
+            r"\s+" => " ")
+        @test check_quoted_captures(
+            trans_sec,
+            r"\(``([^`]+)``, with ``\\lvert v \\rvert \\le ([^`]+)``\)",
+            parse(Float64, w_trans[:rstd_after]), parse(Float64, w_trans[:max_v]))
+
+        sliced_sec = replace(
+            extract_section(basic_txt, r"^##\s+\[Sliced redistribution\]\(@id basic-sliced\)"),
+            r"\s+" => " ")
+        @test check_quoted_captures(
+            sliced_sec,
+            r"\\lvert v \\rvert \\le ([^`]+)`` with relative standard deviation ``([^`]+)``",
+            parse(Float64, w_sliced[:max_v]), parse(Float64, w_sliced[:rstd_after]))
+
+        # Live verification of the 5-seed :nonseparable failure breakdown on W(144, 5)
+        c0 = wave_case(; N = 144, T = 5.0, seed = 0)
+        ref_w144 = case_reference(c0, :positive)
+        evenness_fails = 0
+        total_fails = 0
+        seed4_drstd = NaN
+        seed4_outside = -1
+        seed4_reasons = Symbol[]
+        for s in 0:4
+            c = s == 0 ? c0 : wave_case(; N = 144, T = 5.0, seed = s)
+            r = run_case(:nonseparable, c; warmup = false, reference = ref_w144)
+            rsn = [x.class for x in failure_reasons(r, c)]
+            !isempty(rsn) && (total_fails += 1)
+            :evenness in rsn && (evenness_fails += 1)
+            if s == 4
+                seed4_drstd = r.after.evenness.rstd - r.before.evenness.rstd
+                seed4_outside = r.after.outside.count
+                seed4_reasons = rsn
+            end
+        end
+        @test total_fails == 3
+        @test evenness_fails == 2
+        @test seed4_drstd < 0
+        @test seed4_outside == 1
+        @test :outside in seed4_reasons && :fit in seed4_reasons
+        basic_flat = replace(basic_txt, r"\s+" => " ")
+        @test !occursin(
+            "causes 3 of 5 seeds to leave the cell-count spread slightly above the input",
+            basic_flat)
+        @test !occursin("leaves 3 of 5 seeds above the evenness threshold", basic_flat)
+
+        # Quantitative interpretation strictly after the table in ## The measures
         meas_sec = extract_section(basic_txt, r"^##\s+The measures\s*$")
         @test !isempty(meas_sec)
-        @test occursin(r"0\.750", meas_sec)
-        @test occursin(r"2\.22", meas_sec)
-        @test occursin(r"2\.37", meas_sec)
-        @test occursin(r"2\.42", meas_sec)
+        meas_post = replace(text_after_last_table(meas_sec), r"\s+" => " ")
+        @test !isempty(meas_post)
+        @test check_quoted_captures(
+            meas_post,
+            r"canonical transport achieves the lowest cell-count spread \(``([^`]+)``\)",
+            parse(Float64, w_trans[:rstd_after]))
+        @test check_quoted_captures(
+            meas_post,
+            r"kick–drift projection \(``([^`]+)``\) and sliced redistribution \(``([^`]+)``\) both move markers in ``\(x, v\)`` while keeping every marker within ``\\lvert v \\rvert \\le ([^`]+)``",
+            parse(Float64, w_proj[:rstd_after]),
+            parse(Float64, w_sliced[:rstd_after]),
+            parse(Float64, w_proj[:max_v]))
+        @test check_quoted_captures(
+            meas_post,
+            r"tightest velocity bound \(``([^`]+)``\)",
+            parse(Float64, w_gauge[:max_v]))
+        @test check_quoted_captures(
+            meas_post,
+            r"non-separable stages \(``([^`]+)``, ``\\lvert v \\rvert \\le ([^`]+)``\)",
+            parse(Float64, w_nonsep[:rstd_after]), parse(Float64, w_nonsep[:max_v]))
+        @test occursin("2 of 5 on `:evenness`", meas_post)
+        @test occursin("seed 4 on `:outside` and `:fit`", meas_post)
     end
 
-    @testset "docs/src/comparison.md: fold-shift derivation, timing attribution, and long-time PIC" begin
+    @testset "docs/src/comparison.md: fold-shift derivation, timing attribution, hole-fill range, and long-time PIC" begin
         for anchor in (
             "comparison",
             "comparison-standard",
@@ -397,6 +713,8 @@ end
         )
             @test occursin("(@id $anchor)", comparison_txt)
         end
+
+        cmp_flat = replace(comparison_txt, r"\s+" => " ")
 
         # Absence of outdated bump-on-tail open question
         @test !occursin("A test on holes that a simulation produces", comparison_txt)
@@ -417,9 +735,20 @@ end
             @test ForwardDiff.derivative(P_fold, 1.5 * v_peak) < 0
         end
 
-        # Timing quote attribution to scripts/projection/hole_filling.jl (N = 244, 50-iteration cap)
+        # Full-experiment charge-conservation hole-fill range (both maps, both hole locations)
+        @test occursin("reducing the fill from ``0.90``–``1.06`` to ``0.70``–``0.82``", cmp_flat)
+        @test !occursin("reducing the fill from ``0.93``–``0.94`` to ``0.70``", cmp_flat)
+
+        # Timing quote attribution to scripts/projection/hole_filling.jl matches hole_filling_problem()
+        prob_hf = ParticleRemapping.Projection.hole_filling_problem()
+        @test prob_hf.N == 2280
         @test occursin("scripts/projection/hole_filling.jl", comparison_txt)
-        @test occursin("244", comparison_txt)
+        @test check_int_captures(
+            comparison_txt,
+            r"scripts/projection/hole_filling\.jl`,\s*``N\s*=\s*(\d+)``",
+            prob_hf.N)
+        @test occursin("`nL = 48`", comparison_txt)
+        @test !occursin("N = 244", comparison_txt)
         @test occursin(r"50-iteration|50\s+iterations"i, comparison_txt)
         @test occursin("0.20", comparison_txt) && occursin("0.34", comparison_txt)
         @test occursin("0.004", comparison_txt) && occursin("0.007", comparison_txt)
@@ -428,13 +757,102 @@ end
         @test !occursin(r"the\s+run\s+of\s+2026-12-05"i, comparison_txt)
         @test occursin(
             "the long-time PIC baseline (2026-12-05, Julia 1.13.4, ParticleRemapping 0.1.0, VlasovMethods 0.5.1)",
-            replace(comparison_txt, r"\s+" => " "))
+            cmp_flat)
         for key in ("none", "gauge", "moment_merge_split", "grid_lumped", "sliced", "nonseparable")
             @test occursin(key, comparison_txt)
         end
         @test occursin(
             r"symplecticity\s+alone\s+does\s+not\s+bound\s+energy\s+drift|symplectic\s+structure\s+alone\s+does\s+not\s+bound\s+energy\s+drift"i,
-            replace(comparison_txt, r"\s+" => " "))
+            cmp_flat)
+
+        # Verify every numerical quote in Long-time self-consistent PIC comparison against P_long/summary.csv
+        cmp_plong = replace(
+            extract_section(
+                comparison_txt, r"^###\s+Long-time self-consistent PIC comparison\s*$";
+                level = 3),
+            r"\s+" => " ")
+        @test !isempty(cmp_plong)
+
+        g_ed_lo, g_ed_hi = plong_extrema(plong, "gauge", :max_energy_drift)
+        none_ed_lo, none_ed_hi = plong_extrema(plong, "none", :max_energy_drift)
+        mms_ed_lo, mms_ed_hi = plong_extrema(plong, "moment_merge_split", :max_energy_drift)
+        mms_t_lo, mms_t_hi = plong_extrema(plong, "moment_merge_split", :time_remap)
+        gl_t_lo, gl_t_hi = plong_extrema(plong, "grid_lumped", :time_remap)
+        gl_ed_lo, gl_ed_hi = plong_extrema(plong, "grid_lumped", :max_energy_drift)
+        sl_ed_lo, sl_ed_hi = plong_extrema(plong, "sliced", :max_energy_drift)
+        ns_ed_lo, ns_ed_hi = plong_extrema(plong, "nonseparable", :max_energy_drift)
+        bot_none = plong_row(plong, "bump_on_tail", "none")
+        bot_gauge = plong_row(plong, "bump_on_tail", "gauge")
+        bot_mms = plong_row(plong, "bump_on_tail", "moment_merge_split")
+        bot_gl = plong_row(plong, "bump_on_tail", "grid_lumped")
+
+        @test check_quoted_captures(
+            cmp_plong,
+            r"relative energy drift of ``([^`]+)`` to ``([^`]+)``",
+            g_ed_lo, g_ed_hi)
+        @test check_quoted_captures(
+            cmp_plong,
+            r"\(`none`: ``([^`]+)`` to ``([^`]+)``\)",
+            none_ed_lo, none_ed_hi)
+        @test check_quoted_captures(
+            cmp_plong,
+            r"bump-on-tail momentum drift near baseline \(``([^`]+)`` vs ``([^`]+)``\)",
+            parse(Float64, bot_gauge[:max_momentum_drift]),
+            parse(Float64, bot_none[:max_momentum_drift]))
+        @test check_quoted_captures(
+            cmp_plong,
+            r"`max \|v\|` up to ``([^`]+)`` in `landau`",
+            parse(Float64, plong_row(plong, "landau", "gauge")[:max_v]))
+        @test check_int_captures(
+            cmp_plong,
+            r"in `landau`, up to (\d+) markers outside the box",
+            plong_max_int(plong, "gauge", :outside_max))
+        @test check_quoted_captures(
+            cmp_plong,
+            r"late-time bump-on-tail field energy mean \(``([^`]+)`` vs ``([^`]+)``\)",
+            parse(Float64, bot_gauge[:W_late_mean]), parse(Float64, bot_none[:W_late_mean]))
+        @test check_quoted_captures(
+            cmp_plong,
+            r"relative energy drift to ``([^`]+)``–``([^`]+)``",
+            mms_ed_lo, mms_ed_hi)
+        @test check_int_captures(
+            cmp_plong,
+            r"`outside_max = (\d+)`",
+            plong_max_int(plong, "moment_merge_split", :outside_max))
+        @test check_quoted_captures(
+            cmp_plong,
+            r"unremapped bump-on-tail saturation level \(``([^`]+)`` vs ``([^`]+)``\)",
+            parse(Float64, bot_mms[:W_late_mean]), parse(Float64, bot_none[:W_late_mean]))
+        @test check_quoted_captures(
+            cmp_plong,
+            r"runs in ``([^`]+)``–``([^`]+)`` s total remap time",
+            mms_t_lo, mms_t_hi)
+        @test check_quoted_captures(
+            cmp_plong,
+            r"larger momentum drift on `bump_on_tail` \(``([^`]+)`` vs ``([^`]+)``\)",
+            parse(Float64, bot_mms[:max_momentum_drift]),
+            parse(Float64, bot_none[:max_momentum_drift]))
+        @test check_quoted_captures(
+            cmp_plong,
+            r"sub-millisecond remap cost \(``([^`]+)``–``([^`]+)`` s\)",
+            gl_t_lo, gl_t_hi)
+        @test check_quoted_captures(
+            cmp_plong,
+            r"accumulates ``(\d+)\s*\\%``–``(\d+)\s*\\%`` relative energy drift",
+            100 * gl_ed_lo, 100 * gl_ed_hi)
+        @test check_quoted_captures(
+            cmp_plong,
+            r"\\overline\{W\}_\{\\mathrm\{late\}\} = ([^`]+)`` vs ``([^`]+)``\)",
+            parse(Float64, bot_gl[:W_late_mean]), parse(Float64, bot_none[:W_late_mean]))
+        @test check_quoted_captures(
+            cmp_plong,
+            r"accumulate ``(\d+)\s*\\%``–``(\d+)\s*\\%`` relative energy drift for `sliced` and ``(\d+)\s*\\%``–``(\d+)\s*\\%`` for `nonseparable`",
+            100 * sl_ed_lo, 100 * sl_ed_hi, 100 * ns_ed_lo, 100 * ns_ed_hi)
+        @test check_int_captures(
+            cmp_plong,
+            r"up to (\d+) and (\d+) markers outside",
+            plong_max_int(plong, "sliced", :outside_max),
+            plong_max_int(plong, "nonseparable", :outside_max))
     end
 
     @testset "docs/src/verification.md: exact suite counts, chapter order, Schur bound, quoting rule, and scripts" begin
@@ -637,7 +1055,9 @@ end
     end
 
     @testset "Cross-page hygiene, AST integrity, @ref, @cite, and relative links" begin
-        anchors = all_doc_anchors(CLOSING_DOCS)
+        doc_targets = all_doc_anchors_and_headings(CLOSING_DOCS)
+        anchors = doc_targets.anchors
+        headings = doc_targets.headings
         bib_keys = extract_bib_keys(read_lf(REFS_BIB))
 
         pedagogical_pages = (
@@ -660,13 +1080,8 @@ end
             @test !occursin("~/", txt)
             @test !occursin("/Users/", txt)
 
-            # Zero bare | inside table math
-            for line in split(txt, '\n')
-                startswith(line, '|') || continue
-                for m in eachmatch(r"``[^`\n]+``", line)
-                    @test !occursin('|', m.match)
-                end
-            end
+            # Zero bare | inside table math (including indented Markdown table lines)
+            @test isempty(table_math_pipe_violations(txt))
 
             # Whole-document Markdown AST integrity: intact tables and zero unparsed ``
             doc = Markdown.parse(txt)
@@ -679,19 +1094,21 @@ end
                 end
             end
 
-            # Every section (@ref slug) resolves to an existing (@id slug)
+            # Every @ref link (backticked symbol, explicit anchor/heading slug, or bare heading) resolves
             cleaned = strip_fenced_code(txt)
-            for m in eachmatch(r"\[[^\]]+\]\(@ref\s+([a-z0-9][a-z0-9-]*)\)", cleaned)
-                @test m.captures[1] in anchors
-            end
-
-            # Every backticked symbol (@ref) resolves to a documented binding
-            for m in eachmatch(r"\[`([^`]+)`\]\(@ref(?:\s+([^)]+))?\)", cleaned)
-                spec = m.captures[2] !== nothing ? strip(m.captures[2]) :
-                       strip(m.captures[1])
-                ok_def, ok_doc = binding_documented(spec)
-                @test ok_def
-                @test ok_doc
+            for m in eachmatch(r"\[([^\[\]]+)\]\(@ref(?:\s+([^)\n]+))?\)", cleaned)
+                label = replace(strip(m.captures[1]), r"\s+" => " ")
+                target = m.captures[2] === nothing ? nothing : strip(m.captures[2])
+                if startswith(label, '`') && endswith(label, '`')
+                    spec = target !== nothing ? target : strip(label, '`')
+                    ok_def, ok_doc = binding_documented(spec)
+                    @test ok_def
+                    @test ok_doc
+                elseif target !== nothing
+                    @test target in anchors || target in headings
+                else
+                    @test label in headings || label in anchors
+                end
             end
 
             # Every @cite key resolves in refs.bib

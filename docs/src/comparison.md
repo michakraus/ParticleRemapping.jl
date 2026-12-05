@@ -242,15 +242,16 @@ The table collects what binds first in ``3\text{D}3\text{V}``.
   guarantees for ``f_r`` remain open.
 - **Charge conservation versus hole filling.** [Charge-conserving reweighting](@ref projection-charge)
   preserves the pre-remap grid charge — including any charge deficit created by a sampling hole —
-  reducing the fill from ``0.93``–``0.94`` to ``0.70`` in the
+  reducing the fill from ``0.90``–``1.06`` to ``0.70``–``0.82`` across both hole locations and both
+  weight-dependent and non-separable maps in the
   [hole-filling experiment](@ref projection-hole-filling). Distinguishing a sampling defect from a
   physical density depression, and enforcing higher moments beyond grid charge, remain open.
 
 ### Solvers and stages
 
 - **Implicit midpoint solver for non-separable stages.** In the hole-filling benchmark
-  (`scripts/projection/hole_filling.jl`, ``N = 244`` markers), the fixed-point solver of the
-  [non-separable stages](@ref projection-nonseparable) hits its 50-iteration cap at the fitted
+  (`scripts/projection/hole_filling.jl`, ``N = 2280`` markers, `nL = 48`), the fixed-point solver of
+  the [non-separable stages](@ref projection-nonseparable) hits its 50-iteration cap at the fitted
   parameters, so one map application takes ``0.20`` to ``0.34`` s versus ``0.004`` to ``0.007`` s
   for separable kicks and drifts. Replacing fixed-point iteration with a Newton solver, splitting
   into more stages with smaller steps, or composing separable and non-separable stages may remove

@@ -77,8 +77,10 @@ stages, wrapped in a [`ShiftedRemap`](@ref). Replacing separable kicks and drift
 ``(x, v)`` stages avoids the opposite-velocity expansion inherent in separable kicks, allowing each
 stage to move markers diagonally toward the Moser targets within a five-iteration Gauss–Newton
 budget. At seed 0, the ensemble stays inside ``\lvert v \rvert \le 2.42`` with relative standard
-deviation ``1.04``; across the five stratified seeds, the tighter five-iteration budget causes 3 of
-5 seeds to leave the cell-count spread slightly above the input. The animation scales each stage's
+deviation ``1.04``; across seeds 0 to 4, 3 of 5 seeds fail under the five-iteration budget — 2 of 5
+seeds (seeds 1 and 2) fail `:evenness` with cell-count spread slightly above the input, while
+seed 4 reduces the cell-count spread yet fails `:outside` (1 marker outside ``V = 3``,
+``\max \lvert v \rvert = 3.15``) and `:fit`. The animation scales each stage's
 fitted spline parameters from zero to their final values, then executes the gauge step.
 
 ```@example basic
@@ -243,7 +245,8 @@ by exploiting the exact positive density along velocity rays; kick–drift proje
 and sliced redistribution (``0.984``) both move markers in ``(x, v)`` while keeping every marker
 within ``\lvert v \rvert \le 2.37`` on seed 0; gauge rezoning produces the tightest velocity bound
 (``2.22``) at fixed positions; and non-separable stages (``1.04``, ``\lvert v \rvert \le 2.42``)
-trade larger per-iteration expressivity against a smaller 5-iteration budget that leaves 3 of 5
-seeds above the evenness threshold. Precision, perturbation, and range-formatting conventions for
+trade larger per-iteration expressivity against a smaller 5-iteration budget on which 3 of 5 seeds
+fail (2 of 5 on `:evenness`, and seed 4 on `:outside` and `:fit` despite reducing cell-count
+spread). Precision, perturbation, and range-formatting conventions for
 all benchmark tables are consolidated in the
 [quoting and rounding rules](@ref verification-quoting-rule).

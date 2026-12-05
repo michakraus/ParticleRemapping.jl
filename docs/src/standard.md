@@ -504,7 +504,7 @@ Four structural conclusions emerge from these 17 runs:
    closed-loop symplectic `gauge` (max relative energy drift ``1.45 \cdot 10^{-4}`` to
    ``7.64 \cdot 10^{-4}``) and non-symplectic `moment_merge_split` (``1.50 \cdot 10^{-3}`` to
    ``3.77 \cdot 10^{-3}``) keep total energy close to the unremapped leapfrog baseline
-   (``5.09 \cdot 10^{-5}`` to ``8.27 \cdot 10^{-4}``) across all three instabilities.
+   (``5.09 \cdot 10^{-5}`` to ``8.27 \cdot 10^{-4}``) across all three cases.
 2. **Symplecticity without energy and charge constraints allows severe energy drift.** Both
    `sliced` (``1.76``–``3.25``, i.e. ``176 \%``–``325 \%``) and `nonseparable` (``3.06``–``17.9``,
    up to ``1791 \%``) inject large kinetic-energy and charge jumps at each remap, accumulating
