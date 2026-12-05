@@ -14,6 +14,7 @@ const TESTS = [
         "Foundations tutorial documentation" => "verification/foundations_docs.jl",
         "Projection tutorial documentation" => "verification/projection_docs.jl",
         "Redistribution tutorial documentation" => "verification/redistribution_docs.jl",
+        "Remapping tutorial documentation" => "verification/remapping_docs.jl",
         "Projection examples" => "projection_examples.jl",
         "Standard test set: cases" => "standard/cases.jl",
         "Standard test set: reference" => "standard/reference.jl",

@@ -656,6 +656,27 @@
   (`fd_jacobian(...; order = 4)`) explanation, and `K1`–`K4`, `K36`, and `K67`–`K72` pointers in
   `docs/src/verification/redistribution.md`. Added `test/verification/redistribution_docs.jl` under
   `"core"` in `test/runtests.jl`.
+- Rewrote the Gauge rezoning and canonical transport chapter (`docs/src/remapping/index.md`,
+  `gauge.md`, `transport.md`, `algorithm.md`, `examples.md`, `experiments.md`, `limitations.md`) as
+  a graduate-level tutorial and updated `docs/src/verification/remapping.md` while preserving all
+  23 `@id` anchors, both `<AlgorithmPlayer>` embeds, all 16 `<video>` tags, and all standard
+  benchmark invariants: documented the Jacobi-equilibrated dense SVD pseudo-inverse
+  (`pinv(D⁻¹ S D⁻¹; rtol = 1e-10)`), rank-deficient `G` handling, non-finite Schur and zero-scale
+  / empty-node `ArgumentError` guards, and exact `\max(1, \max|\alpha|)\kappa(S) 8\varepsilon`
+  Schur–KKT agreement factor across `gauge.md`, `algorithm.md`, and `limitations.md`; documented
+  `DensityTarget` (with a runnable non-separable example) alongside `SeparableMaxwellianTarget` and
+  removed the stale separable-only claims in `limitations.md`; fixed the formula typos
+  `a = J_+^{-1/2}` → `a = J^{-1/2}` in `examples.md` and
+  `J_\pm^f = J(X) / \sqrt{2\pi}` → `J_\pm^f = \pm J(X) / \sqrt{2\pi}` in `transport.md`; added
+  explicit derivations of the `\ell^1` merit directional derivative (`NocedalWright:2006`), the
+  exact `1/e` no-fold weight threshold (`Corless:1996`), and the `d`-dimensional spherical volume
+  Jacobian; added verified citations (`Low:1958`, `Kraus:2017gempic`, `HairerLubichWanner:2006`,
+  `NocedalWright:2006`, `Corless:1996`) and six graduate exercises; qualified the worst-case
+  `O(N \log N)` sort cost and removed the outdated `"A dynamical test"` open question in
+  `limitations.md`; removed bare `K`-codes and raw `test/*.jl` paths from tutorial pages and
+  documented `K9`, `K41`, `K42`, `DensityTarget` tests, and `:kkt`/`:schur` solver benchmarks in
+  `docs/src/verification/remapping.md`. Added `test/verification/remapping_docs.jl` under `"core"`
+  in `test/runtests.jl`.
 
 ### Removed
 
