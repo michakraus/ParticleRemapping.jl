@@ -149,6 +149,8 @@ end
     # non-finite inputs bypass scaling, N >= 2 mixed overflow keeps acc_lo unscaled,
     # overflowing pair differences cancel in acc_hi, and overflowing acc_lo carries into acc_hi
     @test ParticleRemapping.symplectic_2form([Inf, 0.0], [0.0, 1e-300]) === Inf
+    @test ParticleRemapping.symplectic_2form([1e-300, 0.0], [0.0, Inf]) === Inf
+    @test ParticleRemapping.symplectic_2form([0.0, 1e-300], [Inf, 0.0]) === -Inf
     @test isapprox(
         ParticleRemapping.symplectic_2form([1e200, 1e200, 1e200, 0.0],
             [1e200, 0.0, 1e200, 1e-220]), 1e-20; rtol = 8eps())
@@ -160,6 +162,17 @@ end
     @test ParticleRemapping.symplectic_2form(
         [1e308, 1e308, 1e308, 1e308, 0.0, 0.0, 0.0, 0.0],
         [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, -1.0, -1.0]) == 0.0
+    @test isapprox(
+        ParticleRemapping.symplectic_2form([1.5e308, 1.5e308, 1.0e308, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0, 1.0, -1.5]),
+        1.5e308; rtol = 8eps())
+    @test isapprox(
+        ParticleRemapping.symplectic_2form(
+            Float32[3.0e38, 3.0e38, 2.0e38, 0.0, 0.0, 0.0],
+            Float32[0.0, 0.0, 0.0, 1.0, 1.0, -1.5]),
+        3.0f38; rtol = 8eps(Float32))
+    @test ParticleRemapping.symplectic_2form([1.5e308, 1.5e308, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 1.0]) === Inf
 
     # Subnormal and huge ε in matrix_free_symplecticity_defect must not overflow inv(2ε)
     # At ε = floatmin(T)/8, 2ε is subnormal and inv(2ε) overflows to Inf, yet (fp - fm)/ε/2 stays accurate
