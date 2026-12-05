@@ -4,57 +4,87 @@
 CurrentModule = ParticleRemapping.Redistribution
 ```
 
-In this chapter the canonical map ``\psi`` is one symplectic step of an ensemble Hamiltonian
-``H_\theta(x, p)`` that couples the markers in pairs. The Hamiltonian is a linear combination of
-spline functions of the relative positions ``x_a - x_b`` and of the momenta. It is invariant under
-translations and permutations of the markers, so the step keeps the total momentum ``P``. Its
-parameters ``\theta`` solve a linear system, so that the step moves the markers onto relaxed,
-approximately equidistributed targets ``(\bar{x}_a, \bar{v}_a)``. The new weights come from a
-positive spline projection of the distribution, corrected by Karush–Kuhn–Tucker (KKT) conditions
-so that the total weight and the total momentum are exact. By the
-[factorisation lemma](@ref factorisation-lemma), the step followed by this
-[gauge step](@ref gauge-step) keeps ``\omega`` exactly for fixed parameters, and it keeps ``P``
-and the total weight exactly.
+In this chapter the canonical map ``\psi`` is one symplectic step of a translation- and
+permutation-invariant ensemble Hamiltonian ``H_\theta(x, p)`` that couples the markers in pairs.
+The Hamiltonian is a linear combination of tensor-product B-splines in the relative positions
+``x_a - x_b`` and the scaled momenta ``p_a / p_{\mathrm{scale}}``. Because ``H_\theta`` is
+invariant under rigid spatial translations and marker permutations, every symplectic step conserves
+the total momentum ``P = \sum_{a=1}^N p_a`` identically. Because ``H_\theta`` is linear in
+``\theta``, choosing the parameters so that one implicit midpoint or symplectic Euler step sends
+``(x, p)`` onto relaxed targets ``(\bar{x}, \bar{p})`` reduces to a single linear system. The
+target weights ``\bar{w}_a`` come from a positive phase-space B-spline projection corrected by
+Karush–Kuhn–Tucker (KKT) conditions so that discrete total mass and discrete total momentum match
+the incoming ensemble exactly. By the [factorisation lemma](@ref factorisation-lemma), the
+symplectic step followed by this [gauge step](@ref gauge-step) preserves the presymplectic form
+``\omega_N`` identically for frozen parameters while conserving ``P`` and ``\sum_a w_a``.
 
-A canonical map applied to each marker on its own moves a hole but does not shrink it
-([uncoupled maps](@ref uncoupled-maps)). The pairwise Hamiltonian is free of this obstruction
-because it couples the markers. The new weights depend on the projected density at the targets, so
-the [velocity–momentum fold](@ref velocity-momentum-fold) rules out a choice of ``\bar{p}_a``
-followed by a solve for ``\bar{v}_a``: the chapter specifies the targets in ``(\bar{x}, \bar{v})``
-and evaluates ``\bar{w}_a`` and ``\bar{p}_a = m \bar{w}_a \bar{v}_a`` forward. The parameters are
-computed from the markers, so the map is symplectic for their frozen values, in the open-loop
-reading of [two readings of symplecticity](@ref two-readings); the
-[closed-loop identity](@ref closed-loop-identity) states what a closed loop needs. The
-[Hamiltonian particle projection](@ref projection-index) also fits the parameters of a Hamiltonian
-to target points; here the Hamiltonian does not depend on the weights, and the parameters solve
-the linear system of one step. The [sliced redistribution](@ref sliced-overview) also couples the
-markers, by an explicit map without parameters.
+It is important to separate two distinct structural obstructions established in
+[Symplectic redistribution](@ref obstructions):
 
-The ``N`` markers have the positions ``x_a`` on the torus ``\mathbb{T}^d``, the velocities
-``v_a`` in the box ``\Omega_v = [-V_{\max}, V_{\max}]^d``, the weights ``w_a`` and the momenta
-``p_a = m w_a v_a``; ``z = (x, p) \in \mathbb{R}^{2 N d}`` is the packed state. Bars denote the
-targets and the redistributed markers, ``(\bar{x}_a, \bar{v}_a, \bar{w}_a)`` and ``\bar{p}_a``.
-Hats denote the end point of a step that does not reach the targets exactly. ``\theta`` are the
-``N_\theta`` parameters of the Hamiltonian, and ``p_{\mathrm{scale}}`` its momentum scale. The
-statements hold in ``d`` dimensions; the code implements ``d = 1``.
+- **Mean-field Liouville persistence still holds in ``(x, p)``.** As proved in
+  [uncoupled maps](@ref uncoupled-maps) and [one map for all markers](@ref one-map-for-all-markers),
+  even symmetric pairwise Hamiltonians are mean-field Hamiltonians: at fixed parameters ``\theta``,
+  each marker evolves under the same frozen single-marker Hamiltonian induced by the empirical
+  stage measure, so the canonical step still obeys Liouville hole persistence in ``(x, p)``.
+- **Pairwise coupling breaks translation-invariant decoupling.** An uncoupled
+  translation-invariant Hamiltonian ``\sum_a h(x_a, p_a)`` forces ``\nabla_x h \equiv 0`` and
+  cannot change any individual momentum ``p_a`` ([obstructions](@ref rd-obstructions)). Coupling
+  markers through ``x_a - x_b`` breaks this decoupling and allows non-trivial momentum exchange
+  while conserving ``P = \sum_a p_a``.
+- **Hole filling in ``(x, v)`` comes from the gauge step and stretching.** Changing marker weights
+  non-uniformly through the KKT spline weight step (the [gauge step](@ref gauge-step) at fixed
+  ``(x, p)``) alters ``(x, v)``-volumes, while the symplectic step stretches and reshapes phase
+  space. Because the weights depend on the projected density at the targets, the
+  [velocity–momentum fold](@ref velocity-momentum-fold) prevents prescribing ``\bar{p}_a`` and
+  solving backward for ``\bar{v}_a``; the construction therefore prescribes ``(\bar{x}_a, \bar{v}_a)``
+  and evaluates ``\bar{w}_a`` and ``\bar{p}_a = m \bar{w}_a \bar{v}_a`` forward.
+
+Because ``\theta`` is computed from the incoming ensemble, the map is symplectic in the open-loop
+sense (for frozen parameters) of [two readings of symplecticity](@ref two-readings); the
+[closed-loop identity](@ref closed-loop-identity) quantifies the exact defect when ``\theta =
+\Theta(z)`` varies with ``z``, and the [variational closure](@ref variational-closure) shows when
+a closed loop remains symplectic. Compared with [Hamiltonian particle projection](@ref projection-index),
+the Hamiltonian here is independent of the weights and its parameters solve a linear system rather
+than a nonlinear least-squares fit. Compared with [sliced redistribution](@ref sliced-overview),
+which couples markers through an explicit quantile-based map without parameters, this chapter uses
+an implicit Hamiltonian step in ``(x, p)``.
+
+### Notation
+
+Throughout this chapter, ``N`` markers have positions ``x_a`` (also written ``q_a`` in canonical
+pairs) on the periodic torus ``\Omega_x = \mathbb{T}^d``, velocities ``v_a`` in the velocity box
+``\Omega_v = [-V_{\max}, V_{\max}]^d``, positive weights ``w_a > 0``, mass ``m > 0``, and
+canonical momenta ``p_a = m w_a v_a`` under the projection map ``\Pi(x, v, w) = (x, m w v)``. The
+packed canonical state is ``z = (x, p) \in \mathbb{R}^{2 N d}``, bars denote targets and
+redistributed states ``(\bar{x}_a, \bar{v}_a, \bar{w}_a)`` with ``\bar{p}_a = m \bar{w}_a
+\bar{v}_a``, and hats ``(\hat{x}, \hat{p})`` denote the end point of a forward step that reaches
+the targets only approximately. The parameter vector ``\theta \in \mathbb{R}^{N_\theta}`` enters
+``H_\theta`` linearly, and ``p_{\mathrm{scale}}`` normalises the momentum spline basis. All
+mathematical propositions are stated in ``d`` dimensions; the package implements ``d = 1``.
 
 ## The algorithm step by step
 
-The figures follow the steps on the 16 markers of the standard example below
-([`algorithm_svg`](@ref ParticleRemapping.algorithm_svg)). The markers are coloured and sized by
-weight; open circles are the relaxed targets.
+The schematic and interactive player below trace the five steps on the 16 clustered markers of
+[`redistribution_example`](@ref) ([`algorithm_svg`](@ref ParticleRemapping.algorithm_svg)). Markers
+are coloured and sized by weight, and open circles mark the relaxed targets.
 
-1. **Project.** Project the markers onto a tensor-product B-spline basis, periodic in ``x`` and
-   clamped in ``v``, by the positive lumped projection (panel 1, the dashed lines are the knots).
-2. **Relax.** A few damped steps of repulsive gradient descent move the points ``(x_a, v_a)`` to
-   targets ``(\bar{x}_a, \bar{v}_a)`` (panel 2, arrows from the markers to their targets).
-3. **Weigh.** The weighted KKT projection gives the target weights
-   ``\bar{w}_a = \Delta\bar{\Omega}_a f_h^{\mathrm{KKT}}(\bar{x}_a, \bar{v}_a)``, which keep the
-   discrete mass and momentum (panel 3 draws the targets with these weights).
-4. **Step.** One linear solve gives the parameters of a pairwise spline Hamiltonian whose
-   symplectic step moves ``(x, p)`` to ``(\bar{x}, \bar{p})``; at the old weights the end point
-   lies on the targets in ``(x, p)`` but not in ``(x, v)`` (panel 4).
-5. **Gauge step.** The end point gets the weights ``\bar{w}_a`` at fixed ``(x, p)`` (panel 5).
+1. **Project.** Deposit the markers onto a tensor-product B-spline basis on
+   ``\Omega = \Omega_x \times \Omega_v``, periodic in ``x`` and clamped in ``v``, via the strictly
+   positive lumped-mass projection (panel 1; dashed lines show the spline knots).
+2. **Relax.** Advance ``(x_a, v_a)`` by a few damped steps of repulsive gradient relaxation inside
+   a soft velocity wall to obtain approximately equidistributed targets ``(\bar{x}_a, \bar{v}_a)``
+   (panel 2; arrows connect each marker to its target).
+3. **Weigh.** Evaluate the relative-``L^2`` KKT spline projection at the targets using local
+   number-density volumes ``\Delta\bar{\Omega}_a`` to obtain positive weights
+   ``\bar{w}_a = \Delta\bar{\Omega}_a f_h^{\mathrm{KKT}}(\bar{x}_a, \bar{v}_a)`` that conserve
+   discrete mass and momentum exactly (panel 3).
+4. **Step.** Solve the scaled linear system ``(S G)\theta = S(\bar{z} - z)`` for the parameters of
+   a pairwise spline Hamiltonian and take one symplectic step (implicit midpoint or symplectic
+   Euler) from ``(x, p)`` to ``(\bar{x}, \bar{p})`` at fixed weights (panel 4; markers match the
+   targets in ``(x, p)``, not yet in ``(x, v)``).
+5. **Gauge step.** Assign the target weights ``\bar{w}_a`` at fixed canonical coordinates
+   ``(\bar{x}, \bar{p})`` so that ``\bar{v}_a = \bar{p}_a / (m \bar{w}_a)`` moves onto the
+   targets in ``(x, v)`` (panel 5).
 
 ```@example rd-steps
 using ParticleRemapping
@@ -69,8 +99,8 @@ import spline from './algorithm-spline.json'
 </script>
 ```
 
-The player runs through steps 1, 2, 4 and 5 automatically (step 3 moves no marker); pause it or
-step back and forward through them:
+The player steps through stages 1, 2, 4, and 5 automatically (stage 3 updates only the target
+weights without moving markers); use the controls to pause or step manually:
 
 ```@raw html
 <AlgorithmPlayer :player="spline" />
@@ -80,19 +110,19 @@ step back and forward through them:
 steps.panels
 ```
 
-The [algorithm](@ref rd-algorithm) page gives the steps with the functions of the package.
+See the [Algorithm](@ref rd-algorithm) page for complete equations and parameter defaults.
 
 ## Example
 
-The standard example is the verification set-up [`redistribution_example`](@ref): ``4 \times 4``
-markers at the cell centres of a lattice on ``[0, 2\pi) \times [-2.4, 2.4]``, weighted by
-``w = \Delta x \Delta v f_0`` with ``f_0 = (1 + 0.45 \cos x) e^{-v^2/2} / (2\pi \sqrt{2\pi})``,
-mass ``m = 1.5``, and clustered by 60 leapfrog steps of length ``0.05`` in the static force
-``1.4 \sin(x - 0.5) + 0.8 \sin 2x``. [`SplineRedistribution`](@ref) with its defaults
-redistributes them by one implicit midpoint step. The figure shows the markers before and after
-the remap, coloured and sized by weight, with the relaxed targets as open circles. The page
-[One example, every method](@ref basic-spline) remaps the basic example of the standard test set
-at 16 markers, the largest size at which the construction passes on it.
+The reference test case is [`redistribution_example`](@ref): ``4 \times 4`` markers initialised at
+the cell centres of a uniform lattice on ``[0, 2\pi) \times [-2.4, 2.4]``, weighted by
+``w_a = \Delta x \Delta v \, f_0(x_a, v_a)`` with
+``f_0(x, v) = (1 + 0.45 \cos x) e^{-v^2 / 2} / (2\pi \sqrt{2\pi})`` and mass ``m = 1.5``, then
+clustered by 60 leapfrog steps (``\Delta t = 0.05``) in the static force
+``1.4 \sin(x - 0.5) + 0.8 \sin(2x)``. Calling [`SplineRedistribution`](@ref) with its defaults
+redistributes the ensemble in one implicit midpoint step. For the corresponding run on the standard
+wave benchmark at 16 markers — the largest ladder size on which the construction passes — see
+[One example, every method](@ref basic-spline).
 
 ```@example rd-index
 using ParticleRemapping, CairoMakie
@@ -105,19 +135,18 @@ plot_remap(ex.markers, res.markers; targets = targets, period = (0, ex.Lx),
     titles = ("(a) before: clustered markers", "(b) after: redistributed markers"))
 ```
 
-The stages of the remap: the markers before; the same markers with the relaxed targets, at which
-the KKT weights are computed; the end point of the symplectic step at the old weights,
-``v = p / (m w)``, which lies on the targets in ``(x, p)`` but not in ``(x, v)``; and the markers
-after the gauge step, which assigns the KKT weights at fixed ``(x, p)``
-([`remap_states`](@ref ParticleRemapping.remap_states)):
+Inspecting the intermediate states ([`remap_states`](@ref ParticleRemapping.remap_states))
+separates the canonical step from the gauge step: after the implicit midpoint step at old weights,
+``v_a = \bar{p}_a / (m w_a)`` does not yet lie on the target velocities, whereas the gauge step
+restores ``\bar{v}_a = \bar{p}_a / (m \bar{w}_a)`` at fixed ``(\bar{x}_a, \bar{p}_a)``.
 
 ```@example rd-index
 plot_stages(remap_states(method, ex.markers, res); targets = targets, period = (0, ex.Lx))
 ```
 
-The animation follows the symplectic step in pseudo-time, ``\Psi^{\theta}_{s\tau}(z)`` for
-``s \in [0, 1]`` at the old weights ([`pseudotime_path`](@ref)), and then the gauge step
-([`remap_frames`](@ref ParticleRemapping.remap_frames)):
+Following the implicit midpoint flow along artificial pseudo-time ``\Psi^{\theta}_{s\tau}(z)`` for
+``s \in [0, 1]`` ([`pseudotime_path`](@ref)) and then applying the gauge step
+([`remap_frames`](@ref ParticleRemapping.remap_frames)) animates the complete transformation:
 
 ```@example rd-index
 animate_stages("redistribution-stages.mp4", remap_frames(method, ex.markers, res);
@@ -129,69 +158,57 @@ nothing # hide
 <video src="./redistribution-stages.mp4" controls loop muted playsinline style="width:100%"></video>
 ```
 
-The changes of the conserved quantities
-([`conservation_report`](@ref ParticleRemapping.conservation_report)), and the scaled distance of
-the end point of the step from the targets:
+Finally, [`conservation_report`](@ref ParticleRemapping.conservation_report) confirms exact total
+weight and total momentum conservation alongside the scaled target residual:
 
 ```@example rd-index
 (conservation_report(ex.markers, res.markers)..., target_error = res.info.target_error)
 ```
 
-The total weight and the total momentum are kept to round-off. The kinetic energy is not a
-constraint of the construction and changes by ``0.1323`` of ``1.0812``
-(`scripts/redistribution/failure_cases.jl`). The [verification set-up](@ref rd-setup) gives the
-example in more detail and shows where the relaxation fails; [hole filling](@ref rd-holes) shows
-where the symplectic step fails.
+Total weight and total momentum are conserved to floating-point round-off. Kinetic energy is not
+constrained by the KKT projection and shifts by ``0.1323`` out of ``1.0812``. The
+[verification set-up](@ref rd-setup) examines this example, substeps, and relaxation scaling in
+detail; [hole filling](@ref rd-holes) analyses a larger hole-filling case where the single-step
+Newton solve fails to converge.
 
 ## The pages of this chapter
 
-- [Positive, moment-compatible spline projection](@ref rd-projection): the ``L^2`` projection
-  keeps mass and momentum but overshoots to negative values in sparse regions; the de-clustering
-  relaxation gives the targets; the weighted KKT projection gives positive weights with the exact
-  discrete mass and momentum that the parameter solver needs.
-- [Symmetric ensemble Hamiltonians](@ref rd-hamiltonians): uncoupled Hamiltonians cannot exchange
-  momentum while they keep the total momentum, and the subtraction of the mean force breaks
-  symplecticity; the pairwise, Fourier-moment and centroid-frame Hamiltonians are invariant under
-  permutations and translations.
-- [Symplectic step and parameter solver](@ref rd-solver): for ``H_\theta = \sum_k \theta_k
-  \Psi_k``, one step of the implicit midpoint or the symplectic Euler method gives a linear system
-  for ``\theta`` on the ``(2 N d - d)``-dimensional subspace of zero net momentum; the forward
-  Newton solve reaches the identity-connected branch when
-  ``\tfrac{\tau}{2} \| \mathbb{J} \nabla^2 H_\theta \| < 1``; caustics, substeps and the coarse
-  basis.
-- [Closed loops](@ref rd-closed-loop): the [closed-loop identity](@ref closed-loop-identity)
-  evaluated on the parameter maps of this chapter, the fixed-grid rule, the closed-loop cotangent
-  lifts and the two closed loops of the verification.
-- [Algorithm](@ref rd-algorithm): the five steps of [`SplineRedistribution`](@ref), from the
-  positive projection to the gauge step.
-- [Numerical experiments](@ref rd-experiments): the standard experiments, which every
-  construction runs.
-- [The verification set-up](@ref rd-setup): the standard example in detail, the schemes and
-  substeps, and the relaxation outside the verification set-up (K2).
-- [Hole filling](@ref rd-holes): on a marker set with a hole, the symplectic step misses its
-  targets and `remap` does not report it (K3).
-- [Properties, limitations and higher dimensions](@ref rd-limitations-page): what the map keeps,
-  what it cannot do, the known issues, the open questions, and the cost in 3d3v.
-- [Library: Redistribution](@ref rd-library): the functions of the module.
+- [Positive, moment-compatible spline projection](@ref rd-projection): why the Galerkin ``L^2``
+  spline projection loses positivity, how Marsden's identity and Greville abscissae guarantee
+  moment reproduction, and how the relative-``L^2`` weighted KKT projection yields positive,
+  moment-compatible target weights.
+- [Symmetric ensemble Hamiltonians](@ref rd-hamiltonians): why uncoupled Hamiltonians and
+  mean-force subtraction fail, and how pairwise periodic-spline, collective ``O(N)``
+  Fourier-moment, and centroid-frame Hamiltonians enforce translation and permutation symmetry.
+- [Symplectic step and parameter solver](@ref rd-solver): linearity of the inverse parameter
+  problem on the zero-net-momentum subspace ``\mathcal{M}_0``, Banach contraction of the
+  implicit-midpoint fixed-point operator ``T`` in the spectral norm, Cayley-transform
+  symplecticity, substeps, caustics, and the coarse-basis regime.
+- [Closed loops](@ref rd-closed-loop): the closed-loop symplecticity defect for state-dependent
+  parameters, the fixed-grid obstruction, repulsive cotangent-lift modes, and variational closure.
+- [Algorithm](@ref rd-algorithm): full step-by-step equations and parameter defaults of
+  [`SplineRedistribution`](@ref).
+- [Numerical experiments](@ref rd-experiments): results on the standard benchmark suite.
+- [The verification set-up](@ref rd-setup): detailed breakdown of the 16-marker example, scheme
+  and substep comparisons, and relaxation failure when the marker count increases.
+- [Hole filling](@ref rd-holes): single-step caustic and non-convergence on the 244-marker
+  elliptic-hole lattice.
+- [Properties, limitations and higher dimensions](@ref rd-limitations-page): summary of conserved
+  quantities, structural limitations, open questions, and 3D-3V complexity analysis.
+- [Library: Redistribution](@ref rd-library): API reference for `ParticleRemapping.Redistribution`.
 
 ## The code
 
-The module `ParticleRemapping.Redistribution` implements the construction for ``d = 1``, with
-positions on ``[0, 2\pi)`` and velocities in ``[-3.5, 3.5]`` by default. The method type
-[`SplineRedistribution`](@ref) implements [`remap`](@ref ParticleRemapping.remap),
-[`remap_states`](@ref ParticleRemapping.remap_states) and
-[`remap_frames`](@ref ParticleRemapping.remap_frames); its keywords set the spline basis, the
-relaxation, the Hamiltonian basis, the scheme and the substeps. The building blocks are public:
-the projections ([`l2_spline_projection`](@ref), [`kkt_spline_projection`](@ref)), the
-relaxation ([`declustering_relaxation`](@ref)), the Hamiltonians
-([`PairwiseSplineHamiltonian`](@ref), [`FourierMomentHamiltonian`](@ref),
-[`CentroidFrameHamiltonian`](@ref)), the parameter solve and the step
-([`solve_redistribution_parameters`](@ref), [`forward_redistribution_step`](@ref)) and the
-closed loops ([`closed_loop_defect`](@ref)).
-
-The script `scripts/redistribution/verify_symplectic_redistribution.jl` checks every statement of
-the note and prints its numbers; `scripts/redistribution/failure_cases.jl` prints the numbers of
-the [verification set-up](@ref rd-setup), of [hole filling](@ref rd-holes) and of the
-[limitations](@ref rd-limitations-page); `scripts/redistribution/make_figures.jl` writes the
-figures and the animations to `results/redistribution/`. The
-[verification](@ref rd-verification) lists every test file and script of the chapter.
+`ParticleRemapping.Redistribution` implements the method in 1D-1V on ``[0, 2\pi) \times
+[-3.5, 3.5]`` by default. [`SplineRedistribution`](@ref) implements
+[`remap`](@ref ParticleRemapping.remap), [`remap_states`](@ref ParticleRemapping.remap_states),
+and [`remap_frames`](@ref ParticleRemapping.remap_frames). Every building block is exported:
+[`l2_spline_projection`](@ref), [`lumped_spline_projection`](@ref),
+[`kkt_spline_projection`](@ref), [`kkt_redistribution_weights`](@ref),
+[`declustering_relaxation`](@ref), [`PairwiseSplineHamiltonian`](@ref),
+[`FourierMomentHamiltonian`](@ref), [`CentroidFrameHamiltonian`](@ref),
+[`solve_redistribution_parameters`](@ref), [`forward_redistribution_step`](@ref),
+[`redistribution_substeps`](@ref), and [`closed_loop_defect`](@ref). Reproducibility scripts,
+verification bounds, and tracked implementation issues are consolidated in
+[Verification: spline-projection redistribution](@ref rd-verification) and
+[Known issues](@ref verification-known-issues).
