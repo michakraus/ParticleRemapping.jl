@@ -12,6 +12,7 @@ const TESTS = [
         "SVG pictures" => "common/svg.jl",
         "Notes and bibliography sync" => "verification/notes_sync.jl",
         "Foundations tutorial documentation" => "verification/foundations_docs.jl",
+        "Remapping tutorial documentation" => "verification/remapping_docs.jl",
         "Projection examples" => "projection_examples.jl",
         "Standard test set: cases" => "standard/cases.jl",
         "Standard test set: reference" => "standard/reference.jl",

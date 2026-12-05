@@ -4,28 +4,33 @@
 CurrentModule = ParticleRemapping.Remapping
 ```
 
-The gauge rezoning uses the [gauge step](@ref gauge-step) alone, the factorisation with
-``\psi = \mathrm{id}``. It moves no marker in ``(x, p)``; it redistributes the velocities along
-their rays and lets the weights follow.
+Gauge rezoning isolates the [gauge step](@ref gauge-step) in the
+[factorisation lemma](@ref factorisation-lemma) by setting the canonical map to the identity,
+``\psi = \mathrm{id}``. In the variational particle-in-cell framework
+[Low:1958, Kraus:2017gempic](@cite), holding every marker's canonical coordinates ``(x_a, p_a)``
+fixed guarantees exact symplecticity and exact discrete current conservation while leaving one
+positive scalar stretch ``\lambda_a`` per marker free to redistribute velocities along their rays.
 
 ## The map and its exact properties
 
-Write ``\lambda_a = e^{\mu_a}``, and keep the momentum as the primary variable:
+Parametrise each positive stretch as ``\lambda_a = e^{\mu_a}`` with ``\mu_a \in \mathbb{R}`` and
+keep the canonical momentum ``p_a = m w_a v_a`` as the primary variable:
 
 ```math
 X_a = x_a , \qquad P_a = p_a , \qquad W_a = w_a \, e^{-\mu_a} , \qquad
 V_a = \frac{p_a}{m W_a} = e^{\mu_a} v_a .
 ```
 
-Each marker moves along its velocity ray at a fixed position. A marker with ``v_a = 0`` does not
-move, and no marker changes the sign of its velocity. A stretch ``\mu_a > 0`` speeds the marker up
-and lightens it; ``\mu_a < 0`` slows it down and makes it heavier.
+Each marker moves along its velocity ray at fixed position ``x_a``. A marker with ``v_a = 0``
+remains stationary, and no marker crosses ``v = 0``. A positive log-stretch ``\mu_a > 0`` speeds
+the marker up and reduces its weight; ``\mu_a < 0`` slows it down and increases its weight.
 
-!!! info "Proposition (exact properties of the rezoning)"
-    For every choice of ``\mu \in \mathbb{R}^N``, also when ``\mu`` depends on the whole ensemble,
-    the rezoning map has the following properties.
+!!! info "Proposition (exact properties of gauge rezoning)"
+    For every choice of ``\mu \in \mathbb{R}^N``, including stretches that depend on the entire
+    ensemble, the rezoning map has the following properties.
 
-    1. It preserves ``\omega_N``, and it leaves every ``x_a`` and ``p_a`` unchanged.
+    1. It preserves the presymplectic form ``\omega_N`` and leaves every ``x_a`` and ``p_a``
+       unchanged.
     2. It leaves the grid current ``j_i = (q/m) \sum_a p_a S_i(x_a)`` and the total momentum
        ``\sum_a p_a`` unchanged.
     3. For every test function ``\varphi(x, v)``,
@@ -38,18 +43,18 @@ and lightens it; ``\mu_a < 0`` slows it down and makes it heavier.
        \mathcal{M}_i^{(k)}[W, V] - \mathcal{M}_i^{(k)}[w, v]
        = \sum_a w_a \, S_i(x_a) \, v_a^k \big( e^{(k-1) \mu_a} - 1 \big) =: c_i^{(k)}(\mu) ,
        ```
-       so the first moment, ``k = 1``, does not change for any ``\mu``.
+       so the first moment ``k = 1`` is invariant for every ``\mu``.
 
 !!! details "Proof"
     (1) is the [factorisation lemma](@ref factorisation-lemma) with ``\psi = \mathrm{id}``.
-    (2) follows from (1), since ``\mathcal{M}_i^{(1)} = \frac{1}{m} \sum_a p_a S_i(x_a)`` depends
-    only on ``x`` and ``p``. (3): insert ``X_a = x_a``, ``V_a = e^{\mu_a} v_a`` and
-    ``W_a = w_a e^{-\mu_a}`` into the first sum. (4): take ``\varphi = S_i(x) \, v^k`` in (3);
-    then ``e^{-\mu_a} S_i(x_a) (e^{\mu_a} v_a)^k - S_i(x_a) v_a^k
-    = S_i(x_a) v_a^k (e^{(k-1)\mu_a} - 1)``. For ``k = 1`` the bracket is ``e^0 - 1 = 0``.
+    (2) follows from (1) because ``\mathcal{M}_i^{(1)} = \frac{1}{m} \sum_a p_a S_i(x_a)`` depends
+    only on ``x`` and ``p``. (3) substitutes ``X_a = x_a``, ``V_a = e^{\mu_a} v_a``, and
+    ``W_a = w_a e^{-\mu_a}`` into the first sum. (4) sets ``\varphi(x, v) = S_i(x) \, v^k`` in (3),
+    giving ``e^{-\mu_a} S_i(x_a) (e^{\mu_a} v_a)^k - S_i(x_a) v_a^k
+    = S_i(x_a) v_a^k (e^{(k-1)\mu_a} - 1)``. When ``k = 1`` the exponential factor is ``e^0 - 1 = 0``.
 
-The change of the moments is [`gauge_constraints`](@ref). For random stretches the current is
-kept to round-off and the other moments change by ``c^{(k)}``:
+The moment-change map is [`gauge_constraints`](@ref). For arbitrary stretches, the grid current is
+preserved to round-off while all other moments change by ``c^{(k)}(\mu)``:
 
 ```@example gauge
 using ParticleRemapping, LinearAlgebra, Random
@@ -67,41 +72,41 @@ c, G = gauge_constraints(prob, μ)
 
 ## Constraints
 
-The zeroth and second moments are not automatic. Consider the constraints
+While the grid current (``k = 1``) is conserved automatically, the zeroth and second moments are not.
+Imposing the nonlinear equality constraints
 
 ```math
 \begin{aligned}
 c_i^{(0)}(\mu) &= \sum_a w_a S_i(x_a) \big( e^{-\mu_a} - 1 \big) = 0 , \\
 c_i^{(2)}(\mu) &= \sum_a w_a S_i(x_a) \, v_a^2 \big( e^{\mu_a} - 1 \big) = 0 ,
 \end{aligned}
-\qquad i = 1, \dots, N_g .
+\qquad i = 1, \dots, N_g ,
 ```
 
-Their consequences, step by step:
+has three immediate physical consequences:
 
-1. ``c_i^{(0)} = 0`` for all ``i`` means ``\rho_i`` does not change. The potential ``\phi_h`` solves
-   the discrete Poisson equation with right-hand side ``\rho``, so ``\phi_h``, ``E_h`` and
-   ``U(\rho)`` do not change either.
-2. ``c_i^{(2)} = 0`` for all ``i`` means that each local kinetic energy
-   ``\frac{m}{2} \mathcal{M}_i^{(2)}`` does not change. Summing over ``i`` with
-   ``\sum_i S_i = 1``, the total kinetic energy
-   ``\frac{m}{2} \sum_a w_a v_a^2 = \frac{m}{2} \sum_i \mathcal{M}_i^{(2)}`` does not change.
-3. By the form of the Hamiltonian, ``H = \frac{m}{2} \sum_a w_a v_a^2 + U(\rho)``, its value is
-   then the same before and after the remap. The kinetic energy of each marker changes,
-   ``P_a^2 / (2 m W_a) = e^{\mu_a} p_a^2 / (2 m w_a)``; only the sums over the support of each
-   shape function are fixed.
+1. ``c_i^{(0)} = 0`` for all ``i`` keeps the nodal charge density ``\rho_i`` exact. Because the
+   electrostatic potential ``\phi_h`` solves the discrete Poisson equation with right-hand side
+   ``\rho``, the potential ``\phi_h``, the electric field ``E_h``, and the field energy
+   ``U(\rho)`` remain unchanged.
+2. ``c_i^{(2)} = 0`` for all ``i`` preserves every nodal kinetic energy
+   ``\frac{m}{2} \mathcal{M}_i^{(2)}``. Summing over ``i`` via the partition of unity
+   ``\sum_i S_i(x) = 1`` preserves the total kinetic energy
+   ``\frac{m}{2} \sum_a w_a v_a^2 = \frac{m}{2} \sum_i \mathcal{M}_i^{(2)}``.
+3. Consequently, the total Hamiltonian ``H = \frac{m}{2} \sum_a w_a v_a^2 + U(\rho)`` has the exact
+   same value before and after rezoning. Individual marker energies change by
+   ``P_a^2 / (2 m W_a) = e^{\mu_a} p_a^2 / (2 m w_a)``; only the sums weighted by each nodal shape
+   function remain invariant.
 
-Further moments, for example ``k = 3`` (heat flux), can be added to the constraint set. Let
-``\mathcal{K} \subset \{0, 2, 3, \dots\}`` be the set of constrained moments; ``k = 1`` never
-needs a constraint. The represented density ``f`` is preserved only through these moments: the
-higher velocity moments change, by the identity (3) of the proposition.
+Higher moments—for instance heat flux ``k = 3``—enter identically via an index set
+``\mathcal{K} \subset \{0, 2, 3, \dots\}``; ``k = 1`` is never included because it is already
+satisfied. Moments outside ``\mathcal{K}`` are unconstrained and change according to identity (3).
 
 ## Targets
 
-The aim is an even spread of the velocities. Group the markers by cell
-``C_c = [x_c, x_{c+1})`` and by the sign ``s`` of the velocity ([`velocity_groups`](@ref)). In a
-group with ``n \ge 3`` markers, sort the speeds, ``|v_{(1)}| \le \dots \le |v_{(n)}|``, and assign
-the equispaced targets
+To relieve velocity clustering, group markers by spatial cell ``C_c = [x_c, x_{c+1})`` and by the
+sign ``s = \operatorname{sgn}(v)`` ([`velocity_groups`](@ref)). In any group with ``n \ge 3``
+markers, sort the speeds ``|v_{(1)}| \le \dots \le |v_{(n)}|`` and set equispaced target speeds
 
 ```math
 |V^*_{(r)}| = |v_{(1)}| + \frac{r - 1}{n - 1} \big( |v_{(n)}| - |v_{(1)}| \big) ,
@@ -109,12 +114,13 @@ the equispaced targets
 \mu^*_{(r)} = \ln \frac{|V^*_{(r)}|}{|v_{(r)}|} , \qquad r = 1, \dots, n .
 ```
 
-The assignment keeps the order of the speeds and the range of each group: the slowest and the
-fastest marker keep their speed, ``\mu^*_{(1)} = \mu^*_{(n)} = 0``. Markers in groups with fewer
-than three members get ``\mu^* = 0``. Other targets, for example quantiles of a smoothed estimate
-of ``f``, fit into the same framework. The targets are [`gauge_targets`](@ref).
+These default targets ([`gauge_targets`](@ref)) preserve the speed ordering and range of each group:
+the slowest and fastest markers carry ``\mu^*_{(1)} = \mu^*_{(n)} = 0``. Groups with fewer than
+three markers receive ``\mu^* = 0``. Alternative targets—such as matched velocities from
+[current-quantile matching](@ref remap-matching)—enter the exact same optimisation problem.
 
-The targets themselves generally violate the constraints. The remap therefore solves
+Because unconstrained targets generally violate the moment constraints, gauge rezoning solves the
+equality-constrained nonlinear programme [NocedalWright:2006](@cite)
 
 ```math
 \min_{\mu \in \mathbb{R}^N} \;
@@ -123,33 +129,35 @@ J(\mu) = \sum_{a=1}^{N} \frac{w_a}{2 s^2} \big( \mu_a - \mu_a^* \big)^2
 c_i^{(k)}(\mu) = 0 , \quad i = 1, \dots, N_g , \; k \in \mathcal{K} .
 ```
 
-The logarithmic variable ``\mu_a`` keeps ``\lambda_a`` positive. The factor ``w_a`` weighs a heavy
-marker's deviation more, and it makes the stationarity condition below free of the weight scale.
-The parameter ``s`` only scales the multipliers, because the objective has no other term. The
-problem is a [`GaugeRezoningProblem`](@ref), its objective [`gauge_objective`](@ref).
+The logarithmic variable ``\mu_a`` enforces ``\lambda_a > 0`` automatically. Weighting the
+quadratic penalty by ``w_a`` penalises deviations of heavy markers more strongly and makes the
+stationarity equation below invariant under a uniform rescaling of all weights. The scalar ``s > 0``
+only rescales the Lagrange multipliers. The problem structure is [`GaugeRezoningProblem`](@ref) and
+its objective is [`gauge_objective`](@ref).
 
 ## Optimality conditions
 
-Each constraint is a sum of single-marker terms, so its derivative with respect to ``\mu_a`` has
-one term:
+Because each constraint sums single-marker contributions, the constraint Jacobian ``\mathsf{G}`` has
+entries
 
 ```math
 \mathsf{G}_{(k,i), a} := \frac{\partial c_i^{(k)}}{\partial \mu_a}
 = (k - 1) \, w_a \, S_i(x_a) \, v_a^k \, e^{(k-1)\mu_a} .
 ```
 
-A column of ``\mathsf{G}`` has at most ``2 |\mathcal{K}|`` non-zero entries, from the two nodes of
-the marker's cell. With multipliers ``\alpha_i^{(k)}`` the Lagrangian is
+Each column of ``\mathsf{G}`` contains at most ``2 |\mathcal{K}|`` non-zeros, corresponding to the
+two grid nodes of the cell holding ``x_a``. Introducing Lagrange multipliers ``\alpha_i^{(k)}``,
+the Lagrangian is
 ``\mathcal{L}(\mu, \alpha) = J(\mu) + \sum_{i, k} \alpha_i^{(k)} c_i^{(k)}(\mu)``. Define the
-multipliers interpolated to the markers,
+multipliers interpolated to marker ``a``,
 
 ```math
 A_a^{(k)} = \sum_i \alpha_i^{(k)} S_i(x_a) ,
 ```
 
-which by the form of the hat functions involves the two nodes of the marker's cell. Then
-``\sum_{i} \alpha_i^{(k)} \mathsf{G}_{(k,i), a} = (k - 1) w_a A_a^{(k)} v_a^k e^{(k-1)\mu_a}``,
-and the stationarity conditions decouple marker by marker:
+which sums over the two nodes of marker ``a``'s cell. Then
+``\sum_i \alpha_i^{(k)} \mathsf{G}_{(k,i), a} = (k - 1) w_a A_a^{(k)} v_a^k e^{(k-1)\mu_a}``, so
+first-order stationarity decouples marker by marker:
 
 ```math
 \frac{\partial \mathcal{L}}{\partial \mu_a}
@@ -157,7 +165,8 @@ and the stationarity conditions decouple marker by marker:
 + \sum_{k \in \mathcal{K}} (k - 1) \, A_a^{(k)} \, v_a^k \, e^{(k-1) \mu_a} \Big] = 0 .
 ```
 
-Differentiating once more, the Hessian of the Lagrangian with respect to ``\mu`` is diagonal,
+Differentiating once more reveals that the Hessian of the Lagrangian with respect to ``\mu`` is
+strictly diagonal:
 
 ```math
 H_a = \frac{\partial^2 \mathcal{L}}{\partial \mu_a^2}
@@ -166,100 +175,142 @@ e^{(k-1) \mu_a} \Big] ,
 \qquad \frac{\partial^2 \mathcal{L}}{\partial \mu_a \partial \mu_b} = 0 \quad (a \neq b) .
 ```
 
-For ``\mathcal{K} = \{0, 2\}`` these read
+For the standard pair ``\mathcal{K} = \{0, 2\}``, these simplify to
 
 ```math
 \frac{\mu_a - \mu_a^*}{s^2} = A_a^{(0)} e^{-\mu_a} - A_a^{(2)} v_a^2 e^{\mu_a} , \qquad
 \frac{H_a}{w_a} = \frac{1}{s^2} + A_a^{(0)} e^{-\mu_a} + A_a^{(2)} v_a^2 e^{\mu_a} .
 ```
 
-The multipliers act as local forces on the log-stretches. A negative ``A^{(0)}`` pushes ``\mu_a``
-down, which makes the marker heavier and raises the local charge; a negative ``A^{(2)}`` pushes
-``\mu_a`` up, which raises the local kinetic energy. The stationarity is
-[`gauge_stationarity`](@ref), the diagonal Hessian [`gauge_hessian`](@ref); the tests compare both
-with automatic differentiation of the Lagrangian (`test/remapping/gauge.jl`).
+The interpolated multipliers act as local restoring forces: a negative ``A^{(0)}`` drives ``\mu_a``
+downward, increasing marker weights to raise nodal charge; a negative ``A^{(2)}`` drives ``\mu_a``
+upward, speeding markers up to raise nodal kinetic energy. Stationarity and the diagonal Hessian
+are computed by [`gauge_stationarity`](@ref) and [`gauge_hessian`](@ref) and verified against
+automatic differentiation ([verification](@ref remap-verification)).
 
-!!! info "Proposition (second-order condition)"
-    Let ``(\mu, \alpha)`` satisfy the stationarity conditions and the constraints, and let
-    ``\mathsf{G}`` have full row rank. If ``H_a > 0`` for every marker, then ``\mu`` is a strict
-    local minimiser of the constrained problem.
+!!! info "Proposition (second-order sufficient condition)"
+    Let ``(\mu, \alpha)`` satisfy first-order stationarity ``\nabla_\mu \mathcal{L}(\mu, \alpha) = 0``
+    and feasibility ``c(\mu) = 0``, and suppose ``\mathsf{G}`` has full row rank. If ``H_a > 0``
+    for every marker ``a``, then ``\mu`` is a strict local minimiser of the constrained problem.
 
 !!! details "Proof"
-    A positive diagonal Hessian is positive definite on every subspace, in particular on
-    ``\ker \mathsf{G}``, and the second-order sufficient condition holds.
+    When every diagonal entry ``H_a > 0``, the diagonal Hessian ``\operatorname{diag}(H)`` is
+    positive definite on ``\mathbb{R}^N`` and hence on the tangent space ``\ker \mathsf{G}``. By
+    the second-order sufficient optimality theorem [NocedalWright:2006](@cite), ``\mu`` is a strict
+    local minimiser.
 
-The converse holds in practice. Suppose ``H_b < 0`` for one marker ``b``. The direction
-``d = e_b + \delta``, where ``\delta`` is the minimum-norm solution of
-``\mathsf{G}_{\cdot, \neq b} \, \delta = - \mathsf{G}_{\cdot, b}`` supported on the other markers,
-lies in ``\ker \mathsf{G}``, and ``d^T H d = H_b + \sum_{a \neq b} H_a \delta_a^2``. With ``n``
-markers on the nodes of marker ``b``, the entries of ``\delta`` are of order ``n^{-1}``, so
-``\sum_a H_a \delta_a^2`` is of order ``n^{-1} \max_a H_a``, and the stationary point is a saddle
-once ``H_b < 0`` is larger in size than that. One marker can trade its stretch against the many
-others of its nodes.
+In practice the converse also governs the solver. Suppose ``H_b < 0`` at a single marker ``b``. The
+feasible tangent direction ``d = e_b + \delta``, where ``\delta`` is the minimum-norm solution of
+``\mathsf{G}_{\cdot, \neq b} \, \delta = -\mathsf{G}_{\cdot, b}`` supported on the remaining
+markers, satisfies ``d \in \ker \mathsf{G}`` and
+``d^\top H d = H_b + \sum_{a \neq b} H_a \delta_a^2``. With ``n`` markers sharing the nodes of
+marker ``b``, ``\delta_a = O(n^{-1})`` and ``\sum_{a \neq b} H_a \delta_a^2 = O(n^{-1}\max_a H_a)``.
+Once ``H_b < 0`` exceeds this ``O(n^{-1})`` margin, ``d^\top H d < 0`` and the stationary point is a
+saddle: one marker can trade its stretch against the many others sharing its nodes.
 
 ## The Newton step
 
-The stationary points solve the nonlinear system ``\nabla_\mu \mathcal{L}(\mu, \alpha) = 0``,
-``c(\mu) = 0``. Newton's method linearises it at the current ``(\mu, \alpha)``, with the unknowns
-``\Delta \mu`` and ``\alpha^+ = \alpha + \Delta \alpha``:
+Newton's method linearises the KKT system ``\nabla_\mu \mathcal{L}(\mu, \alpha) = 0``,
+``c(\mu) = 0`` at the current iterate ``(\mu, \alpha)`` in terms of the primal step ``\Delta\mu``
+and the updated multipliers ``\alpha^+ = \alpha + \Delta\alpha``:
 
 ```math
 \begin{aligned}
 \nabla_\mu \mathcal{L}(\mu + \Delta\mu, \alpha + \Delta\alpha)
-&\approx \nabla J(\mu) + \mathsf{G}^T \alpha + \operatorname{diag}(H) \, \Delta\mu
-+ \mathsf{G}^T \Delta\alpha \\
-&= \nabla J(\mu) + \operatorname{diag}(H) \, \Delta\mu + \mathsf{G}^T \alpha^+ , \\
+&\approx \nabla J(\mu) + \mathsf{G}^\top \alpha + \operatorname{diag}(H) \, \Delta\mu
++ \mathsf{G}^\top \Delta\alpha \\
+&= \nabla J(\mu) + \operatorname{diag}(H) \, \Delta\mu + \mathsf{G}^\top \alpha^+ , \\
 c(\mu + \Delta\mu) &\approx c(\mu) + \mathsf{G} \, \Delta\mu .
 \end{aligned}
 ```
 
-Setting both to zero gives the Karush–Kuhn–Tucker (KKT) system
+Setting both linearisations to zero produces the sparse saddle-point KKT system of dimension
+``N + |\mathcal{K}| N_g`` ([`gauge_kkt_matrix`](@ref)):
 
 ```math
-\begin{pmatrix} \operatorname{diag}(H) & \mathsf{G}^T \\ \mathsf{G} & 0 \end{pmatrix}
+\begin{pmatrix} \operatorname{diag}(H) & \mathsf{G}^\top \\ \mathsf{G} & 0 \end{pmatrix}
 \begin{pmatrix} \Delta \mu \\ \alpha^+ \end{pmatrix}
 = - \begin{pmatrix} \nabla J(\mu) \\ c(\mu) \end{pmatrix} ,
-\qquad \nabla J(\mu)_a = \frac{w_a}{s^2} ( \mu_a - \mu^*_a ) ,
+\qquad \nabla J(\mu)_a = \frac{w_a}{s^2} ( \mu_a - \mu^*_a ) .
 ```
 
-a sparse linear system of size ``N + |\mathcal{K}| N_g`` ([`gauge_kkt_matrix`](@ref)). Because the
-Hessian is diagonal, the first block row can be solved for the stretches,
+Because ``\operatorname{diag}(H)`` is diagonal, the first block row eliminates ``\Delta\mu``
+explicitly marker by marker,
 
 ```math
-\Delta \mu = - \operatorname{diag}(H)^{-1} \big( \nabla J + \mathsf{G}^T \alpha^+ \big) , \qquad
+\Delta \mu = - \operatorname{diag}(H)^{-1} \big( \nabla J + \mathsf{G}^\top \alpha^+ \big) , \qquad
 \Delta \mu_a = - \frac{w_a}{H_a} \Big[ \frac{\mu_a - \mu^*_a}{s^2}
 + \sum_{k \in \mathcal{K}} (k - 1) A_a^{(k),+} v_a^k e^{(k-1)\mu_a} \Big] ,
 ```
 
-and inserting this into the second block row gives the Schur-complement system for the
-multipliers alone,
+leaving the condensed Schur-complement system of size ``|\mathcal{K}| N_g`` for ``\alpha^+`` alone:
 
 ```math
-\mathsf{G} \operatorname{diag}(H)^{-1} \mathsf{G}^T \, \alpha^+
-= c(\mu) - \mathsf{G} \operatorname{diag}(H)^{-1} \nabla J(\mu) .
+S \, \alpha^+ = c(\mu) - \mathsf{G} \operatorname{diag}(H)^{-1} \nabla J(\mu) ,
+\qquad S := \mathsf{G} \operatorname{diag}(H)^{-1} \mathsf{G}^\top .
 ```
 
-Its matrix ([`gauge_schur_matrix`](@ref)) has size ``|\mathcal{K}| N_g`` and the entries
+The Schur complement ([`gauge_schur_matrix`](@ref)) has entries
 
 ```math
-\big( \mathsf{G} \operatorname{diag}(H)^{-1} \mathsf{G}^T \big)_{(k,i),(l,j)}
+S_{(k,i),(l,j)}
 = \sum_a \frac{(k - 1)(l - 1) \, w_a^2 \, S_i(x_a) S_j(x_a) \, v_a^{k + l} \,
 e^{(k + l - 2)\mu_a}}{H_a} ,
 ```
 
-which vanish unless the nodes ``i`` and ``j`` share a cell, ``|i - j| \le 1`` modulo ``N_g``. The
-matrix is therefore periodic block-tridiagonal with blocks of size ``|\mathcal{K}|``. It is
-symmetric, and positive definite when every ``H_a > 0`` and ``\mathsf{G}`` has full row rank.
-Assembling it costs ``O(N)`` operations, and a periodic block-tridiagonal solve costs
-``O(N_g)``; the step for ``\Delta\mu`` is then explicit per marker. Both solves are
-[`gauge_newton_step`](@ref), with `solver = :schur` or `solver = :kkt`; the package factorises
-the Schur complement as a dense matrix, at the cost ``O((|\mathcal{K}| N_g)^3)``
-([known issue K9](@ref remapping-known-issues)).
+which vanish unless nodes ``i`` and ``j`` share a cell (``|i - j| \le 1`` modulo ``N_g``). Thus
+``S`` is symmetric and periodic block-tridiagonal with blocks of size ``|\mathcal{K}|``, and it is
+positive definite whenever every ``H_a > 0`` and ``\mathsf{G}`` has full row rank. Assembling ``S``
+costs ``O(|\mathcal{K}|^2 N)`` operations, and a specialised periodic block-tridiagonal solver
+would cost ``O(|\mathcal{K}|^3 N_g)``.
 
-The structure shows on 40 markers on 8 nodes, sorted by position: the KKT matrix has the
-diagonal block ``\operatorname{diag}(H)`` and the sparse blocks ``\mathsf{G}``, ``\mathsf{G}^T``;
-the Schur complement couples each node with its two neighbours, periodically, in blocks of size
-``|\mathcal{K}| = 2`` (rows ``(k, i)`` ordered by ``k`` first).
+### Jacobi-equilibrated pseudo-inverse solve and guards
+
+When markers cluster on grid nodes or share identical speeds, the constraint Jacobian ``\mathsf{G}``
+can become rank-deficient even though every node has non-zero constraint scale. Moreover, moments
+of different order ``k`` carry different physical units, so unscaled singular-value truncation would
+depend on units. To handle rank-deficient ``\mathsf{G}`` in a unit-invariant manner,
+[`gauge_newton_step`](@ref) with the default `solver = :schur` forms the diagonal Jacobi
+equilibration matrix
+
+```math
+D = \operatorname{diag}\!\big(\mathsf{G} \, |H|^{-1} \, \mathsf{G}^\top\big)^{1/2}
+```
+
+(replacing any exact zero diagonal entry of ``D`` by ``1``; when every ``H_a > 0``, ``D`` equals
+``\operatorname{diag}(S)^{1/2}``, while using ``|H|^{-1}`` prevents cancellation if any ``H_a < 0``)
+and computes the minimum-norm equilibrated pseudo-inverse step via a dense singular-value
+decomposition,
+
+```math
+\alpha^+ = D^{-1} \, \operatorname{pinv}\!\big(D^{-1} S D^{-1};\, \text{rtol} = 10^{-10}\big) \,
+D^{-1} \big( c(\mu) - \mathsf{G} \operatorname{diag}(H)^{-1} \nabla J(\mu) \big) ,
+```
+
+followed by ``\Delta\mu = -\operatorname{diag}(H)^{-1}(\nabla J + \mathsf{G}^\top \alpha^+)``.
+Singular values of ``D^{-1} S D^{-1}`` at or below ``10^{-10}`` of the largest are treated as zero;
+rescaling any constraint row of ``\mathsf{G}`` and ``c`` by a positive constant leaves ``\Delta\mu``
+unchanged up to round-off. Because the package computes `pinv` on a dense matrix, this solve costs
+``O((|\mathcal{K}| N_g)^3)`` operations; solver benchmarks, precision caveats, and sparse
+alternatives are recorded in [Verification](@ref remap-verification) and
+[Known issues](@ref verification-known-issues). Selecting `solver = :kkt` solves the full sparse KKT
+system directly.
+
+Two `ArgumentError` guards protect the Newton iteration from silent non-finite arithmetic:
+
+- **Non-finite Schur matrix:** [`gauge_newton_step`](@ref) (`solver = :schur`) throws an
+  `ArgumentError` if ``S`` contains any `Inf` or `NaN` entry (for example from non-finite ``\mathsf{G}``,
+  overflow, or zero curvature).
+- **Zero-scale / empty-node constraint:** before iteration ``0``, [`gauge_newton`](@ref) checks the
+  constraint scales ``\sigma_{i,k} = \mathcal{M}_i^{(k)}[w, |v|]`` and throws an `ArgumentError`
+  naming the first constraint ``(k, i)`` with ``\sigma_{i,k} = 0`` (such as an empty grid node with
+  no reaching markers, or a node where every reaching marker has ``v_a = 0`` for ``k = 2``), whose
+  scaled residual would otherwise be ``0/0``.
+
+The sparsity structure appears clearly on 40 position-sorted markers on 8 nodes: the KKT matrix
+combines the diagonal block ``\operatorname{diag}(H)`` with the two-node-per-marker blocks
+``\mathsf{G}`` and ``\mathsf{G}^\top``, while the Schur complement couples each node periodically
+to its two nearest neighbours in blocks of size ``|\mathcal{K}| = 2`` (rows ordered by ``k`` first):
 
 ```@example gauge
 using CairoMakie
@@ -270,95 +321,181 @@ sprob = GaugeRezoningProblem(small.method, sorted)
 plot_kkt_structure(sprob, zeros(length(sorted)), zeros(16))
 ```
 
-A full Newton step can overshoot. Measure progress by the ``\ell^1`` merit function
-([`gauge_merit`](@ref))
+### Exact ``\ell^1`` merit function and descent proof
+
+A full Newton step can overshoot on the nonlinear exponential constraints. Globalisation monitors
+the scaled ``\ell^1`` exact penalty merit function ([`gauge_merit`](@ref);
+[NocedalWright:2006](@cite), Chapter 18)
 
 ```math
-\Psi_\nu(\mu) = J(\mu) + \nu \sum_{i, k} \frac{| c_i^{(k)}(\mu) |}{\mathcal{M}_i^{(k)}[w, |v|]} ,
-\qquad \nu \ge 2 \max_{i,k} \big| \alpha^{+}_{(k,i)} \, \mathcal{M}_i^{(k)}[w, |v|] \big| ,
+\Psi_\nu(\mu) = J(\mu) + \nu \sum_{i, k} \frac{| c_i^{(k)}(\mu) |}{\sigma_{i,k}} ,
+\qquad \sigma_{i,k} := \mathcal{M}_i^{(k)}[w, |v|] > 0 .
 ```
 
-in which each constraint is scaled by the corresponding moment of ``|v|``. For this ``\nu`` the
-KKT direction is a descent direction of ``\Psi_\nu``, and the step length
-``t \in \{1, \frac12, \frac14, \dots\}`` is the first one with
-``\Psi_\nu(\mu + t \Delta\mu) \le \Psi_\nu(\mu)``.
+!!! info "Proposition (descent of the ``\ell^1`` merit function)"
+    Let ``(\Delta\mu, \alpha^+)`` solve the KKT system at ``\mu`` with ``H_a > 0`` for all ``a``
+    and ``(\Delta\mu, c(\mu)) \neq 0``. If the penalty parameter satisfies
+    ```math
+    \nu > \max_{i, k} \big| \alpha^+_{(k,i)} \, \sigma_{i,k} \big| ,
+    ```
+    then the one-sided directional derivative of ``\Psi_\nu`` along ``\Delta\mu`` is strictly
+    negative:
+    ```math
+    D\Psi_\nu(\mu)[\Delta\mu]
+    \le - \sum_{a=1}^{N} H_a (\Delta\mu_a)^2
+    - \sum_{i,k} \Big( \nu - \big|\alpha^+_{(k,i)} \sigma_{i,k}\big| \Big)
+      \frac{|c_i^{(k)}(\mu)|}{\sigma_{i,k}} < 0 .
+    ```
+
+!!! details "Proof"
+    By the second KKT block row, ``\mathsf{G} \Delta\mu = -c(\mu)``. Expanding each constraint
+    along ``\mu + t \Delta\mu`` for ``t \in (0, 1]`` gives
+    ```math
+    c_i^{(k)}(\mu + t \Delta\mu) = c_i^{(k)}(\mu) + t (\mathsf{G}\Delta\mu)_{(k,i)} + O(t^2)
+    = (1 - t) c_i^{(k)}(\mu) + O(t^2) .
+    ```
+    Taking absolute values and dividing by ``t`` as ``t \to 0^+`` shows that the right-hand
+    directional derivative of ``|c_i^{(k)}(\mu + t\Delta\mu)|`` is ``-|c_i^{(k)}(\mu)|`` (this
+    holds both when ``c_i^{(k)}(\mu) \neq 0`` and when ``c_i^{(k)}(\mu) = 0``, since ``O(t^2)/t \to 0``).
+    Therefore
+    ```math
+    D\Psi_\nu(\mu)[\Delta\mu]
+    = \nabla J(\mu)^\top \Delta\mu - \nu \sum_{i,k} \frac{|c_i^{(k)}(\mu)|}{\sigma_{i,k}} .
+    ```
+    From the first KKT block row, ``\nabla J(\mu) = -\operatorname{diag}(H)\Delta\mu - \mathsf{G}^\top \alpha^+``.
+    Taking the inner product with ``\Delta\mu`` and applying ``\mathsf{G}\Delta\mu = -c(\mu)`` yields
+    ```math
+    \nabla J(\mu)^\top \Delta\mu
+    = -\Delta\mu^\top \operatorname{diag}(H)\Delta\mu - (\alpha^+)^\top (\mathsf{G}\Delta\mu)
+    = -\sum_{a=1}^{N} H_a (\Delta\mu_a)^2 + \sum_{i,k} \alpha^+_{(k,i)} c_i^{(k)}(\mu) .
+    ```
+    Bounding ``\alpha^+_{(k,i)} c_i^{(k)}(\mu) \le |\alpha^+_{(k,i)} \sigma_{i,k}| \,
+    |c_i^{(k)}(\mu)| / \sigma_{i,k}`` gives
+    ```math
+    D\Psi_\nu(\mu)[\Delta\mu]
+    \le -\sum_{a=1}^{N} H_a (\Delta\mu_a)^2
+    - \sum_{i,k} \Big(\nu - |\alpha^+_{(k,i)} \sigma_{i,k}|\Big)
+      \frac{|c_i^{(k)}(\mu)|}{\sigma_{i,k}} .
+    ```
+    Because every ``H_a > 0`` and ``\nu > \max_{i,k} |\alpha^+_{(k,i)} \sigma_{i,k}|``, both sums
+    are non-negative, and at least one is strictly positive whenever ``(\Delta\mu, c(\mu)) \neq 0``.
+
+In [`gauge_newton`](@ref), the penalty parameter is updated monotonically via
+``\nu \leftarrow \max\big(\nu,\, 2 \max_{i,k} |\alpha^+_{(k,i)} \sigma_{i,k}|\big)``, guaranteeing
+a strict margin above the threshold. Backtracking selects the first step length
+``t \in \{1, \tfrac12, \tfrac14, \dots\}`` satisfying ``\Psi_\nu(\mu + t\Delta\mu) \le \Psi_\nu(\mu)``
+down to the backtracking floor ``t > 10^{-10}``. If backtracking reaches ``t \le 10^{-10}``, the
+full step ``t = 1`` is accepted only when the scaled constraint residual is already below
+``10^{-10}`` (avoiding floating-point stalling close to convergence); otherwise the Newton call
+reports failure so the outer homotopy halves ``\Delta\tau``.
 
 ## [Worked example: one constraint in closed form](@id remap-charge-example)
 
 !!! info "Example (charge constraint at one node)"
-    Take ``n = 4`` markers on the support of one node with ``S = 1`` for all of them (equivalently,
-    a single global charge constraint), ``\mathcal{K} = \{0\}`` and ``s = 1``. The data and
-    targets are
+    Take ``n = 4`` markers on the support of a single node with ``S = 1`` for all markers
+    (equivalently, one global charge constraint), ``\mathcal{K} = \{0\}``, and ``s = 1``. The
+    initial data and equispaced targets are
 
-    | marker ``a``                       | 1     | 2        | 3        | 4     |
-    |:-----------------------------------|:------|:---------|:---------|:------|
-    | ``v_a``                            | 0.5   | 0.6      | 1.4      | 3.0   |
-    | ``w_a``                            | 0.1   | 0.4      | 0.4      | 0.1   |
-    | ``V^*_a`` (equispaced targets)     | 0.5   | 1.3333   | 2.1667   | 3.0   |
-    | ``\mu^*_a = \ln (V^*_a / v_a)``    | 0     | 0.7985   | 0.4367   | 0     |
+    | marker ``a``                    | 1     | 2        | 3        | 4     |
+    |:--------------------------------|:------|:---------|:---------|:------|
+    | ``v_a``                         | 0.5   | 0.6      | 1.4      | 3.0   |
+    | ``w_a``                         | 0.1   | 0.4      | 0.4      | 0.1   |
+    | ``V^*_a`` (equispaced targets)  | 0.5   | 1.3333   | 2.1667   | 3.0   |
+    | ``\mu^*_a = \ln (V^*_a / v_a)`` | 0     | 0.7985   | 0.4367   | 0     |
 
-    At the targets the charge is ``\sum_a w_a e^{-\mu^*_a} = 0.6385`` instead of ``1``: the two
-    middle markers are sped up and therefore lightened.
+    At the unconstrained targets the total charge drops to ``\sum_a w_a e^{-\mu^*_a} = 0.6385``
+    instead of ``1`` because the two heavy interior markers are sped up and therefore lightened.
 
-**Stationarity in closed form.** With one multiplier ``A = A^{(0)}``, the stationarity for
-``\mathcal{K} = \{0\}`` is ``(\mu_a - \mu^*_a)/s^2 = A e^{-\mu_a}``. Put
-``u_a = \mu_a - \mu^*_a``; then ``u_a e^{u_a} = s^2 A \, e^{-\mu^*_a} =: z_a``, so
+**Stationarity in closed form.** With one multiplier ``A = A^{(0)}``, stationarity for
+``\mathcal{K} = \{0\}`` reads ``(\mu_a - \mu^*_a)/s^2 = A e^{-\mu_a}``. Setting
+``u_a = \mu_a - \mu^*_a`` yields ``u_a e^{u_a} = s^2 A \, e^{-\mu^*_a} =: z_a``, which is inverted
+by the principal branch ``W_0`` of the Lambert ``W`` function [Corless:1996](@cite)
+([`lambert_w0`](@ref)), the inverse of ``u \mapsto u e^u`` on ``[-1, \infty)`` defined for
+``z_a \ge -1/e``:
 
 ```math
-\mu_a(A) = \mu^*_a + W_0\big( s^2 A \, e^{-\mu^*_a} \big) ,
+\mu_a(A) = \mu^*_a + W_0\big( s^2 A \, e^{-\mu^*_a} \big) .
 ```
 
-where ``W_0`` is the principal branch of the Lambert function ([`lambert_w0`](@ref)), the inverse
-of ``u \mapsto u e^u`` on ``[-1, \infty)``. It is real for ``z_a \ge -1/e``.
-
-**Second-order condition.** With ``A e^{-\mu_a} = u_a / s^2`` from stationarity,
+**Second-order condition.** Substituting ``A e^{-\mu_a} = u_a / s^2`` from stationarity gives
 
 ```math
 \frac{H_a}{w_a} = \frac{1}{s^2} + A e^{-\mu_a} = \frac{1 + W_0(z_a)}{s^2} ,
 ```
 
-which is positive exactly on the principal branch, ``z_a > -1/e``, and zero at the branch point
-``z_a = -1/e``, where ``W_0 = -1``. The other real branch, ``W_{-1} < -1``, gives saddles.
+which is strictly positive on the principal branch ``z_a > -1/e`` and vanishes at the branch point
+``z_a = -1/e``, where ``W_0(-1/e) = -1``. The second real branch ``W_{-1} < -1`` [Corless:1996](@cite)
+gives ``H_a < 0`` and corresponds to saddle points.
 
-**The multiplier.** Since ``W_0`` increases, ``\mu_a(A)`` increases with ``A``, so the constraint
-``c^{(0)}(A) = \sum_a w_a ( e^{-\mu_a(A)} - 1 )`` decreases strictly. As ``A \to \infty`` it tends
-to ``- \sum_a w_a < 0``. The principal branch of every marker requires
-``A \ge A_{\lim} = - e^{\min_a \mu^*_a} / (s^2 e)``. Hence a minimiser exists if and only if
-``c^{(0)}(A_{\lim}) \ge 0``, and then it is unique: the root of ``c^{(0)}``, found by bisection.
-Using ``e^{-\mu_a} = W_0(z_a) / (s^2 A)``, the equation for ``A`` can also be written as
-``\sum_a w_a W_0(s^2 A e^{-\mu^*_a}) = s^2 A \sum_a w_a``.
+**Existence and uniqueness of the multiplier.** Because ``W_0`` is strictly increasing,
+``\mu_a(A)`` increases strictly with ``A`` and the charge residual
+``c^{(0)}(A) = \sum_a w_a ( e^{-\mu_a(A)} - 1 )`` decreases strictly, tending to ``-\sum_a w_a < 0``
+as ``A \to \infty``. Keeping every marker on the principal branch requires
+``A \ge A_{\lim} = - e^{\min_a \mu^*_a} / (s^2 e)``. A minimiser therefore exists if and only if
+``c^{(0)}(A_{\lim}) \ge 0``, and when it exists it is unique—the unique root of ``c^{(0)}``, found
+by bisection. Using ``e^{-\mu_a} = W_0(z_a) / (s^2 A)``, the root condition can equivalently be
+written ``\sum_a w_a W_0(s^2 A e^{-\mu^*_a}) = s^2 A \sum_a w_a``.
 
-**Result.** The root is ``A = -0.35537``, close to ``A_{\lim} = -1/e = -0.36788``. The remap is
+**Result.** Bisection yields ``A = -0.35537``, close to ``A_{\lim} = -1/e = -0.36788``:
 
-| marker ``a``                | 1        | 2       | 3       | 4        |
-|:----------------------------|:---------|:--------|:--------|:---------|
-| ``\mu_a``                   | −0.7595  | 0.6043  | 0.1222  | −0.7595  |
-| ``\lambda_a = e^{\mu_a}``   | 0.4679   | 1.8300  | 1.1300  | 0.4679   |
-| ``V_a``                     | 0.2339   | 1.0980  | 1.5820  | 1.4037   |
-| ``W_a``                     | 0.2137   | 0.2186  | 0.3540  | 0.2137   |
-| ``H_a / w_a``               | 0.2405   | 0.8058  | 0.6855  | 0.2405   |
+| marker ``a``              | 1        | 2       | 3       | 4        |
+|:--------------------------|:---------|:--------|:--------|:---------|
+| ``\mu_a``                 | −0.7595  | 0.6043  | 0.1222  | −0.7595  |
+| ``\lambda_a = e^{\mu_a}`` | 0.4679   | 1.8300  | 1.1300  | 0.4679   |
+| ``V_a``                   | 0.2339   | 1.0980  | 1.5820  | 1.4037   |
+| ``W_a``                   | 0.2137   | 0.2186  | 0.3540  | 0.2137   |
+| ``H_a / w_a``             | 0.2405   | 0.8058  | 0.6855  | 0.2405   |
 
-The charge is ``\sum_a W_a = 1`` to round-off. The two light end markers, whose targets are
-``\mu^* = 0``, pay for the constraint: they slow down and become heavier, because the objective
-weighs their deviation by their small weight. The kinetic energy is not constrained here and falls
-from ``\sum_a w_a v_a^2 = 1.8530`` to ``\sum_a W_a V_a^2 = 1.5823``. The fast end marker even
-falls behind marker 3, so a single constraint with few markers need not keep the order of the
-speeds.
+The charge ``\sum_a W_a = 1`` holds to round-off. The two light end markers, whose targets are
+``\mu^* = 0``, absorb the charge deficit by slowing down and gaining weight because the quadratic
+objective penalises their deviation by their small weight. Unconstrained kinetic energy drops from
+``\sum_a w_a v_a^2 = 1.8530`` to ``\sum_a W_a V_a^2 = 1.5823``, and marker 4 slows below marker 3,
+showing that a single constraint with few markers need not preserve speed ordering.
 
-**The fold.** Scale the targets, ``\mu^* \to \beta \mu^*``. As ``\beta`` grows, the root ``A``
-approaches ``A_{\lim}``, and ``H_a/w_a \to 0`` for the end markers. The branch ends at
-``\beta_f = 1.3205``, where ``A = A_{\lim}`` and the end markers sit at the branch point,
-``\mu_1 = \mu_4 = -1``. For ``\beta > \beta_f`` no stationary point with ``H_a > 0`` exists. This
-is the mechanism that stops the homotopy of the algorithm. A fold needs the end markers
-(``\mu^* = 0``) to be light enough: with ``w = (0.3, 0.2, 0.4, 0.1)`` there is no fold for any
-target scale.
+**The fold and the exact ``1/e`` no-fold weight threshold.** Scale the targets by ``\beta > 0``,
+replacing ``\mu^*`` with ``\beta \mu^*``. Assume non-negative targets ``\mu^*_a \ge 0`` whose
+minimum ``0`` is attained on the set of end markers ``E = \{a : \mu^*_a = 0\}`` with combined
+weight ``w_{\mathrm{end}} = \sum_{a \in E} w_a``, while interior markers ``a \notin E`` have
+``\mu^*_a > 0``. Then ``A_{\lim} = -1/(s^2 e)`` is independent of ``\beta``. Evaluating each term
+at ``A = A_{\lim}``:
 
-The same reduction works for the energy constraint alone: the stationarity for
-``\mathcal{K} = \{2\}`` gives ``\mu_a = \mu^*_a - W_0\big( s^2 A^{(2)} v_a^2 e^{\mu^*_a} \big)``.
+- For every end marker ``a \in E``, ``z_a = -1/e`` gives ``W_0(-1/e) = -1``, so
+  ``\mu_a(A_{\lim}) = -1`` and ``e^{-\mu_a(A_{\lim})} = e``.
+- For every interior marker ``a \notin E``, writing ``u_a = \beta \mu^*_a > 0`` gives
+  ``z_a = -e^{-1 - u_a} \in (-1/e, 0)``. Using the Lambert derivative identity
+  ``W_0'(z) = W_0(z) / (z (1 + W_0(z)))`` [Corless:1996](@cite),
+  ```math
+  \frac{\mathrm{d}}{\mathrm{d}u_a}\Big( u_a + W_0(-e^{-1-u_a}) \Big)
+  = 1 - \frac{W_0(z_a)}{1 + W_0(z_a)}
+  = \frac{1}{1 + W_0(z_a)} > 0 ,
+  ```
+  so ``\mu_a(A_{\lim})`` increases strictly with ``\beta`` toward ``+\infty`` as ``\beta \to \infty``
+  (since ``z_a \to 0^-`` and ``W_0(z_a) \to 0``), and hence ``e^{-\mu_a(A_{\lim})} \to 0``.
 
-The example is [`charge_constraint_example`](@ref), its stationary point
-[`charge_stationary_point`](@ref), the fold [`charge_fold`](@ref). Every number above is checked in
-`test/remapping/gauge_examples.jl` and printed by `scripts/remapping/worked_examples.jl`:
+Consequently, ``c^{(0)}(A_{\lim})`` decreases strictly with ``\beta`` from
+``(e - 1)\sum_a w_a > 0`` at ``\beta = 0`` down to the exact asymptotic limit
+
+```math
+\lim_{\beta \to \infty} c^{(0)}(A_{\lim}) = e \, w_{\mathrm{end}} - \sum_a w_a .
+```
+
+This yields a sharp criterion for the existence of a fold:
+
+- If ``w_{\mathrm{end}} / \sum_a w_a < 1/e \approx 0.3679``, the limit is strictly negative, so
+  ``c^{(0)}(A_{\lim})`` crosses zero at a unique finite fold scale ``\beta_f > 0`` where the end
+  markers hit the Lambert branch point ``\mu_a = -1`` and ``H_a / w_a = 0``; for ``\beta > \beta_f``
+  no stationary point with ``H_a > 0`` exists. In our example ``w_{\mathrm{end}} / \sum_a w_a = 0.2 < 1/e``,
+  producing the fold at ``\beta_f = 1.3205`` with ``\mu_1 = \mu_4 = -1``.
+- If ``w_{\mathrm{end}} / \sum_a w_a \ge 1/e \approx 0.3679``, then ``c^{(0)}(A_{\lim}) > 0`` for
+  every finite ``\beta > 0`` and **no fold occurs at any target scale**. For instance, with
+  ``w = (0.3, 0.2, 0.4, 0.1)``, ``w_{\mathrm{end}} / \sum_a w_a = 0.4 \ge 1/e`` and
+  ``\lim_{\beta \to \infty} c^{(0)}(A_{\lim}) = 0.4 e - 1 \approx 0.0873 > 0``.
+
+The same Lambert-``W`` reduction applies to a pure kinetic-energy constraint ``\mathcal{K} = \{2\}``:
+stationarity gives ``\mu_a = \mu^*_a - W_0\big( s^2 A^{(2)} v_a^2 e^{\mu^*_a} \big)``.
+
+The example is implemented by [`charge_constraint_example`](@ref), [`charge_stationary_point`](@ref),
+and [`charge_fold`](@ref) ([verification](@ref remap-verification)):
 
 ```@example gauge
 ex1 = charge_constraint_example()
@@ -372,13 +509,13 @@ s1 = charge_stationary_point(ex1)
 plot_charge_example(ex1)
 ```
 
-*The charge-constraint example. (a) Speeds before, at the targets and after the constrained
-remap; the marker area is proportional to the weight. (b) The constraint ``c^{(0)}(A)`` for three
-target scales ``\beta``; the dashed line is ``A_{\lim} = -1/e``. For ``\beta > \beta_f`` the curve
-has no root. (c) The curvatures ``H_a/w_a`` as functions of ``\beta``; they vanish for the end
-markers at the fold ``\beta_f = 1.3205``.*
+*The charge-constraint example. (a) Speeds before, at the targets, and after the constrained remap;
+marker area is proportional to weight. (b) The constraint ``c^{(0)}(A)`` for three target scales
+``\beta``; the dashed line is ``A_{\lim} = -1/e``. For ``\beta > \beta_f`` the curve has no root.
+(c) The curvatures ``H_a/w_a`` as functions of ``\beta``; they vanish for the end markers at the
+fold ``\beta_f = 1.3205``.*
 
-The animation follows the stationary point from ``\beta = 0`` to ``\beta_f``:
+The animation follows the stationary point from ``\beta = 0`` up to ``\beta_f``:
 
 ```@example gauge
 animate_charge_fold("remapping-ex1-fold.mp4", ex1); nothing # hide
@@ -388,11 +525,30 @@ animate_charge_fold("remapping-ex1-fold.mp4", ex1); nothing # hide
 <video src="./remapping-ex1-fold.mp4" controls loop muted playsinline style="width:100%"></video>
 ```
 
-## The numerical example and the limits
+## Exercises
 
-The [additional experiments](@ref remap-gauge-example) apply the
-[algorithm](@ref remap-gauge-algorithm) to 6400 clustered
-markers on 16 nodes, with two constraint sets and the unconstrained targets as a control, and
-follow the homotopy up to its fold. What the gauge rezoning cannot do, and why, is collected under
-[limitations](@ref remapping-limitations), and its form in ``d`` dimensions under
-[higher dimensions](@ref remapping-higher-dimensions).
+1. **Pure kinetic-energy constraint in closed form.** For a single global kinetic-energy constraint
+   ``\mathcal{K} = \{2\}`` with ``S = 1``, derive the stationary stretches
+   ``\mu_a(A^{(2)}) = \mu^*_a - W_0\big(s^2 A^{(2)} v_a^2 e^{\mu^*_a}\big)`` and verify that
+   ``H_a / w_a = (1 + W_0(z_a)) / s^2`` vanishes at the branch point ``z_a = -1/e``. Determine the
+   limiting multiplier ``A_{\lim}^{(2)}`` and show which marker reaches the branch point first when
+   ``v_a > 0``.
+2. **Sharpness of the ``1/e`` fold criterion.** For the four-marker velocities
+   ``v = (0.5, 0.6, 1.4, 3.0)`` and symmetric weights ``w(\eta) = (\eta/2, (1-\eta)/2, (1-\eta)/2, \eta/2)``,
+   use [`charge_constraint_example`](@ref) and [`charge_fold`](@ref) to compute ``\beta_f(\eta)``
+   for ``\eta \in \{0.20, 0.30, 0.36\}`` and verify that ``\beta_f(\eta)`` diverges as
+   ``\eta \uparrow 1/e \approx 0.3679``, while for ``\eta = 0.40`` the residual
+   ``c^{(0)}(A_{\lim})`` approaches ``0.4 e - 1`` from above as ``\beta \to \infty``.
+3. **Merit descent versus objective increase.** Construct a feasible-start Newton step where
+   ``c(\mu) \neq 0`` and ``\nabla J(\mu)^\top \Delta\mu > 0`` (so ``\Delta\mu`` increases ``J``
+   alone), then compute ``D\Psi_\nu(\mu)[\Delta\mu]`` using [`gauge_newton_step`](@ref) and
+   [`gauge_merit`](@ref) to confirm numerically that ``\Psi_\nu`` decreases along ``\Delta\mu``
+   once ``\nu > \max_{i,k} |\alpha^+_{(k,i)} \sigma_{i,k}|``.
+
+## Where to go next
+
+The [algorithm](@ref remap-gauge-algorithm) page turns the KKT Newton step and homotopy into a
+complete solver and walks through an eight-marker two-node example; the
+[detailed examples](@ref remap-gauge-example) page applies it to 6400 clustered markers on 16 nodes
+up to the homotopy fold; and [limitations and higher dimensions](@ref remapping-limitations)
+collects structural boundaries and the ``d``-dimensional extension.

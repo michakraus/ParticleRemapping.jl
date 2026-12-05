@@ -2,9 +2,9 @@
 
 Every claim and every number of the chapter
 [Gauge rezoning and canonical transport](@ref remap-overview) is checked by a test file in
-`test/remapping/`, and each check runs with a control that must fail; the control asserts the
-margin by which it fails. The scripts in `scripts/remapping/` print the numbers of the tables and
-check them again. Run a test file with
+`test/remapping/` or `test/verification/`, and each numerical check runs with a control that must
+fail; the control asserts the margin by which it fails. The scripts in `scripts/remapping/` print
+the numbers of the tables and check them again. Run a test file with
 
 ```
 julia --startup-file=no --project=test test/remapping/<file>.jl
@@ -47,18 +47,21 @@ julia --startup-file=no --project=scripts scripts/remapping/<file>.jl
   [charge-constraint example](@ref remap-charge-example) and of the
   [eight-marker example](@ref remap-eight-example): the solution by the Lambert function and the
   fold, the Newton iterations and the homotopy, with the Schur-complement step checked against the
-  full KKT step. Controls: the targets violate the constraints, Newton without homotopy is
-  rejected.
+  full KKT step to ``\max(1, \max\lvert\alpha\rvert)\,\kappa(S)\,8\varepsilon``. Controls: the
+  targets violate the constraints, Newton without homotopy is rejected.
 - **`test/remapping/transport.jl`**: the identity in the proof of the
   [matching proposition](@ref remap-transport), to a relative error of ``1.8 \times 10^{-14}``
   (the frozen-weight control fails by ``5 \times 10^{-2}``); the cotangent lift of
   ``a = J^{-1/2}`` keeps the current profile, to ``6.4 \times 10^{-15}`` (the control
-  ``a = 1 + 0.5 \cos x`` fails by ``5.7``); the matching on a grid; and the identity of the
-  matching along rays in two velocity dimensions
-  ([higher dimensions](@ref remapping-higher-dimensions)), to below ``10^{-12}``, with the
-  determinant of ``V \mapsto m W V`` from automatic differentiation and against its closed form
-  ``m^d W^{d-1} \partial_r (W r)`` (the frozen-weight control ``m^d W^d`` fails by more than
-  ``10^{-3}``).
+  ``a = 1 + 0.5 \cos x`` fails by ``5.7``); the matching on a grid; the identity of the matching
+  along rays in two velocity dimensions ([higher dimensions](@ref remapping-higher-dimensions)), to
+  below ``10^{-12}``, with the determinant of ``V \mapsto m W V`` from automatic differentiation
+  and against its closed form ``m^d W^{d-1} \partial_r (W r)`` (the frozen-weight control
+  ``m^d W^d`` fails by more than ``10^{-3}``); and the `DensityTarget` testset verifying
+  [`DensityTarget`](@ref ParticleRemapping.Remapping.DensityTarget) against
+  [`SeparableMaxwellianTarget`](@ref ParticleRemapping.Remapping.SeparableMaxwellianTarget)
+  (cell totals and cumulative currents to ``10^{-4}``, inverses to ``10^{-3}``) together with an
+  asymmetric density whose positive and negative branch totals differ by a factor of two.
 - **`test/remapping/transport_examples.jl`**, script `worked_examples.jl`: every number of the
   [closed-form lift](@ref remap-lift-example) and of the
   [five-marker matching](@ref remap-five-example). Controls: the lift of ``a = 1 + 0.5\cos x`` is
@@ -67,9 +70,11 @@ julia --startup-file=no --project=scripts scripts/remapping/<file>.jl
 - **`test/remapping/experiments.jl`**, scripts `gauge_rezoning.jl` and
   `current_quantile_matching.jl`: the [numerical example of the gauge rezoning](@ref remap-gauge-example)
   and the [numerical example of the canonical transport](@ref remap-transport-example), with their
-  tables. Controls: the unconstrained targets violate the charge constraint,
-  ``\mathcal{K} = \{0, 2\}`` changes the third moment, the admissible lift without matching
-  misrepresents ``f``, and the inadmissible lift has a large compatibility residual.
+  tables, plus solver parity (`solver = :schur` reaches the same ``\tau = 0.594`` and agrees with
+  `solver = :kkt` in ``\mu`` to ``10^{-10}``). Controls: the unconstrained targets violate the
+  charge constraint, ``\mathcal{K} = \{0, 2\}`` changes the third moment, the admissible lift
+  without matching misrepresents ``f``, and the inadmissible lift has a large compatibility
+  residual.
 - **`test/remapping/frames.jl`**: the states and the animation frames of both constructions
   ([`remap_states`](@ref ParticleRemapping.remap_states),
   [`remap_frames`](@ref ParticleRemapping.remap_frames)). The first state is the input and the
@@ -79,12 +84,63 @@ julia --startup-file=no --project=scripts scripts/remapping/<file>.jl
   the inner states differ from the input, the interpolated frames between two accepted points
   miss the constraints by more than ``10^{-6}``, and at the old weights the moved markers
   misrepresent ``f`` by more than three times the error after the matching.
+- **`test/verification/remapping_docs.jl`**: chapter-wide documentation invariants for the seven
+  tutorial pages of `docs/src/remapping/` and this verification page—all 23 `@id` anchors, both
+  `<AlgorithmPlayer>` embeds, all 16 `<video>` tags, recursive `Markdown.Table` parsing (zero bare
+  pipes inside inline math), `@ref` and `@cite` resolution, verified citations, exercises,
+  constructor default parity, formula checks, numerical verification of the ``\ell^1`` merit
+  directional derivative, the ``1/e`` fold threshold, and the 3D spherical Jacobian, and zero bare
+  `K`-codes, local paths, raw test paths, or ranking words in tutorial pages.
 - **`scripts/remapping/cost_3d3v.jl`**: the counts of one Newton step of the gauge rezoning,
   checked in 1D against the matrices of the package (non-zeros of ``\mathsf{G}``, size and
   stencil of the Schur complement, with the periodic coupling as a control), and evaluated in
   ``d`` dimensions for the [cost in 3d3v](@ref remapping-higher-dimensions). 7 of 7 as expected.
 - **`scripts/remapping/make_figures.jl`**: writes the figures and animations listed in the last
   subsection; it checks no number.
+
+## Solver comparison and benchmark timings
+
+[`GaugeRezoning`](@ref ParticleRemapping.Remapping.GaugeRezoning) defaults to `solver = :schur`
+(used across the standard benchmark via `case_method(:gauge, ...)`), while
+[`gauge_rezoning_setup`](@ref ParticleRemapping.Remapping.gauge_rezoning_setup) sets
+`solver = :kkt`. Both solvers agree to backward-stable round-off:
+
+- On the eight-marker continuation (`test/remapping/gauge_examples.jl`), `compare_solvers = true`
+  verifies at every step that the maximum discrepancy between `:schur` and `:kkt` stays below
+  ``\max(1, \max\lvert\alpha\rvert)\,\kappa(S)\,8\varepsilon``.
+- On the 6400-marker clustered example (`test/remapping/experiments.jl`), `solver = :schur`
+  reaches the exact same fold ``\tau = 0.594`` as `solver = :kkt` with
+  ``\lVert \mu_{\mathrm{schur}} - \mu_{\mathrm{kkt}} \rVert_\infty < 10^{-10}``.
+
+Wall-clock timings of one remap from the committed standard cost table
+`docs/src/assets/standard/cost/W.csv` (run of 2026-12-04, Julia 1.13.4, ParticleRemapping 0.1.0,
+VlasovMethods 0.5.1, family ``W`` at ``T = 5``, ``V = 3``, seed ``0``, positive density):
+
+| construction | ``N = 16`` | ``N = 144`` | ``N = 576`` | ``N = 900`` |
+|:--|:--|:--|:--|:--|
+| gauge rezoning (`:schur`) | `throws` (empty node) | ``0.017\,\text{s}`` | ``0.059\,\text{s}`` | ``0.032\,\text{s}`` |
+| canonical transport (`DensityTarget`) | ``1.2 \times 10^{-5}\,\text{s}`` | ``2.8 \times 10^{-5}\,\text{s}`` | ``5.4 \times 10^{-5}\,\text{s}`` | ``8.1 \times 10^{-5}\,\text{s}`` |
+
+## Known issues
+
+Active Remapping entries from `KNOWN_ISSUES.md` are tracked in the
+[Known issues](@ref verification-known-issues) appendix:
+
+- **`K9`** (`src/remapping/gauge.jl:247`, `found late`): `gauge_newton_step` with `solver = :schur`
+  converts the sparse periodic block-tridiagonal Schur complement to a dense `Matrix` and solves by
+  Jacobi-equilibrated SVD `pinv(S ./ d ./ d'; rtol = 1e-10)` at ``O((\lvert\mathcal{K}\rvert N_g)^3)``
+  cost rather than exploiting the periodic block-tridiagonal structure at
+  ``O(\lvert\mathcal{K}\rvert^3 N_g)``.
+- **`K41`** (`src/remapping/gauge.jl:247`, `found late`): the fixed relative tolerance
+  `rtol = 1e-10` in the equilibrated Schur `pinv` lies below `Float32` round-off
+  (``\varepsilon \approx 1.2 \times 10^{-7}``), so singular values at round-off are retained in
+  `Float32`; in `BigFloat`, `gauge_newton_step` throws `MethodError` because `LinearAlgebra` has no
+  `svd!` method for `BigFloat`.
+- **`K42`** (`src/remapping/gauge.jl:202`, `defect`): `gauge_kkt_matrix` infers `Any`, so the
+  `solver = :kkt` branch of `gauge_newton_step` infers `Tuple{Any, Any}`.
+
+See [Known issues](@ref verification-known-issues) for the cross-subsystem summary and
+`KNOWN_ISSUES.md` at the repository root for complete reproducers.
 
 ## Counts against the source note
 
