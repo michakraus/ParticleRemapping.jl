@@ -703,6 +703,33 @@
   `K56`–`K57`, `K61`–`K65`) in `docs/src/verification/sliced.md` linking
   `@ref verification-known-issues`. Added `test/verification/sliced_docs.jl` under `"core"` in
   `test/runtests.jl`.
+- Rewrote the closing and cross-cutting documentation pages (`docs/src/standard.md`,
+  `docs/src/basic.md`, `docs/src/comparison.md`, `docs/src/verification.md`, and
+  `docs/src/figures.md`) as a graduate tutorial while preserving all existing `@id` anchors,
+  `<video>` embeds, `docs/make.jl` navigation invariants, and standard benchmark tables:
+  added physics intuition for two-wave resonance overlap, two-stream, bump-on-tail, and nonlinear
+  Landau damping (`P3`, `landau_damping_case`), a plain-language failure-map reading guide, and
+  the 17-run long-time self-consistent PIC baseline (`docs/src/assets/standard/P_long/summary.csv`,
+  `MomentMergeSplit`, `run_long_pic`, `LONG_PIC_METHODS`, `long_pic_method`) in `standard.md`
+  while removing research-plan TODO prose and bare `K2`; added per-method visual and quantitative
+  interpretation in `basic.md` and moved detailed quoting/rounding-boundary bookkeeping to
+  `verification.md` (`@id verification-quoting-rule`); removed the contradicted bump-on-tail open
+  question and all bare `K`-codes from `comparison.md`, derived the Maxwellian fold shift
+  `|v| = v_th / sqrt(1 - a)` under consistent weights `w* ∝ f / g* ∝ f^(1 - a)`, attributed the
+  `0.20`–`0.34 s` vs `0.004`–`0.007 s` timings to `scripts/projection/hole_filling.jl` (`nL = 48`,
+  `N = 2280`, 50-iteration cap), and integrated the long-time PIC comparison; updated `verification.md` with
+  exact test-file counts (`core = 58`, `quality = 2`, `slow = 6`, `total = 66`), chapter order
+  matching `docs/make.jl` including `Known issues`, the exact Schur–KKT agreement factor
+  `max(1, max|α|) κ(S) 8ε`, `scripts/check_notes_sync.jl`, all `test/verification/*.jl` files,
+  and `scripts/standard/long_time_pic.jl`; fixed `figures.md` by including `X2` in Inventory prose
+  (closing `K52` in `KNOWN_ISSUES.md` and `docs/src/verification/known_issues.md`), adding
+  `redistribution-step.mp4`, correcting the four Projection `.mp4` filenames, linking
+  `plot_gauge_orbits` to `@ref kernel-gauge`, labelling `standard-long-run.mp4` as kind `E`,
+  completing figure/widget inventory omissions (`index.md`, `background.md`, `standard.md`,
+  `G1`/`G2`, `X1`, and `plot_implicit_weight_fold`), citing `Wong:2011`, and removing bare
+  `K`-codes; updated `K55` to `docs/src/background.md:165-166` in both `KNOWN_ISSUES.md` and
+  `docs/src/verification/known_issues.md`. Added `test/verification/closing_docs.jl` under
+  `"core"` in `test/runtests.jl`.
 
 ### Removed
 
