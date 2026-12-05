@@ -109,11 +109,53 @@ function symplectic_2form(u::AbstractVector, w::AbstractVector)
         throw(ArgumentError("symplectic_2form: vectors must have even length, got $d"))
     n = d ÷ 2
     T = float(promote_type(eltype(u), eltype(w)))
+    if T <: Base.IEEEFloat
+        su = zero(T)
+        sw = zero(T)
+        @inbounds for i in 1:d
+            au = abs(T(u[i]))
+            aw = abs(T(w[i]))
+            if !isfinite(au) || !isfinite(aw)
+                su = T(NaN)
+                break
+            end
+            au > su && (su = au)
+            aw > sw && (sw = aw)
+        end
+        if isfinite(su) && isfinite(sw) && su > zero(T) && sw > zero(T)
+            hi = sqrt(floatmax(T)) / T(4)
+            lo = sqrt(floatmin(T)) * T(4)
+            if su > hi || sw > hi || su < lo || sw < lo
+                emax = exponent(floatmax(T))
+                eu = clamp(exponent(su), -emax, emax)
+                ew = clamp(exponent(sw), -emax, emax)
+                inv_u = ldexp(one(T), -eu)
+                inv_w = ldexp(one(T), -ew)
+                acc = zero(T)
+                @inbounds for i in 1:n
+                    acc += (T(u[i]) * inv_u) * (T(w[n + i]) * inv_w) -
+                           (T(u[n + i]) * inv_u) * (T(w[i]) * inv_w)
+                end
+                return ldexp(acc, eu + ew)
+            end
+        end
+    end
     acc = zero(T)
     @inbounds for i in 1:n
-        acc += u[i] * w[n + i] - u[n + i] * w[i]
+        acc += T(u[i]) * T(w[n + i]) - T(u[n + i]) * T(w[i])
     end
     acc
+end
+
+function _unit_randn(rng, ::Type{T}, d::Int) where {T}
+    v = randn(rng, T, d)
+    nv = norm(v)
+    while !(isfinite(nv) && nv > zero(T))
+        v = randn(rng, T, d)
+        nv = norm(v)
+    end
+    v ./= nv
+    v
 end
 
 # Generate `n_pairs` seeded unit canonical tangent pairs `(u_j, w_j)` in R^d (`d = 2N`).
@@ -125,13 +167,7 @@ function _canonical_tangent_pairs(::Type{T}, d::Int, n_pairs::Int, seed::Int) wh
     rng = Xoshiro(seed)
     pairs = Vector{Tuple{Vector{T}, Vector{T}}}(undef, n_pairs)
     for j in 1:n_pairs
-        u = randn(rng, T, d)
-        nu = norm(u)
-        while !(isfinite(nu) && nu > zero(T))
-            u = randn(rng, T, d)
-            nu = norm(u)
-        end
-        u ./= nu
+        u = _unit_randn(rng, T, d)
         w = Vector{T}(undef, d)
         @inbounds for i in 1:n
             w[i] = -u[n + i]
@@ -163,13 +199,7 @@ function _weight_scaled_tangent_pairs(::Type{T}, mw::AbstractVector, n_pairs::In
     rng = Xoshiro(seed)
     pairs = Vector{Tuple{Vector{T}, Vector{T}}}(undef, n_pairs)
     for j in 1:n_pairs
-        r1 = randn(rng, T, n)
-        n1 = norm(r1)
-        while !(isfinite(n1) && n1 > zero(T))
-            r1 = randn(rng, T, n)
-            n1 = norm(r1)
-        end
-        r1 ./= n1
+        r1 = _unit_randn(rng, T, n)
         if isodd(j)
             u = vcat(r1, zeros(T, n))
             wp = mwT .* r1
@@ -177,13 +207,7 @@ function _weight_scaled_tangent_pairs(::Type{T}, mw::AbstractVector, n_pairs::In
             wp ./= nwp > zero(T) ? nwp : one(T)
             w = vcat(zeros(T, n), wp)
         else
-            r2 = randn(rng, T, n)
-            n2 = norm(r2)
-            while !(isfinite(n2) && n2 > zero(T))
-                r2 = randn(rng, T, n)
-                n2 = norm(r2)
-            end
-            r2 ./= n2
+            r2 = _unit_randn(rng, T, n)
             up = mwT .* r2
             nup = norm(up)
             up ./= nup > zero(T) ? nup : one(T)
@@ -203,7 +227,6 @@ end
 function _matrix_free_defect_on_pairs(Φ, z::AbstractVector, pairs, ::Type{T},
         εT::T) where {T}
     d = length(z)
-    inv2ε = inv(T(2) * εT)
     zp = Vector{T}(undef, d)
     zm = Vector{T}(undef, d)
     Du = Vector{T}(undef, d)
@@ -215,21 +238,29 @@ function _matrix_free_defect_on_pairs(Φ, z::AbstractVector, pairs, ::Type{T},
         @. zm = z - εT * u
         fp = Φ(zp)
         fm = Φ(zm)
+        fp isa AbstractVector && fm isa AbstractVector || throw(DimensionMismatch(
+            "matrix_free_symplecticity_defect: Φ must return an AbstractVector, got " *
+            "$(typeof(fp)) and $(typeof(fm))"))
+        Base.require_one_based_indexing(fp, fm)
         length(fp) == d && length(fm) == d || throw(DimensionMismatch(
             "matrix_free_symplecticity_defect: Φ returned lengths $(length(fp)) and " *
             "$(length(fm)), expected $d"))
         (all(isfinite, fp) && all(isfinite, fm)) || return T(NaN)
-        @. Du = (fp - fm) * inv2ε
+        @. Du = ((fp - fm) / εT) / T(2)
 
         @. zp = z + εT * w
         @. zm = z - εT * w
         gp = Φ(zp)
         gm = Φ(zm)
+        gp isa AbstractVector && gm isa AbstractVector || throw(DimensionMismatch(
+            "matrix_free_symplecticity_defect: Φ must return an AbstractVector, got " *
+            "$(typeof(gp)) and $(typeof(gm))"))
+        Base.require_one_based_indexing(gp, gm)
         length(gp) == d && length(gm) == d || throw(DimensionMismatch(
             "matrix_free_symplecticity_defect: Φ returned lengths $(length(gp)) and " *
             "$(length(gm)), expected $d"))
         (all(isfinite, gp) && all(isfinite, gm)) || return T(NaN)
-        @. Dw = (gp - gm) * inv2ε
+        @. Dw = ((gp - gm) / εT) / T(2)
 
         ω0 = symplectic_2form(u, w)
         ω1 = symplectic_2form(Du, Dw)
@@ -258,12 +289,12 @@ function matrix_free_symplecticity_defect(Φ, z::AbstractVector; n_pairs::Intege
     d > 0 || throw(ArgumentError("matrix_free_symplecticity_defect: z must be non-empty"))
     iseven(d) || throw(ArgumentError(
         "matrix_free_symplecticity_defect: z must have even length, got $d"))
-    n_pairs >= 1 || throw(ArgumentError(
-        "matrix_free_symplecticity_defect: n_pairs must be >= 1, got $n_pairs"))
+    1 <= n_pairs <= typemax(Int) || throw(ArgumentError(
+        "matrix_free_symplecticity_defect: n_pairs must be >= 1 and <= $(typemax(Int)), got $n_pairs"))
     isfinite(ε) && ε > 0 || throw(ArgumentError(
         "matrix_free_symplecticity_defect: ε must be finite and positive, got $ε"))
-    seed >= 0 || throw(ArgumentError(
-        "matrix_free_symplecticity_defect: seed must be >= 0, got $seed"))
+    0 <= seed <= typemax(Int) || throw(ArgumentError(
+        "matrix_free_symplecticity_defect: seed must be >= 0 and <= $(typemax(Int)), got $seed"))
 
     T = float(promote_type(eltype(z), typeof(ε)))
     all(isfinite, z) || return T(NaN)
@@ -310,12 +341,12 @@ function remap_symplecticity_defects(method, before::Markers, result;
         throw(ArgumentError("remap_symplecticity_defects acts on 1D-1V markers"))
     N = length(before)
     N >= 1 || throw(ArgumentError("remap_symplecticity_defects needs at least one marker"))
-    n_pairs >= 1 || throw(ArgumentError(
-        "matrix_free_symplecticity_defect: n_pairs must be >= 1, got $n_pairs"))
+    1 <= n_pairs <= typemax(Int) || throw(ArgumentError(
+        "remap_symplecticity_defects: n_pairs must be >= 1 and <= $(typemax(Int)), got $n_pairs"))
     isfinite(ε) && ε > 0 || throw(ArgumentError(
-        "matrix_free_symplecticity_defect: ε must be finite and positive, got $ε"))
-    seed >= 0 || throw(ArgumentError(
-        "matrix_free_symplecticity_defect: seed must be >= 0, got $seed"))
+        "remap_symplecticity_defects: ε must be finite and positive, got $ε"))
+    0 <= seed <= typemax(Int) || throw(ArgumentError(
+        "remap_symplecticity_defects: seed must be >= 0 and <= $(typemax(Int)), got $seed"))
     length(result.markers) == N || return (; open_loop = NaN, closed_loop = NaN)
 
     z0 = pack(before.x, momentum(before))

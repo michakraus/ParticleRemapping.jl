@@ -731,13 +731,15 @@ end
             M0 = midpoint_mass(c.f, c.L, c.V)
             @test isapprox(sum(mk.w), M0; rtol = 1e-12)
 
-            # One marker per stratified cell, and jittered away from cell centres
+            # One marker strictly inside each stratified cell, and jittered across cells
             n = isqrt(N)
             dx, dv = c.L / n, 2 * c.V / n
             centres_x = [-c.L / 2 + (i - 0.5) * dx for i in 1:n for j in 1:n]
             centres_v = [-c.V + (j - 0.5) * dv for i in 1:n for j in 1:n]
-            @test maximum(abs, mk.x .- centres_x) > 1e-3 * dx
-            @test maximum(abs, mk.v .- centres_v) > 1e-3 * dv
+            @test all(k -> abs(mk.x[k] - centres_x[k]) < 0.5 * dx, 1:N)
+            @test all(k -> abs(mk.v[k] - centres_v[k]) < 0.5 * dv, 1:N)
+            @test count(k -> abs(mk.x[k] - centres_x[k]) > 1e-3 * dx, 1:N) > N ÷ 2
+            @test count(k -> abs(mk.v[k] - centres_v[k]) > 1e-3 * dv, 1:N) > N ÷ 2
         end
 
         # Seed reproducibility vs seed variation
@@ -795,6 +797,42 @@ end
     @test occursin(r"^ArgumentError: stratified_weighted_markers needs finite V > 0",
         shown(ArgumentError, () -> ParticleRemapping.stratified_weighted_markers(
             (x, v) -> 1.0, 2.0, 0.0, 16)))
+    @test occursin(r"^ArgumentError: stratified_weighted_markers needs finite m > 0",
+        shown(ArgumentError,
+            () -> ParticleRemapping.stratified_weighted_markers(
+                (x, v) -> 1.0, 2.0, 2.0, 16; m = 0.0)))
+    @test occursin(r"^ArgumentError: stratified_weighted_markers needs seed",
+        shown(ArgumentError,
+            () -> ParticleRemapping.stratified_weighted_markers(
+                (x, v) -> 1.0, 2.0, 2.0, 16; seed = big(2)^70)))
+    @test_throws DomainError ParticleRemapping.stratified_weighted_markers(
+        (x, v) -> 0.0, 2.0, 2.0, 16)
+    @test_throws DomainError ParticleRemapping.stratified_weighted_markers(
+        (x, v) -> x < 1.0 ? -1.0 : 10.0, 2.0, 2.0, 16)
+
+    # Non-unit mass, custom quadrature resolution, and extreme-scale cell measures
+    mk_m = ParticleRemapping.stratified_weighted_markers(
+        (x, v) -> 1.0 + 0.1 * cos(x), 2π, 3.0, 16; seed = 5, m = 2.5, nq_x = 16, nq_v = 32)
+    @test mk_m.m == 2.5
+    @test isapprox(sum(mk_m.w), 2π * 6.0; rtol = 1e-12)
+    mk_ext = ParticleRemapping.stratified_weighted_markers(
+        (x, v) -> 1e-320, 1e160, 1e160, 16; seed = 7, nq_x = 8, nq_v = 8)
+    @test all(w -> isfinite(w) && w > 0.0, mk_ext.w)
+    @test isapprox(sum(mk_ext.w), 2.0 * (1e-320 * 1e160) * 1e160; rtol = 1e-12)
+
+    # RealisticPICCase inner constructor enforces domain invariants
+    @test occursin(r"^ArgumentError: RealisticPICCase needs finite L > 0",
+        shown(ArgumentError,
+            () -> ParticleRemapping.RealisticPICCase(:two_stream, "bad", -1.0, 6.0, 0.5,
+                0.2, ts.f, ts.markers, 8, 0.05, 1.0, 0)))
+    @test occursin(r"^ArgumentError: RealisticPICCase needs nx >= 1",
+        shown(ArgumentError,
+            () -> ParticleRemapping.RealisticPICCase(:two_stream, "bad", ts.L, ts.V, 0.5,
+                0.2, ts.f, ts.markers, 0, 0.05, 1.0, 0)))
+    @test occursin(r"^ArgumentError: RealisticPICCase needs seed >= 0",
+        shown(ArgumentError,
+            () -> ParticleRemapping.RealisticPICCase(:two_stream, "bad", ts.L, ts.V, 0.5,
+                0.2, ts.f, ts.markers, 8, 0.05, 1.0, -1)))
 end
 
 @testset "REALISTIC_PIC_METHODS and realistic_pic_method" begin
@@ -821,6 +859,7 @@ end
         @test m_proj.shift ≈ c.L / 2 && m_proj.L ≈ c.L
         @test m_proj.method isa KickDriftRemap
         @test m_proj.method.maxit == 10
+        @test m_proj.method.target_exponent == 0.25
         @test m_proj.method.charge === nothing
 
         # Charge-conserving variant carries ChargeConservingReweighting(L, nx)
@@ -828,6 +867,7 @@ end
         @test m_proj_c isa ShiftedRemap
         @test m_proj_c.method isa KickDriftRemap
         @test m_proj_c.method.maxit == 10
+        @test m_proj_c.method.target_exponent == 0.25
         @test m_proj_c.method.charge isa ChargeConservingReweighting
         @test m_proj_c.method.charge.basis.n == nx
         @test isapprox(m_proj_c.method.charge.basis.h * nx, c.L; rtol = 1e-13)
@@ -836,12 +876,14 @@ end
         @test m_ns isa ShiftedRemap
         @test m_ns.method isa NonSeparableRemap
         @test m_ns.method.maxit == 5
+        @test m_ns.method.target_exponent == 0.25
         @test m_ns.method.charge === nothing
 
         m_ns_c = ParticleRemapping.realistic_pic_method(:nonseparable_charge, c)
         @test m_ns_c isa ShiftedRemap
         @test m_ns_c.method isa NonSeparableRemap
         @test m_ns_c.method.maxit == 5
+        @test m_ns_c.method.target_exponent == 0.25
         @test m_ns_c.method.charge isa ChargeConservingReweighting
         @test m_ns_c.method.charge.basis.n == nx
         @test isapprox(m_ns_c.method.charge.basis.h * nx, c.L; rtol = 1e-13)
@@ -913,6 +955,36 @@ end
         min_steps_between = 5, t_min = 0.0, rstd_threshold = 0.5,
         empty_frac_threshold = 1.0, gx = 8, gv = 8)
     @test ParticleRemapping.should_remap(at_rstd, 10, 0.5, 0, mk_clust, L, V)
+
+    # Independent empty_frac_threshold firing when rstd < rstd_threshold:
+    # 10 of 16 cells uniformly populated -> empty_frac = 6/16 = 0.375, rstd ≈ 0.775
+    xs_ef, vs_ef = Float64[], Float64[]
+    for ix in 1:4, iv in 1:4
+
+        (ix == 4 || (ix == 3 && iv >= 3)) && continue
+        for _ in 1:10
+            push!(xs_ef, -L / 2 + (ix - 0.5) * (L / 4))
+            push!(vs_ef, -V + (iv - 0.5) * (2V / 4))
+        end
+    end
+    mk_ef = Markers(xs_ef, vs_ef, fill(L / length(xs_ef), length(xs_ef)); m = 1.0)
+    at_ef_fire = ParticleRemapping.AdaptiveDistortionTrigger(; check_every = 5,
+        min_steps_between = 5, t_min = 0.0, rstd_threshold = 100.0,
+        empty_frac_threshold = 0.25, gx = 4, gv = 4)
+    at_ef_exact = ParticleRemapping.AdaptiveDistortionTrigger(; check_every = 5,
+        min_steps_between = 5, t_min = 0.0, rstd_threshold = 100.0,
+        empty_frac_threshold = 0.375, gx = 4, gv = 4)
+    at_ef_skip = ParticleRemapping.AdaptiveDistortionTrigger(; check_every = 5,
+        min_steps_between = 5, t_min = 0.0, rstd_threshold = 100.0,
+        empty_frac_threshold = 0.5, gx = 4, gv = 4)
+    @test ParticleRemapping.should_remap(at_ef_fire, 10, 0.5, 0, mk_ef, L, V)
+    @test ParticleRemapping.should_remap(at_ef_exact, 10, 0.5, 0, mk_ef, L, V)
+    @test !ParticleRemapping.should_remap(at_ef_skip, 10, 0.5, 0, mk_ef, L, V)
+
+    # All markers outside [-V, V] -> rstd is NaN -> trigger still fires
+    mk_out = Markers(copy(xu), fill(2V, length(vu)), fill(L / length(xu), length(xu));
+        m = 1.0)
+    @test ParticleRemapping.should_remap(at_ef_skip, 10, 0.5, 0, mk_out, L, V)
 
     # Guards on trigger parameters
     @test occursin(r"^ArgumentError: FixedCadenceTrigger needs R >= 1",

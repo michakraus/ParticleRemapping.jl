@@ -22,6 +22,41 @@ struct RealisticPICCase{F, M <: Markers}
     dt::Float64
     tfinal::Float64
     seed::Int
+
+    function RealisticPICCase{F, M}(name::Symbol, title::String, L::Float64, V::Float64,
+            k::Float64, gamma_analytic::Float64, f::F, markers::M, nx::Int, dt::Float64,
+            tfinal::Float64, seed::Int) where {F, M <: Markers}
+        isfinite(L) && L > 0.0 ||
+            throw(ArgumentError("RealisticPICCase needs finite L > 0, got L = $L"))
+        isfinite(V) && V > 0.0 ||
+            throw(ArgumentError("RealisticPICCase needs finite V > 0, got V = $V"))
+        isfinite(k) && k > 0.0 ||
+            throw(ArgumentError("RealisticPICCase needs finite k > 0, got k = $k"))
+        isfinite(gamma_analytic) || throw(ArgumentError(
+            "RealisticPICCase needs finite gamma_analytic, got $gamma_analytic"))
+        markers.x isa AbstractVector && length(markers) >= 1 || throw(ArgumentError(
+            "RealisticPICCase needs non-empty 1D-1V markers"))
+        nx >= 1 || throw(ArgumentError("RealisticPICCase needs nx >= 1, got nx = $nx"))
+        isfinite(dt) && dt > 0.0 ||
+            throw(ArgumentError("RealisticPICCase needs finite dt > 0, got dt = $dt"))
+        isfinite(tfinal) && tfinal > 0.0 || throw(ArgumentError(
+            "RealisticPICCase needs finite tfinal > 0, got tfinal = $tfinal"))
+        seed >= 0 ||
+            throw(ArgumentError("RealisticPICCase needs seed >= 0, got seed = $seed"))
+        new{F, M}(name, title, L, V, k, gamma_analytic, f, markers, nx, dt, tfinal, seed)
+    end
+end
+
+function RealisticPICCase(name::Symbol, title::String, L::Real, V::Real, k::Real,
+        gamma_analytic::Real, f::F, markers::M, nx::Integer, dt::Real, tfinal::Real,
+        seed::Integer) where {F, M <: Markers}
+    1 <= nx <= typemax(Int) ||
+        throw(ArgumentError("RealisticPICCase needs nx >= 1 and <= $(typemax(Int)), got nx = $nx"))
+    0 <= seed <= typemax(Int) ||
+        throw(ArgumentError("RealisticPICCase needs seed >= 0 and <= $(typemax(Int)), got seed = $seed"))
+    RealisticPICCase{F, M}(name, title, Float64(L), Float64(V), Float64(k),
+        Float64(gamma_analytic), f, markers, Int(nx), Float64(dt), Float64(tfinal),
+        Int(seed))
 end
 
 const _REALISTIC_CASE_NAMES = (:two_stream, :nonlinear_landau, :linear_landau,
@@ -47,22 +82,21 @@ function stratified_weighted_markers(f, L::Real, V::Real, N::Integer; seed::Inte
     n = _lattice_side(N)
     (n === nothing || n < 2) && throw(ArgumentError(
         "stratified_weighted_markers needs N = n^2 >= 4, got N = $N"))
-    seed >= 0 || throw(ArgumentError(
-        "stratified_weighted_markers needs seed >= 0, got seed = $seed"))
-    nq_x >= 1 && nq_v >= 1 || throw(ArgumentError(
+    0 <= seed <= typemax(Int) || throw(ArgumentError(
+        "stratified_weighted_markers needs seed >= 0 and <= $(typemax(Int)), got seed = $seed"))
+    1 <= nq_x <= typemax(Int) && 1 <= nq_v <= typemax(Int) || throw(ArgumentError(
         "stratified_weighted_markers needs nq_x >= 1 and nq_v >= 1, got nq_x = $nq_x, nq_v = $nq_v"))
 
     hx_q = Lf / nq_x
     hv_q = 2.0 * Vf / nq_v
     M0 = 0.0
-    for j in 1:nq_v
+    for j in 1:Int(nq_v)
         vj = -Vf + (j - 0.5) * hv_q
-        for i in 1:nq_x
+        for i in 1:Int(nq_x)
             xi = (i - 0.5) * hx_q
-            M0 += Float64(f(xi, vj))
+            M0 += (Float64(f(xi, vj)) * hx_q) * hv_q
         end
     end
-    M0 *= hx_q * hv_q
     isfinite(M0) && M0 > 0 || throw(DomainError(M0,
         "stratified_weighted_markers needs positive finite quadrature mass M0"))
 
@@ -91,7 +125,7 @@ function stratified_weighted_markers(f, L::Real, V::Real, N::Integer; seed::Inte
             end
             xs[idx] = xa
             vs[idx] = va
-            ws[idx] = val * dx * dv
+            ws[idx] = (val * dx) * dv
         end
     end
     all(w -> isfinite(w) && w > 0.0, ws) || throw(DomainError(minimum(ws),
@@ -399,22 +433,17 @@ end
 
 function _closed_loop_canonical_map(
         s::ShiftedRemap{<:Union{KickDriftRemap, NonSeparableRemap}}, before::Markers)
+    before_in = _shift_in(s, before)
+    inner_map = _closed_loop_canonical_map(s.method, before_in)
     N = length(before)
-    w0 = copy(before.w)
-    mass = before.m
+    x0 = copy(before.x)
+    x0_in = copy(before_in.x)
     shift = s.shift
     return function (z::AbstractVector)
-        x = z[1:N]
+        x_in = x0_in .+ (z[1:N] .- x0)
         p = z[(N + 1):(2N)]
-        mk = from_canonical(x, p, w0; m = mass)
-        r = try
-            remap(s, mk)
-        catch e
-            e isa _REMAP_FAILURES || rethrow()
-            return fill(NaN, 2N)
-        end
-        length(r.markers) == N || return fill(NaN, 2N)
-        pack(r.info.X .- shift, r.info.P)
+        out = inner_map(pack(x_in, p))
+        pack(out[1:N] .- shift, out[(N + 1):(2N)])
     end
 end
 

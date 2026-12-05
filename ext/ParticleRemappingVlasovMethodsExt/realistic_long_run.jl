@@ -23,11 +23,16 @@ function _particle_histogram_f32(x::AbstractVector{Float64}, v::AbstractVector{F
 end
 
 function _kish_n_eff(w::AbstractVector{Float64})
+    isempty(w) && return 0.0
+    wmax = maximum(abs, w)
+    isfinite(wmax) || return NaN
+    wmax > 0.0 || return 0.0
     s1 = 0.0
     s2 = 0.0
     @inbounds for wa in w
-        s1 += wa
-        s2 += wa * wa
+        ws = wa / wmax
+        s1 += ws
+        s2 += ws * ws
     end
     s2 > 0.0 ? (s1 * s1) / s2 : 0.0
 end
@@ -35,18 +40,31 @@ end
 function _tangent_step_scale(u::AbstractVector{Float64}, mw::AbstractVector{Float64},
         N::Int)
     pos_nrm = norm(@view u[1:N])
-    vel_sq = 0.0
+    vel_max = 0.0
     @inbounds for a in 1:N
         mwa = mw[a]
         up = u[N + a]
         if mwa > 0.0
-            dv = up / mwa
-            vel_sq += dv * dv
+            dva = abs(up / mwa)
+            isfinite(dva) || return dva
+            dva > vel_max && (vel_max = dva)
         elseif up != 0.0
             return Inf
         end
     end
-    max(pos_nrm, sqrt(vel_sq))
+    vel_nrm = 0.0
+    if vel_max > 0.0
+        vel_sq = 0.0
+        @inbounds for a in 1:N
+            mwa = mw[a]
+            if mwa > 0.0
+                dv = (u[N + a] / mwa) / vel_max
+                vel_sq += dv * dv
+            end
+        end
+        vel_nrm = vel_max * sqrt(vel_sq)
+    end
+    max(pos_nrm, vel_nrm)
 end
 
 # Propagate cumulative canonical tangent pairs `(U_j, W_j)` through one closed-loop remap
@@ -63,7 +81,6 @@ function _advance_cumulative_symp!(pairs_cur, ω0s, denoms, method, before::Mark
     all(isfinite, z0) || return NaN
     mw = Float64.(before.m .* before.w)
     Φ = ParticleRemapping._closed_loop_canonical_map(method, before)
-    inv2ε = inv(2.0 * ε)
     zp = Vector{Float64}(undef, d)
     zm = Vector{Float64}(undef, d)
     max_def = 0.0
@@ -87,8 +104,7 @@ function _advance_cumulative_symp!(pairs_cur, ω0s, denoms, method, before::Mark
                !all(isfinite, fm)
                 return NaN
             end
-            scale_u = su * inv2ε
-            @. u_new = (fp - fm) * scale_u
+            @. u_new = (((fp - fm) / ε) / 2.0) * su
         end
 
         w_new = zeros(Float64, d)
@@ -102,8 +118,7 @@ function _advance_cumulative_symp!(pairs_cur, ω0s, denoms, method, before::Mark
                !all(isfinite, gm)
                 return NaN
             end
-            scale_w = sw * inv2ε
-            @. w_new = (gp - gm) * scale_w
+            @. w_new = (((gp - gm) / ε) / 2.0) * sw
         end
 
         pairs_cur[j] = (u_new, w_new)
@@ -116,19 +131,29 @@ function _advance_cumulative_symp!(pairs_cur, ω0s, denoms, method, before::Mark
     max_def
 end
 
-function _check_realistic_pic_options(save_dt::Real, wall_time_limit::Real,
-        n_hist_x::Integer, n_hist_v::Integer, symp_pairs::Integer, n_modes::Integer)
+function _checked_positive_count(num::Float64, den::Float64, label::String)
+    q = num / den
+    isfinite(q) && q <= Float64(typemax(Int) ÷ 2) || throw(ArgumentError(
+        "$label count $num / $den = $q is not finite or exceeds Int range"))
+    max(1, round(Int, q))
+end
+
+function _check_realistic_pic_options(case::ParticleRemapping.RealisticPICCase,
+        save_dt::Real, wall_time_limit::Real, n_hist_x::Integer, n_hist_v::Integer,
+        symp_pairs::Integer, n_modes::Integer)
+    case.nx >= 4 || throw(ArgumentError(
+        "run_realistic_pic needs case.nx >= 4, got nx = $(case.nx)"))
     isfinite(save_dt) && save_dt > 0 || throw(ArgumentError(
         "run_realistic_pic needs finite save_dt > 0, got save_dt = $save_dt"))
     isfinite(wall_time_limit) && wall_time_limit >= 0 || throw(ArgumentError(
         "run_realistic_pic needs finite wall_time_limit >= 0, got wall_time_limit = $wall_time_limit"))
-    n_hist_x >= 1 || throw(ArgumentError(
+    1 <= n_hist_x <= typemax(Int) || throw(ArgumentError(
         "run_realistic_pic needs n_hist_x >= 1, got n_hist_x = $n_hist_x"))
-    n_hist_v >= 1 || throw(ArgumentError(
+    1 <= n_hist_v <= typemax(Int) || throw(ArgumentError(
         "run_realistic_pic needs n_hist_v >= 1, got n_hist_v = $n_hist_v"))
-    symp_pairs >= 1 || throw(ArgumentError(
+    1 <= symp_pairs <= typemax(Int) || throw(ArgumentError(
         "run_realistic_pic needs symp_pairs >= 1, got symp_pairs = $symp_pairs"))
-    n_modes >= 1 || throw(ArgumentError(
+    1 <= n_modes <= typemax(Int) || throw(ArgumentError(
         "run_realistic_pic needs n_modes >= 1, got n_modes = $n_modes"))
 end
 
@@ -177,11 +202,11 @@ function _run_realistic_pic_impl(case::ParticleRemapping.RealisticPICCase, metho
     hL = L / 2.0
     dt = case.dt
     tfinal = case.tfinal
-    steps = max(1, round(Int, tfinal / dt))
-    save_every = max(1, round(Int, save_dt / dt))
+    steps = _checked_positive_count(tfinal, dt, "run_realistic_pic: steps")
+    save_every = _checked_positive_count(save_dt, dt, "run_realistic_pic: save_every")
 
     x_eval = collect(range(0.0, L; length = n_hist_x + 1)[1:n_hist_x])
-    v_eval = collect(range(-V, V; length = n_hist_v))
+    v_eval = n_hist_v == 1 ? [0.0] : collect(range(-V, V; length = n_hist_v))
 
     x = Float64.(case.markers.x) .+ hL
     v = Float64.(case.markers.v)
@@ -250,6 +275,7 @@ function _run_realistic_pic_impl(case::ParticleRemapping.RealisticPICCase, metho
         t_k = k * dt
         need_save = (k % save_every == 0) || (k == steps)
         do_remap = false
+        x_box_check = Float64[]
         if method !== nothing
             x_box_check = periodic_wrap.(x .- hL, hL)
             mk_check = Markers(x_box_check, v, w, m)
@@ -259,7 +285,7 @@ function _run_realistic_pic_impl(case::ParticleRemapping.RealisticPICCase, metho
 
         recorded_k = false
         if do_remap
-            before = Markers(periodic_wrap.(x .- hL, hL), copy(v), copy(w); m)
+            before = Markers(x_box_check, copy(v), copy(w); m)
             W_before = Float64(_fresh_energy(field, x, w, t_k))
             K_before = Float64(kinetic_energy(before))
             E_before = K_before + W_before
@@ -411,8 +437,8 @@ function ParticleRemapping.run_realistic_pic(case::ParticleRemapping.RealisticPI
         save_dt::Real = 0.5, wall_time_limit::Real = 300.0, n_hist_x::Integer = 64,
         n_hist_v::Integer = 128, symp_pairs::Integer = 4,
         track_cumulative_symp::Bool = true, n_modes::Integer = 4)
-    _check_realistic_pic_options(save_dt, wall_time_limit, n_hist_x, n_hist_v, symp_pairs,
-        n_modes)
+    _check_realistic_pic_options(case, save_dt, wall_time_limit, n_hist_x, n_hist_v,
+        symp_pairs, n_modes)
     method = ParticleRemapping.realistic_pic_method(method_key, case)
     _run_realistic_pic_impl(case, method, string(method_key), trigger, Float64(save_dt),
         Float64(wall_time_limit), Int(n_hist_x), Int(n_hist_v), Int(symp_pairs),
@@ -426,8 +452,8 @@ function ParticleRemapping.run_realistic_pic(case::ParticleRemapping.RealisticPI
         n_hist_v::Integer = 128, symp_pairs::Integer = 4,
         track_cumulative_symp::Bool = true, n_modes::Integer = 4,
         label = string(nameof(typeof(method))))
-    _check_realistic_pic_options(save_dt, wall_time_limit, n_hist_x, n_hist_v, symp_pairs,
-        n_modes)
+    _check_realistic_pic_options(case, save_dt, wall_time_limit, n_hist_x, n_hist_v,
+        symp_pairs, n_modes)
     _run_realistic_pic_impl(case, method, string(label), trigger, Float64(save_dt),
         Float64(wall_time_limit), Int(n_hist_x), Int(n_hist_v), Int(symp_pairs),
         track_cumulative_symp, Int(n_modes))
@@ -463,17 +489,56 @@ function _masked_boltzmann_entropy(F::AbstractMatrix, wx::AbstractVector{Float64
     s
 end
 
+function _continuum_time_grid(tfinal::Float64, dt::Float64, save_dt::Float64;
+        cfl_dt::Float64 = Inf)
+    nframes_minus_1 = _checked_positive_count(tfinal, save_dt,
+        "run_continuum_reference: frames")
+    actual_save_dt = tfinal / nframes_minus_1
+    t_save = collect(0:nframes_minus_1) .* actual_save_dt
+    target_dt = min(dt, cfl_dt)
+    q_sub = actual_save_dt / target_dt - 1e-12
+    isfinite(q_sub) && q_sub <= Float64(typemax(Int) ÷ 2) || throw(ArgumentError(
+        "run_continuum_reference: substeps $actual_save_dt / $target_dt exceeds Int range"))
+    nsub = max(1, ceil(Int, q_sub))
+    dt_eff = actual_save_dt / nsub
+    nsteps = Base.checked_mul(nframes_minus_1, nsub)
+    (; t_save, nsub, dt_eff, nsteps)
+end
+
+function _continuum_buffers(nx::Int, nv::Int, nf::Int)
+    (; f_arr = zeros(Float32, nx, nv, nf),
+        E_mat = zeros(Float64, nx, nf),
+        mass = zeros(Float64, nf),
+        momentum = zeros(Float64, nf),
+        energy_kin = zeros(Float64, nf),
+        energy_pot = zeros(Float64, nf),
+        energy = zeros(Float64, nf),
+        casimir_l2 = zeros(Float64, nf),
+        entropy_boltzmann = zeros(Float64, nf))
+end
+
+function _continuum_result(case::ParticleRemapping.RealisticPICCase, solver::Symbol,
+        t_save, x_eval, v_eval, buf, last_frame::Int, wall_seconds::Float64,
+        status::Symbol, dt_eff::Float64, nsteps::Int, nx::Int, nv::Int)
+    r = 1:last_frame
+    (; case_name = case.name, case.title, solver,
+        t = t_save[r], x_eval, v_eval,
+        f = buf.f_arr[:, :, r], E = buf.E_mat[:, r],
+        mass = buf.mass[r], momentum = buf.momentum[r],
+        energy_kin = buf.energy_kin[r], energy_pot = buf.energy_pot[r],
+        energy = buf.energy[r], casimir_l2 = buf.casimir_l2[r],
+        entropy_boltzmann = buf.entropy_boltzmann[r],
+        wall_seconds, status, dt = dt_eff, nsteps, nx, nv, case.L, case.V,
+        case.k, case.gamma_analytic,
+        julia = string(VERSION), package = string(pkgversion(ParticleRemapping)),
+        vlasovmethods = string(pkgversion(VlasovMethods)))
+end
+
 function _run_grid_arakawa_reference(case::ParticleRemapping.RealisticPICCase, nx::Int,
         nv::Int, dt::Float64, save_dt::Float64)
     L, V, tfinal = case.L, case.V, case.tfinal
-    nframes_minus_1 = max(1, round(Int, tfinal / save_dt))
-    actual_save_dt = tfinal / nframes_minus_1
-    t_save = collect(0:nframes_minus_1) .* actual_save_dt
-    cfl_dt = 1.8 * (L / nx) / V
-    target_dt = min(dt, cfl_dt)
-    nsub = max(1, ceil(Int, actual_save_dt / target_dt - 1e-12))
-    dt_eff = actual_save_dt / nsub
-    nsteps = nframes_minus_1 * nsub
+    tg = _continuum_time_grid(tfinal, dt, save_dt; cfl_dt = 1.8 * (L / nx) / V)
+    t_save, nsub, dt_eff, nsteps = tg.t_save, tg.nsub, tg.dt_eff, tg.nsteps
 
     basis = VlasovMethods.FFTWBasis((0.0, L), nx)
     x_eval = collect(Float64, basis.xgrid[1:nx])
@@ -496,15 +561,7 @@ function _run_grid_arakawa_reference(case::ParticleRemapping.RealisticPICCase, n
         int.integrator, GI.GeometricEquations.initialstate(prob))
 
     nf = length(t_save)
-    f_arr = zeros(Float32, nx, nv, nf)
-    E_mat = zeros(Float64, nx, nf)
-    mass = zeros(Float64, nf)
-    momentum_v = zeros(Float64, nf)
-    energy_kin = zeros(Float64, nf)
-    energy_pot = zeros(Float64, nf)
-    energy_v = zeros(Float64, nf)
-    casimir_l2 = zeros(Float64, nf)
-    entropy_boltzmann = zeros(Float64, nf)
+    buf = _continuum_buffers(nx, nv, nf)
 
     function record!(k::Int, F::AbstractMatrix)
         ρ = zeros(Float64, nx)
@@ -532,21 +589,21 @@ function _run_grid_arakawa_reference(case::ParticleRemapping.RealisticPICCase, n
         end
         Epot = 0.5 * hx * dot(ρ, ϕ)
         H = Ekin + Epot
-        f_arr[:, :, k] .= Float32.(F)
-        E_mat[:, k] .= E_vec
-        mass[k] = M
-        momentum_v[k] = P
-        energy_kin[k] = Ekin
-        energy_pot[k] = Epot
-        energy_v[k] = H
-        casimir_l2[k] = C2
-        entropy_boltzmann[k] = _masked_boltzmann_entropy(F, wx, wv)
+        buf.f_arr[:, :, k] .= Float32.(F)
+        buf.E_mat[:, k] .= E_vec
+        buf.mass[k] = M
+        buf.momentum[k] = P
+        buf.energy_kin[k] = Ekin
+        buf.energy_pot[k] = Epot
+        buf.energy[k] = H
+        buf.casimir_l2[k] = C2
+        buf.entropy_boltzmann[k] = _masked_boltzmann_entropy(F, wx, wv)
         isfinite(H) && all(isfinite, F)
     end
 
     ok = record!(1, reshape(solstep.q, nx, nv))
     status = ok ? :success : :failure
-    last_frame = 1
+    last_frame = ok ? 1 : 0
     wall_start = time_ns()
     step_idx = 0
     if ok
@@ -557,26 +614,17 @@ function _run_grid_arakawa_reference(case::ParticleRemapping.RealisticPICCase, n
                 step_idx += 1
             end
             ok = record!(fidx, reshape(solstep.q, nx, nv))
-            last_frame = fidx
             if !ok
                 status = :failure
                 break
             end
+            last_frame = fidx
         end
     end
     wall_seconds = (time_ns() - wall_start) * 1e-9
 
-    (; case_name = case.name, case.title, solver = :grid_arakawa,
-        t = t_save[1:last_frame], x_eval, v_eval,
-        f = f_arr[:, :, 1:last_frame], E = E_mat[:, 1:last_frame],
-        mass = mass[1:last_frame], momentum = momentum_v[1:last_frame],
-        energy_kin = energy_kin[1:last_frame], energy_pot = energy_pot[1:last_frame],
-        energy = energy_v[1:last_frame], casimir_l2 = casimir_l2[1:last_frame],
-        entropy_boltzmann = entropy_boltzmann[1:last_frame],
-        wall_seconds, status, dt = dt_eff, nsteps, nx, nv, L, V,
-        case.k, case.gamma_analytic,
-        julia = string(VERSION), package = string(pkgversion(ParticleRemapping)),
-        vlasovmethods = string(pkgversion(VlasovMethods)))
+    _continuum_result(case, :grid_arakawa, t_save, x_eval, v_eval, buf, last_frame,
+        wall_seconds, status, dt_eff, nsteps, nx, nv)
 end
 
 function _eval_spline_matrices(xb, vb, x_eval::Vector{Float64}, v_eval::Vector{Float64})
@@ -624,12 +672,8 @@ function _run_spline_galerkin_reference(case::ParticleRemapping.RealisticPICCase
         "use solver = :grid_arakawa or a VlasovMethods build with GalerkinMidpoint"))
 
     L, V, tfinal = case.L, case.V, case.tfinal
-    nframes_minus_1 = max(1, round(Int, tfinal / save_dt))
-    actual_save_dt = tfinal / nframes_minus_1
-    t_save = collect(0:nframes_minus_1) .* actual_save_dt
-    nsub = max(1, ceil(Int, actual_save_dt / dt - 1e-12))
-    dt_eff = actual_save_dt / nsub
-    nsteps = nframes_minus_1 * nsub
+    tg = _continuum_time_grid(tfinal, dt, save_dt)
+    t_save, nsub, dt_eff, nsteps = tg.t_save, tg.nsub, tg.dt_eff, tg.nsteps
 
     x_eval = collect(range(0.0, L; length = nx + 1)[1:nx])
     v_eval = collect(range(-V, V; length = nv))
@@ -667,15 +711,7 @@ function _run_spline_galerkin_reference(case::ParticleRemapping.RealisticPICCase
     wv_q = collect(Float64, vq_weights)
 
     nf = length(t_save)
-    f_arr = zeros(Float32, nx, nv, nf)
-    E_mat = zeros(Float64, nx, nf)
-    mass = zeros(Float64, nf)
-    momentum_v = zeros(Float64, nf)
-    energy_kin = zeros(Float64, nf)
-    energy_pot = zeros(Float64, nf)
-    energy_v = zeros(Float64, nf)
-    casimir_l2 = zeros(Float64, nf)
-    entropy_boltzmann = zeros(Float64, nf)
+    buf = _continuum_buffers(nx, nv, nf)
 
     function record!(k::Int, A::AbstractMatrix)
         load = _spline_load(model, A)
@@ -690,22 +726,22 @@ function _run_spline_galerkin_reference(case::ParticleRemapping.RealisticPICCase
         f_quad, _, _ = _tensor_values(dist, A)
         S_B = _masked_boltzmann_entropy(f_quad, wx_q, wv_q)
         F_eval = Bx * A * transpose(Bv)
-        f_arr[:, :, k] .= Float32.(F_eval)
-        E_mat[:, k] .= E_vec
-        mass[k] = M
-        momentum_v[k] = P
-        energy_kin[k] = Ekin
-        energy_pot[k] = Epot
-        energy_v[k] = H_cons
-        casimir_l2[k] = C2
-        entropy_boltzmann[k] = S_B
+        buf.f_arr[:, :, k] .= Float32.(F_eval)
+        buf.E_mat[:, k] .= E_vec
+        buf.mass[k] = M
+        buf.momentum[k] = P
+        buf.energy_kin[k] = Ekin
+        buf.energy_pot[k] = Epot
+        buf.energy[k] = H_cons
+        buf.casimir_l2[k] = C2
+        buf.entropy_boltzmann[k] = S_B
         isfinite(H_cons) && all(isfinite, F_eval)
     end
 
     A = copy(dist.coefficients)
     ok = record!(1, A)
     status = ok ? :success : :failure
-    last_frame = 1
+    last_frame = ok ? 1 : 0
     wall_start = time_ns()
     step_idx = 0
     if ok
@@ -715,26 +751,17 @@ function _run_spline_galerkin_reference(case::ParticleRemapping.RealisticPICCase
                 A = _midpoint_step(gm, A, step_idx)
             end
             ok = record!(fidx, A)
-            last_frame = fidx
             if !ok
                 status = :failure
                 break
             end
+            last_frame = fidx
         end
     end
     wall_seconds = (time_ns() - wall_start) * 1e-9
 
-    (; case_name = case.name, case.title, solver = :spline_galerkin,
-        t = t_save[1:last_frame], x_eval, v_eval,
-        f = f_arr[:, :, 1:last_frame], E = E_mat[:, 1:last_frame],
-        mass = mass[1:last_frame], momentum = momentum_v[1:last_frame],
-        energy_kin = energy_kin[1:last_frame], energy_pot = energy_pot[1:last_frame],
-        energy = energy_v[1:last_frame], casimir_l2 = casimir_l2[1:last_frame],
-        entropy_boltzmann = entropy_boltzmann[1:last_frame],
-        wall_seconds, status, dt = dt_eff, nsteps, nx, nv, L, V,
-        case.k, case.gamma_analytic,
-        julia = string(VERSION), package = string(pkgversion(ParticleRemapping)),
-        vlasovmethods = string(pkgversion(VlasovMethods)))
+    _continuum_result(case, :spline_galerkin, t_save, x_eval, v_eval, buf, last_frame,
+        wall_seconds, status, dt_eff, nsteps, nx, nv)
 end
 
 function ParticleRemapping.run_continuum_reference(
@@ -743,9 +770,9 @@ function ParticleRemapping.run_continuum_reference(
         dt::Real = 0.05, save_dt::Real = 0.5)
     solver in (:grid_arakawa, :spline_galerkin) || throw(ArgumentError(
         "run_continuum_reference: solver must be :grid_arakawa or :spline_galerkin, got :$solver"))
-    nx >= 4 || throw(ArgumentError(
+    4 <= nx <= typemax(Int) || throw(ArgumentError(
         "run_continuum_reference needs nx >= 4, got nx = $nx"))
-    nv >= 8 || throw(ArgumentError(
+    8 <= nv <= typemax(Int) || throw(ArgumentError(
         "run_continuum_reference needs nv >= 8, got nv = $nv"))
     dtf, sdf = Float64(dt), Float64(save_dt)
     isfinite(dtf) && dtf > 0 || throw(ArgumentError(

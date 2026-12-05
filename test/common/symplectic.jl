@@ -111,6 +111,52 @@ end
     @test isapprox(ω32, Float32(dot(Float64.(u32), canonical_J(2) * Float64.(w32)));
         rtol = 1e-6)
 
+    # Integer inputs must widen to T before multiplying (no Int8/Int64 overflow wrap)
+    u_i8 = Int8[100, 0]
+    w_i8 = Int8[0, 100]
+    @test isapprox(ParticleRemapping.symplectic_2form(u_i8, w_i8),
+        dot(u_i8, canonical_J(1) * w_i8); rtol = 1e-13)
+    u_i64 = Int64[10 ^ 10, 0]
+    w_i64 = Int64[0, 10 ^ 10]
+    @test isapprox(ParticleRemapping.symplectic_2form(u_i64, w_i64), 1.0e20; rtol = 1e-13)
+    @test isapprox(ParticleRemapping.symplectic_2form([typemax(Int), 1], [2, 2]),
+        2.0 * Float64(typemax(Int)) - 2.0; rtol = 1e-13)
+
+    # Extreme floating-point scales must not overflow intermediates to Inf - Inf == NaN
+    @test ParticleRemapping.symplectic_2form([1e160, 1e160], [1e160, 1e160]) == 0.0
+    @test isapprox(ParticleRemapping.symplectic_2form([1e160, 0.0], [0.0, 1e-160]), 1.0;
+        rtol = 8eps())
+    @test ParticleRemapping.symplectic_2form(Float16[300, 300], Float16[300, 300]) ===
+          Float16(0.0)
+    @test isapprox(
+        ParticleRemapping.symplectic_2form(Float16[300, 290], Float16[290, 300]),
+        Float16(5900.0); rtol = 1e-2)
+    @test ParticleRemapping.symplectic_2form([nextfloat(0.0), 0.0], [0.0, 1e160]) > 0.0
+
+    # Subnormal and huge ε in matrix_free_symplecticity_defect must not overflow inv(2ε)
+    # At ε = floatmin(T)/8, 2ε is subnormal and inv(2ε) overflows to Inf, yet (fp - fm)/ε/2 stays accurate
+    d_sub64 = ParticleRemapping.matrix_free_symplecticity_defect(identity, zeros(4);
+        ε = floatmin(Float64) / 8)
+    @test isfinite(d_sub64) && d_sub64 < 1e-13
+    d_sub32 = ParticleRemapping.matrix_free_symplecticity_defect(
+        identity, zeros(Float32, 4);
+        ε = floatmin(Float32) / 8)
+    @test d_sub32 isa Float32 && isfinite(d_sub32) && d_sub32 < 1e-5
+    # At ε = nextfloat(zero(T)), rounding of ε * u is O(1) on identity, but must remain finite (not NaN)
+    d_nf64 = ParticleRemapping.matrix_free_symplecticity_defect(identity, zeros(4);
+        ε = nextfloat(0.0))
+    @test isfinite(d_nf64)
+    d_nf32 = ParticleRemapping.matrix_free_symplecticity_defect(
+        identity, zeros(Float32, 4);
+        ε = nextfloat(0.0f0))
+    @test d_nf32 isa Float32 && isfinite(d_nf32)
+    d_const_nf = ParticleRemapping.matrix_free_symplecticity_defect(z -> zeros(length(z)),
+        zeros(4); ε = nextfloat(0.0))
+    @test isfinite(d_const_nf) && isapprox(d_const_nf, 1.0; rtol = 1e-12)
+    d_huge = ParticleRemapping.matrix_free_symplecticity_defect(z -> zeros(length(z)),
+        zeros(4); ε = floatmax(Float64))
+    @test isfinite(d_huge) && isapprox(d_huge, 1.0; rtol = 1e-12)
+
     # Zero-allocation check for symplectic_2form behind a function barrier
     alloc_2form(f::F, a::A, b::B) where {F, A, B} = (f(a, b); @allocated f(a, b))
     alloc_ctrl(f::F, a::A) where {F, A} = (f(a); @allocated f(a))
@@ -146,22 +192,36 @@ end
         identity, Float64[])
     @test_throws r"^ArgumentError: matrix_free_symplecticity_defect: z must have even length, got 5" ParticleRemapping.matrix_free_symplecticity_defect(
         identity, ones(5))
-    @test_throws r"^ArgumentError: matrix_free_symplecticity_defect: n_pairs must be >= 1, got 0" ParticleRemapping.matrix_free_symplecticity_defect(
+    @test_throws r"^ArgumentError: matrix_free_symplecticity_defect: n_pairs must be >= 1 and <= \d+, got 0$" ParticleRemapping.matrix_free_symplecticity_defect(
         identity, ones(4); n_pairs = 0)
     for bad_ε in (0.0, -1e-6, NaN, Inf, -Inf)
         @test_throws r"^ArgumentError: matrix_free_symplecticity_defect: ε must be finite and positive" ParticleRemapping.matrix_free_symplecticity_defect(
             identity, ones(4); ε = bad_ε)
     end
-    @test_throws r"^ArgumentError: matrix_free_symplecticity_defect: seed must be >= 0, got -1" ParticleRemapping.matrix_free_symplecticity_defect(
+    @test_throws r"^ArgumentError: matrix_free_symplecticity_defect: seed must be >= 0 and <= \d+, got -1$" ParticleRemapping.matrix_free_symplecticity_defect(
         identity, ones(4); seed = -1)
+    @test_throws r"^ArgumentError: matrix_free_symplecticity_defect: n_pairs must be" ParticleRemapping.matrix_free_symplecticity_defect(
+        identity, ones(4); n_pairs = big(2)^70)
+    @test_throws r"^ArgumentError: matrix_free_symplecticity_defect: seed must be" ParticleRemapping.matrix_free_symplecticity_defect(
+        identity, ones(4); seed = big(2)^70)
 
-    # Non-finite map output returns NaN rather than throwing or returning 0.0
+    # Hostile return shape from Φ (2×N matrix with length == d) must fail at the 1D guard
+    mat_map(z) = reshape(collect(z), 2, :)
+    @test_throws r"^DimensionMismatch: matrix_free_symplecticity_defect: Φ must return an AbstractVector" ParticleRemapping.matrix_free_symplecticity_defect(
+        mat_map, ones(4))
+
+    # Non-finite map output or non-finite z (even with a constant map) returns NaN
     nan_map(z) = fill(NaN, length(z))
     inf_map(z) = fill(Inf, length(z))
+    const_zero(z) = zeros(length(z))
     @test isnan(ParticleRemapping.matrix_free_symplecticity_defect(nan_map, ones(8)))
     @test isnan(ParticleRemapping.matrix_free_symplecticity_defect(inf_map, ones(8)))
     @test isnan(ParticleRemapping.matrix_free_symplecticity_defect(identity,
         vcat(NaN, ones(7))))
+    @test isnan(ParticleRemapping.matrix_free_symplecticity_defect(const_zero,
+        vcat(NaN, ones(7))))
+    @test isnan(ParticleRemapping.matrix_free_symplecticity_defect(const_zero,
+        vcat(Inf, ones(7))))
 end
 
 @testset "remap_symplecticity_defects: open-loop vs closed-loop across families" begin
@@ -221,7 +281,8 @@ end
         n_pairs = 4, ε = 1e-6, seed = 7)
     @test isfinite(d_mms.closed_loop) && d_mms.closed_loop > 1e-2
 
-    # 5. ShiftedRemap(KickDriftRemap): open-loop frozen θ is symplectic
+    # 5. ShiftedRemap(KickDriftRemap / NonSeparableRemap): open-loop frozen θ is symplectic,
+    # and markers within ε of ±L/2 do not trigger periodic branch-cut spikes in closed_loop
     m_proj = ShiftedRemap(
         KickDriftRemap(; L, V, nξ = 4, nv = 5, nw = 4, projection = HatProjection(4, 5),
             maxit = 3, target_exponent = 0.25),
@@ -232,8 +293,44 @@ end
     @test isfinite(d_proj.open_loop) && d_proj.open_loop < 1e-8
     @test isfinite(d_proj.closed_loop)
 
-    # Guard on non-1D markers
+    c_edge = ParticleRemapping.realistic_pic_case(:two_stream; N = 16, seed = 7, nx = 4)
+    L_e, V_e = c_edge.L, c_edge.V
+    for x1 in (-L_e / 2 + 1e-8, L_e / 2 - 1e-8)
+        x_edge = copy(c_edge.markers.x)
+        x_edge[1] = x1
+        mk_edge = Markers(x_edge, copy(c_edge.markers.v), copy(c_edge.markers.w);
+            m = c_edge.markers.m)
+        for inner in (
+            KickDriftRemap(; L = L_e, V = V_e, nξ = 4, nv = 5, nw = 4,
+            projection = HatProjection(4, 5), maxit = 1, target_exponent = 0.25),
+            NonSeparableRemap(; L = L_e, V = V_e, nξ = 4, nv = 5, nℓ = 2,
+            projection = HatProjection(4, 5), maxit = 1, target_exponent = 0.25))
+            m_sh = ShiftedRemap(inner, L_e / 2, L_e)
+            r_sh = remap(m_sh, mk_edge)
+            d_edge = ParticleRemapping.remap_symplecticity_defects(m_sh, mk_edge, r_sh;
+                n_pairs = 4, ε = 1e-6, seed = 7)
+            @test isfinite(d_edge.open_loop) && d_edge.open_loop < 1e-8
+            @test isfinite(d_edge.closed_loop) && d_edge.closed_loop < 10.0
+        end
+    end
+
+    # Guards on remap_symplecticity_defects
     mk2d = Markers(ones(2, 4), ones(2, 4), ones(4))
     @test_throws r"^ArgumentError: remap_symplecticity_defects acts on 1D-1V markers" ParticleRemapping.remap_symplecticity_defects(
         m_gauge, mk2d, r_gauge)
+    mk_empty = Markers(Float64[], Float64[], Float64[])
+    @test_throws r"^ArgumentError: remap_symplecticity_defects needs at least one marker" ParticleRemapping.remap_symplecticity_defects(
+        m_gauge, mk_empty, r_gauge)
+    @test_throws r"^ArgumentError: remap_symplecticity_defects: n_pairs must be" ParticleRemapping.remap_symplecticity_defects(
+        m_gauge, mk, r_gauge; n_pairs = 0)
+    @test_throws r"^ArgumentError: remap_symplecticity_defects: n_pairs must be" ParticleRemapping.remap_symplecticity_defects(
+        m_gauge, mk, r_gauge; n_pairs = big(2)^70)
+    for bad_ε in (0.0, -1e-6, NaN, Inf)
+        @test_throws r"^ArgumentError: remap_symplecticity_defects: ε must be finite and positive" ParticleRemapping.remap_symplecticity_defects(
+            m_gauge, mk, r_gauge; ε = bad_ε)
+    end
+    @test_throws r"^ArgumentError: remap_symplecticity_defects: seed must be" ParticleRemapping.remap_symplecticity_defects(
+        m_gauge, mk, r_gauge; seed = -1)
+    @test_throws r"^ArgumentError: remap_symplecticity_defects: seed must be" ParticleRemapping.remap_symplecticity_defects(
+        m_gauge, mk, r_gauge; seed = big(2)^70)
 end
