@@ -590,9 +590,8 @@ end
         @test occursin("For ``A \\neq 0``", gauge_txt)
         @test occursin(r"\\lim_\{\\beta\s*\\to\s*\\infty\}\s*c\^\{\(0\)\}\(A_\{\\lim\}\)",
             gauge_txt)
-        @test occursin(r"e\s*w_\{\\text\{end\}|\\mathrm\{end\}\}\s*-\s*\\sum", gauge_txt) ||
-              occursin(r"e\s*\\,?\s*w_\{\\mathrm\{end\}\}\s*-\s*\\sum", gauge_txt) ||
-              occursin(r"e\s*\\,?\s*w_\{\\text\{end\}\}\s*-\s*\\sum", gauge_txt)
+        @test occursin(r"e\s*(?:\\,\s*)?w_\{(?:\\text|\\mathrm)\{end\}\}\s*-\s*\\sum",
+            gauge_txt)
         @test occursin("1/e", gauge_txt)
         @test occursin("0.3679", gauge_txt)
         # Both directions of the 1/e threshold are bound to their exact conclusions
