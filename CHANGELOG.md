@@ -278,6 +278,32 @@
     (omitted moment-conservation assertions in the skewed Bhatia–Davis 1-ULP regression tests of
     `test/standard/pic.jl`), mirrored in `docs/src/verification/known_issues.md`. Tests:
     `test/standard/pic.jl` and `test/standard/pic_run.jl`.
+- Realistic long-time 1D1V Vlasov–Poisson benchmark infrastructure (kept module-qualified under
+  `ParticleRemapping` with no new top-level exports):
+  - Matrix-free symplecticity diagnostics (`src/common/symplectic.jl`): `symplectic_2form`
+    (`O(N)` time, zero extra allocations), `matrix_free_symplecticity_defect` (seeded central
+    directional finite differences without assembling a `2N × 2N` matrix, returning `NaN` on
+    non-finite evaluations), and `remap_symplecticity_defects` separating open-loop
+    frozen-parameter symplecticity from closed-loop state-dependent symplecticity using
+    weight-scaled canonical tangent pairs.
+  - Realistic benchmark cases, triggers, and 9-method factory (`src/standard/realistic_pic.jl`):
+    `RealisticPICCase`, `realistic_pic_case` for `:two_stream`, `:nonlinear_landau`,
+    `:linear_landau`, and `:bump_on_tail` on `[0, L) × [−V, V]` with quiet-start
+    stratified-jittered weighted markers (`stratified_weighted_markers`, normalised to
+    midpoint-quadrature mass `M₀`), `AbstractRemapTrigger` (`FixedCadenceTrigger`,
+    `AdaptiveDistortionTrigger`, `should_remap`), `REALISTIC_PIC_METHODS` (9 keys including
+    `:projection_charge` and `:nonseparable_charge` with `ChargeConservingReweighting(L, nx)`
+    inside `ShiftedRemap`), and `realistic_pic_method` with `N`-scaled `MomentMergeSplit`
+    `max_per_cell = max(2, ceil(Int, 2.5 * N / (nx * 16)))`.
+  - Extension runners (`ext/ParticleRemappingVlasovMethodsExt/realistic_long_run.jl`):
+    `run_realistic_pic` recording `Float32` phase-space histograms, electric fields, conservation
+    histories and thermal-scaled relative momentum errors, sampling health (`n_eff`,
+    `empty_cell_frac`, `cell_rstd`, `outside_count`, `max_v`), Fourier `mode_spectrum`,
+    per-remap energy/symplecticity diagnostics, cumulative symplecticity tracking across remaps,
+    and clean `:timeout` / `:failure` partial-history returns; and `run_continuum_reference`
+    supporting `:grid_arakawa` on `VlasovMethods 0.5.1+` and `:spline_galerkin` conditionally
+    when `GalerkinMidpoint` is defined. Tests: `test/common/symplectic.jl`,
+    `test/standard/pic.jl`, and `test/standard/pic_run.jl`.
 
 ### Fixed
 
