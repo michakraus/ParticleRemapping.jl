@@ -4,25 +4,26 @@
 CurrentModule = ParticleRemapping.SlicedRedistribution
 ```
 
-Four suites verify the [symplecticity condition](@ref symplecticity-conditions) and the
-statements of [the stages and their structure](@ref sliced-structure); suites 5a and 5b, which
-test the redistribution on two phase-space distributions, are on the pages
-[hole filling](@ref sliced-holes) and [long-time run](@ref sliced-long-time-page). The
-symplecticity defect of a map ``F`` of the
-packed state ``z = (x, p)`` is the largest entry of
-``\mathrm{D}F^\top \mathbb{J} \, \mathrm{D}F - \mathbb{J}`` with the canonical matrix
-``\mathbb{J}`` ([`canonical_J`](@ref ParticleRemapping.canonical_J)); the Jacobians come from
-ForwardDiff. The thresholds in the tables are those of the source verification script
-([verification](@ref sliced-verification)). The numbers come from
-`scripts/sliced/verify_sliced_redistribution.jl` (suites 1–5) and
-`scripts/sliced/long_time_experiment.jl` (the variants and the runs with remaps); the tests
-`test/sliced/experiments.jl` and `test/sliced/experiments_long_time.jl` check them.
+Four numerical suites verify the [symplecticity conditions](@ref symplecticity-conditions) and the
+structural theorems of [the stages and their structure](@ref sliced-structure); suites 5a and 5b,
+which evaluate phase-space redistribution on the checkerboard and the long-time electric-wave run,
+appear on [hole filling](@ref sliced-holes) and
+[long-time run: variants and repeated remaps](@ref sliced-long-time-page).
+
+For any map ``F`` of the packed canonical state ``z = (x, p)``, the symplecticity defect is the
+largest entrywise residual ``\max_{i,j} \lvert (\mathrm{D}F^\top \mathbb{J} \, \mathrm{D}F - \mathbb{J})_{ij} \rvert``
+with canonical matrix ``\mathbb{J}`` ([`canonical_J`](@ref ParticleRemapping.canonical_J)), where
+``\mathrm{D}F`` is evaluated to machine accuracy by ForwardDiff. Each suite pairs a passing
+canonical map with negative controls that deliberately break one hypothesis of the theory. Every
+threshold and control value is checked automatically in the
+[verification ledger](@ref sliced-verification).
 
 ## [Suite 1: factorisation on the full state space](@id sliced-factorisation-suite)
 
-[`factorisation_pullback_experiment`](@ref): eight random markers (``m = 1.35``). The pull-back of
-``\sum_a \mathrm{d}\bar{x}_a \wedge \mathrm{d}\bar{p}_a`` under each map of ``(x, v, w)`` is
-compared with ``\omega_N``.
+[`factorisation_pullback_experiment`](@ref) tests the full-space and leaf symplecticity conditions
+on eight random markers (``m = 1.35``). Each map acts on ``(x, v, w)`` and outputs
+``(\bar{x}, \bar{p} = m \bar{w} \bar{v})``; the pullback of
+``\sum_a \mathrm{d}\bar{x}_a \wedge \mathrm{d}\bar{p}_a`` is compared against ``\omega_N``:
 
 | map | defect | threshold |
 |:--|--:|:--|
@@ -31,12 +32,14 @@ compared with ``\omega_N``.
 | ``\bar{p} = p - w \sin x`` on the leaf ``\mathrm{d}w = 0`` | ``0`` | ``< 10^{-14}`` |
 | ``\bar{p} = p - w \sin x`` across ``\mathrm{d}w`` (control) | ``0.974`` | ``> 10^{-1}`` |
 
-The first row is the full-space form of the [condition](@ref symplecticity-conditions)
-with a weight rule that depends on ``v`` and ``w``; the last two rows show the leaf form: a
-canonical map that reads ``w`` is symplectic on each leaf and not across leaves.
+The first row confirms the full-space [symplecticity condition](@ref symplecticity-conditions) even
+when the new weights depend explicitly on ``v`` and ``w``, provided the velocity gauge recoil
+``\bar{v} = \bar{p} / (m \bar{w})`` is applied. Dropping the recoil (row 2) breaks ``\omega_N`` by
+``0.507``. Rows 3 and 4 illustrate the leaf distinction: a map whose canonical part reads ``w``
+directly is symplectic on each constant-weight leaf ``\mathrm{d}w = 0``, but fails across leaves.
 
-The animation follows the full map of suite 1 from the initial markers through the sliced lift at
-the old weights to the reweighted state.
+The animation follows the passing map of suite 1 from the initial markers through the sliced lift
+at old weights to the reweighted state:
 
 ```@example sliced-suites
 using ParticleRemapping, CairoMakie
@@ -52,10 +55,11 @@ nothing # hide
 
 ## [Suite 2: pseudo-time flow](@id sliced-flow-suite)
 
-[`pseudo_time_flow_experiment`](@ref): six markers (``m = 1.1``), one implicit-midpoint step
-``\Delta\tau = 0.12`` of the generator
-``\mathcal{G}(x, p) = \frac{1}{4} \sum_{a,b} e^{-(x_a - x_b)^2/2} (p_a - p_b)^2`` (25 fixed-point
-sweeps), weights ``\bar{w}_a = w_a \exp(0.25 \, \Delta\tau \cos\bar{x}_a)``.
+[`pseudo_time_flow_experiment`](@ref) tests the pseudo-time flow condition on six markers
+(``m = 1.1``). One implicit-midpoint step ``\Delta\tau = 0.12`` of the pairwise generator
+``\mathcal{G}(x, p) = \frac{1}{4} \sum_{a,b} e^{-(x_a - x_b)^2/2} (p_a - p_b)^2`` (converged by 25
+fixed-point sweeps) is followed by weight reweighting
+``\bar{w}_a = w_a \exp(0.25 \, \Delta\tau \cos\bar{x}_a)``:
 
 | velocities | defect | threshold |
 |:--|--:|:--|
@@ -63,11 +67,12 @@ sweeps), weights ``\bar{w}_a = w_a \exp(0.25 \, \Delta\tau \cos\bar{x}_a)``.
 | ``\bar{v} = \bar{p}/(m w)`` (no recoil, control) | ``0.0306`` | ``> 10^{-2}`` |
 | with recoil, 3 fixed-point sweeps only | ``0.0113`` | (not converged) |
 
-The implicit midpoint rule is symplectic for any Hamiltonian [HairerLubichWanner:2006](@cite) once
-its fixed-point equation is solved; the last row shows that the check sees an unconverged step.
+The implicit midpoint method is symplectic for every smooth Hamiltonian
+[HairerLubichWanner:2006](@cite) once its nonlinear stage equation is converged; stopping after 3
+sweeps (row 3) leaves a measurable residual ``0.0113`` that the test catches immediately.
 
-The animation follows the pseudo-time flow step with recoil of suite 2 from the initial markers
-through the flow step at the old weights to the new weights.
+The animation follows the passing pseudo-time flow step from the initial markers through the flow
+step at old weights to the reweighted state:
 
 ```@example sliced-suites
 ex2 = pseudo_time_flow_experiment()
@@ -81,12 +86,14 @@ nothing # hide
 
 ## [Suite 3: the autonomous map in one and two dimensions](@id sliced-autonomous-suite)
 
-[`autonomous_map_experiment`](@ref). In ``d = 1``: 16 random markers on ``[-\pi, \pi) \times \mathbb{R}``
-(``m = 1.25``), a frozen plan with ``B_v = B_x = 4``, multipliers that depend on the slot only,
-``\mu_a \propto 0.25 + \exp(-v_j^2 / 2.5)``, and final weights from a kernel ratio limited to
-``w_{\mathrm{ref}} \mu_a e^{\pm 0.25}``. In ``d = 2``: 12 random markers in 2D-2V, the per-axis
-lift with two fixed index slices, one squeeze per axis with multipliers from ``|v|^2``, weights
-``\propto \mu (1 + 0.15 \cos(\bar{x}_1 + \bar{x}_2))``.
+[`autonomous_map_experiment`](@ref) tests the full four-stage theorem
+([the composed map](@ref sliced-composed-map)) in both 1D-1V and 2D-2V. In ``d = 1``, 16 random
+markers on ``[-\pi, \pi) \times \mathbb{R}`` (``m = 1.25``) define a frozen plan with
+``B_v = B_x = 4``, slot-only multipliers ``\mu_a \propto 0.25 + \exp(-v_j^2 / 2.5)``, and final
+weights from a kernel density ratio smoothly clamped to ``w_{\mathrm{ref}} \mu_a e^{\pm 0.25}``.
+In ``d = 2``, 12 random markers in 2D-2V undergo [`per_axis_sliced_lift`](@ref) with two fixed
+index slices, one squeeze per axis using shared multipliers from ``\lvert v \rvert^2``, and weights
+``\propto \mu (1 + 0.15 \cos(\bar{x}_1 + \bar{x}_2))``:
 
 | case | value | threshold |
 |:--|--:|:--|
@@ -97,12 +104,13 @@ lift with two fixed index slices, one squeeze per axis with multipliers from ``|
 | ``d = 2``: symplecticity defect | ``6.7 \times 10^{-16}`` | ``< 10^{-13}`` |
 | ``d = 2``: momentum error (largest component) | ``5.6 \times 10^{-17}`` | ``< 10^{-15}`` |
 
-The first control drops ``(\nabla^2 S)^{-1}``: the positions follow the quantile map and the
-momenta stay. The second lets the multipliers of the squeeze depend on the squeezed state; the
-squeeze is then not the linear cotangent lift of the [proposition](@ref sliced-squeeze-structure).
+The first control drops ``(\nabla^2 S)^{-1}``, moving coordinates without the conjugate recoil.
+The second control makes ``\mu`` depend smoothly on the lifted state ``(\hat{x}, \hat{p})``; the
+squeeze is then no longer the constant-matrix linear cotangent lift of the
+[weight-squeeze proposition](@ref sliced-squeeze-structure), violating symplecticity by ``10.8``.
 
-The animation follows the one-dimensional autonomous map of suite 3 from the initial markers
-through the sliced lifts, the weight squeeze and the new weights.
+The animation follows the one-dimensional autonomous map through the sliced lifts, the weight
+squeeze, and the final reweighting:
 
 ```@example sliced-suites
 ex3 = autonomous_map_experiment()
@@ -116,10 +124,11 @@ nothing # hide
 
 ## [Suite 4: composition with a later flow step](@id sliced-composition-suite)
 
-[`composition_defect_experiment`](@ref): two markers (``m = 1.4``), the canonical shear
-``\bar{p}_a = p_a - \cos x_a`` with the weights
-``\bar{w} = (1 + 0.4 \bar{x}_1^2 + 0.2 \bar{p}_2, \ 1.2 + 0.3 \bar{x}_2 \bar{p}_1)``, then the
-free flow for ``t = 0.7`` at frozen weights.
+[`composition_defect_experiment`](@ref) tests the
+[composition-defect proposition](@ref sliced-composition-defect) on two markers (``m = 1.4``): the
+canonical shear ``\bar{p}_a = p_a - \cos x_a`` paired with state-dependent weights
+``\bar{w} = (1 + 0.4 \bar{x}_1^2 + 0.2 \bar{p}_2, \ 1.2 + 0.3 \bar{x}_2 \bar{p}_1)``, followed by
+free streaming for ``t = 0.7`` at frozen ``\bar{w}``:
 
 | quantity | value | threshold |
 |:--|--:|:--|
@@ -129,11 +138,14 @@ free flow for ``t = 0.7`` at frozen weights.
 | extended flow, ``\dot{\theta} = -\partial H/\partial\bar{w}`` | ``1.7 \times 10^{-16}`` | ``< 10^{-14}`` |
 | extended flow, ``\dot{\theta} = +\partial H/\partial\bar{w}`` (control) | ``0.781`` | ``> 10^{-1}`` |
 
-This checks the [composition defect](@ref sliced-composition-defect) with
-``A_a = -t \, \bar{p}_a^2 / (2 m \bar{w}_a^2)``.
+The measured defect ``0.0357`` matches the closed-form identity
+``-\sum_a \mathrm{d}A_a \wedge \mathrm{d}\bar{w}_a`` with
+``A_a = -t \, \bar{p}_a^2 / (2 m \bar{w}_a^2)`` to ``1.1 \times 10^{-16}``, vanishes to round-off
+when weights are constant, and confirms that the extended flow is canonical only with the sign
+``\dot{\theta}_a = -\partial H / \partial \bar{w}_a``.
 
-The animation follows the composed map of suite 4 from the initial markers through the canonical
-shear with state-dependent weights to the free-flow step.
+The animation follows the composed map of suite 4 from the initial markers through the shear with
+state-dependent weights to the free-flow step:
 
 ```@example sliced-suites
 ex4 = composition_defect_experiment()

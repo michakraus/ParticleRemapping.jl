@@ -589,6 +589,32 @@
   `Verification`, and added two hand-calculable worked examples (2-marker weight-dependent
   separation and explicit Maxwellian fold pair) and exercises to `obstructions.md`. Added
   `test/verification/foundations_docs.jl` under `"core"` in `test/runtests.jl`.
+- Rewrote the nine Sliced redistribution tutorial pages (`docs/src/sliced/{index,structure,algorithm,experiments,suites,long-time,holes,failures,limitations}.md`)
+  as a graduate-level scientific computing tutorial and updated `docs/src/verification/sliced.md`,
+  preserving all 41 existing `@id` anchors, `<AlgorithmPlayer :player="sliced" />`, all 16 `<video>`
+  embeds, and all standard-benchmark invariants: framed sliced quantile cotangent lifts in
+  Knothe–Rosenblatt / Brenier optimal-transport context (`Rosenblatt:1952`, `Knothe:1957`,
+  `Brenier:1991`, `Villani:2009`); reconciled the 6-panel walkthrough numbering with the 4
+  algebraic stages and defined "slot" before first use (`index.md`, `algorithm.md`); added
+  first-principles derivations of `S(u)` (1D quantile OT, hyperbolic mollification, and ANOVA
+  decomposition `E_0 ⊕ E_1 ⊕ E_2`), `\kappa_b` (`\kappa^2 + \rho\kappa - 1 = 0`), and the
+  weight-squeeze matrix `M` with canonical duality `M^{-\top}`, added the strict-ordering hypothesis
+  in the quantile limit, stated smoothness/domain/flow-existence hypotheses without undefined `W`
+  in the composition-defect proposition, and added five graduate exercises (`structure.md`);
+  documented the `(1 - 1/n_x)` spacing factor for `\varepsilon_p` and added a 4-marker
+  hand-verifiable worked example verified against `SlicedRedistribution` (`algorithm.md`);
+  disclosed the `Vmax = 2.25` switch in `standard_remap_history(:sliced)` versus
+  `case_method(:sliced, long)` (`experiments.md`); clarified the `\ell^2` operator-norm bound versus
+  coordinatewise `\ell^\infty` excursions (`holes.md`, `failures.md`, `limitations.md`), the
+  non-periodic Euclidean `\mathbb{R}^N` action of the lifts and squeeze (`index.md`,
+  `algorithm.md`, `structure.md`, `limitations.md`), the exact non-uniform checkerboard probe setups
+  and strictly positive Gaussian KDE underflow behaviour (`failures.md`), and canonical `\omega` on
+  `(x, p)` versus presymplectic `\omega_N` on `(x, v, w)` (`limitations.md`); removed all bare
+  `K`-codes and raw `test/*.jl` paths from the tutorial pages and consolidated standard/PIC test
+  cross-references and tracked `SlicedRedistribution` known issues (`K5`–`K7`, `K27`, `K46`,
+  `K56`–`K57`, `K61`–`K65`) in `docs/src/verification/sliced.md` linking
+  `@ref verification-known-issues`. Added `test/verification/sliced_docs.jl` under `"core"` in
+  `test/runtests.jl`.
 
 ### Removed
 

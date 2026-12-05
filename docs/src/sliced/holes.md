@@ -4,16 +4,19 @@
 CurrentModule = ParticleRemapping.SlicedRedistribution
 ```
 
-This page shows the sliced lifts alone, without the squeeze, on the markers of the standard
-checkerboard with the one-slice control, and a 2D-2V hole between the axes that the per-axis lifts
-do not see. The full remap of the checkerboard is part of the
-[standard experiments](@ref sliced-experiments).
+This page isolates what the sliced lifts ``\Psi_p \circ \Psi_q`` accomplish on their own, without
+the weight squeeze, on two geometric hole-filling tests: the 1D-1V checkerboard (paired with a
+one-slice marginal control) and a 2D-2V hole between axes that per-axis slices cannot detect. The
+full four-stage remap of the checkerboard appears on the
+[numerical experiments](@ref sliced-experiments) page.
 
 ## [The lifts on the checkerboard](@id sliced-checkerboard)
 
-[`checkerboard_experiment`](@ref): 400 markers of weight ``1/400`` (``m = 1``), uniform in the
-quadrants ``Q_1 = [0, 1)^2`` and ``Q_3 = [-1, 0)^2``; ``Q_2`` and ``Q_4`` are empty, and both
-marginals are uniform on ``[-1, 1]``. Only the lifts act, the weights do not change.
+[`checkerboard_experiment`](@ref) places ``N = 400`` equal-weight markers (``w_a = 1/400``,
+``m = 1``) uniformly in quadrants ``Q_1 = [0, 1)^2`` and ``Q_3 = [-1, 0)^2``, leaving ``Q_2`` and
+``Q_4`` completely empty while both one-dimensional marginals remain uniform on ``[-1, 1]``. Only
+the lifts ``\Psi_p \circ \Psi_q`` act, with ``\beta_{\mathrm{mean}} = 0.80``,
+``\beta_{\mathrm{intra}} = 0.85``, and unchanged weights:
 
 | map | ``Q_1`` | ``Q_2`` | ``Q_3`` | ``Q_4`` | largest ``\lvert x \rvert`` | largest ``\lvert v \rvert`` |
 |:--|--:|--:|--:|--:|--:|--:|
@@ -21,13 +24,27 @@ marginals are uniform on ``[-1, 1]``. Only the lifts act, the weights do not cha
 | sliced lifts, ``B_v = 10``, ``B_x = 20`` | 98 | 101 | 112 | 89 | 1.28 | 1.04 |
 | one slice for each lift (control) | 200 | 0 | 200 | 0 | 6.77 | 1.79 |
 
-The thresholds are ``Q_2 + Q_4 < 20`` for the control and ``65 \le Q_k \le 135`` for the sliced
-lifts. Within each velocity slice the positions lie on one side of ``x = 0``; ``\Psi_q`` spreads
-them over ``[-1, 1]`` and so fills ``Q_2`` and ``Q_4``. The one-slice lifts see the uniform
-marginals and leave the markers in their quadrants. They also stretch the conjugate variables:
-without anchors the cotangent part ``(\nabla^2 S)^{-1}`` amplifies them by up to
-``1 / (1 - \beta_{\mathrm{intra}}) = 6.7`` where the Laplacian of the potential is weak. The
-markers have equal weights, so the figure colours each marker by the quadrant it comes from.
+Verification thresholds require ``Q_2 + Q_4 < 20`` for the one-slice control and
+``65 \le Q_k \le 135`` for the sliced lifts ([verification](@ref sliced-verification)). Within each
+velocity slice, the positions lie strictly on one side of ``x = 0``, so ``\Psi_q`` spreads them
+across ``[-1, 1]`` and populates ``Q_2`` and ``Q_4`` nearly evenly. By contrast, the one-slice
+control sees only the already-uniform marginals and leaves every marker in its original quadrant.
+
+The one-slice control also illustrates an important linear-algebraic distinction between operator
+norms. By the [sliced-lift proposition](@ref sliced-lift-structure), the minimum eigenvalue of
+``\nabla^2 S`` is bounded below by ``1 - \beta_{\mathrm{intra}} = 0.15``, which bounds the
+**``\ell^2`` operator norm** of the inverse Hessian:
+
+```math
+\lVert (\nabla^2 S)^{-1} \rVert_2 \le \frac{1}{1 - \beta_{\mathrm{intra}}} = \frac{1}{0.15} \approx 6.67 .
+```
+
+This is an ``\ell^2`` norm bound, **not** a coordinatewise ``\ell^\infty`` bound (for an
+``N \times N`` matrix, ``\lVert A \rVert_\infty`` can exceed ``\lVert A \rVert_2`` by up to
+``\sqrt{N}``). In the one-slice control, ``\lVert (\nabla^2 S_2)^{-1} \rVert_2 = 6.67`` respects
+the spectral bound while ``\lVert (\nabla^2 S_2)^{-1} \rVert_\infty = 12.30``, which explains why
+individual marker coordinates reach ``\lvert x \rvert = 6.77 > 6.67``. Because all markers carry
+equal weight, the figure colours each marker by its quadrant of origin:
 
 ```@example sliced-experiments
 using ParticleRemapping, CairoMakie
@@ -36,8 +53,8 @@ ex = checkerboard_experiment()
 plot_checkerboard_filling(ex)
 ```
 
-The animation follows the velocity-slice lift and the position-slice lift of the checkerboard
-experiment on the frozen plan, with the quadrant axes dashed.
+The animation follows the velocity-slice lift and position-slice lift on the frozen plan, with the
+quadrant axes dashed:
 
 ```@example sliced-experiments
 animate_stages("sliced-checkerboard-lifts.mp4", lift_frames(ex.plan, ex.before);
@@ -52,14 +69,14 @@ nothing # hide
 
 ## [A hole between the axes](@id sliced-hole-between-axes)
 
-Each lift reads its slices and targets from the two-dimensional marginal ``(x_\ell, v_\ell)``
-only, so the lifts cannot see a hole in the joint distribution of different axes, such as in
-``(x_1, x_2)``, ``(v_1, v_2)`` or ``(x_1, v_2)``. The analogue of the
-[checkerboard](@ref sliced-checkerboard) one dimension up shows it: 360 equal-weight markers in
-2D-2V fill the quadrants ``Q_1`` and ``Q_3`` of the ``(x_1, x_2)`` plane, with velocities
-uniform on ``[-1, 1]^2`` and independent of the positions, so every marginal
-``(x_\ell, v_\ell)`` is even. The checkerboard of the same markers in ``(x_1, v_1)`` is the
-control:
+In ``d > 1`` dimensions, each per-axis lift reads its slices and targets solely from the
+two-dimensional marginal ``(x_\ell, v_\ell)``. Consequently, per-axis lifts cannot detect a hole in
+the joint distribution of two distinct axes — such as ``(x_1, x_2)``, ``(v_1, v_2)``, or
+``(x_1, v_2)``. The 2D-2V analogue of the [checkerboard](@ref sliced-checkerboard) makes this
+concrete: 360 equal-weight markers occupy quadrants ``Q_1`` and ``Q_3`` of the ``(x_1, x_2)``
+position plane with independent velocities uniform on ``[-1, 1]^2``, so every two-dimensional
+marginal ``(x_\ell, v_\ell)`` is already uniform. A 1D-1V checkerboard in ``(x_1, v_1)`` with the
+same marker count and slicing serves as the control:
 
 ```@example sliced-hole-between-axes
 using ParticleRemapping
@@ -83,15 +100,16 @@ x̄ = periodic_wrap.(r.markers.x, π)
     control_x1_v1_after_lifts = phase_quadrant_counts(r1.info.q̂, r1.info.p̂))
 ```
 
-The per-axis lifts leave most markers in the quadrants ``Q_1`` and ``Q_3`` of ``(x_1, x_2)``,
-while the same lifts fill the checkerboard in ``(x_1, v_1)``. After the squeeze the counts are
-more even, but not by the lifts: the multipliers come from the density ratio in all four
-coordinates, which is small in the empty quadrants, and the squeeze moves the markers of those
-slots far from their anchors and across the periodic box (K6). `test/sliced/peraxis.jl` checks
-the counts after the lifts.
+The per-axis lifts leave nearly all markers in ``Q_1`` and ``Q_3`` of ``(x_1, x_2)``, whereas the
+same lifts fill the ``(x_1, v_1)`` checkerboard cleanly. After the full remap, the ``(x_1, x_2)``
+quadrant counts appear more even — not because of the lifts, but because the ``2d``-dimensional
+kernel density ratio assigns small multipliers ``\mu_a`` to slots near empty regions and the
+squeeze ``T_\mu`` displaces those markers far from their anchors across the periodic box
+([limitations](@ref sliced-limitations)). The [verification ledger](@ref sliced-verification)
+records the automated quadrant checks for both cases.
 
-The animation follows the 2D-2V remap of the hole between the axes in the ``(x_1, x_2)`` position
-plane through the velocity lift, position lift, weight squeeze and gauge step.
+The animation follows this 2D-2V remap projected onto the ``(x_1, x_2)`` position plane through the
+velocity lift, position lift, weight squeeze, and gauge step:
 
 ```@example sliced-hole-between-axes
 using CairoMakie
