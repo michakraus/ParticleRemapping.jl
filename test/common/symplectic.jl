@@ -133,6 +133,34 @@ end
         Float16(5900.0); rtol = 1e-2)
     @test ParticleRemapping.symplectic_2form([nextfloat(0.0), 0.0], [0.0, 1e160]) > 0.0
 
+    # Mixed extreme scales: large entries in one half must not crush tiny entries in the other
+    u_mix64 = [1e200, 0.0]
+    w_mix64 = [1e200, 1e-200]
+    @test isapprox(ParticleRemapping.symplectic_2form(u_mix64, w_mix64),
+        dot(u_mix64, canonical_J(1) * w_mix64); rtol = 8eps())
+    @test isapprox(
+        ParticleRemapping.symplectic_2form(Float32[1e30, 0.0],
+            Float32[1e30, 1e-30]),
+        1.0f0; rtol = 8eps(Float32))
+    @test isapprox(ParticleRemapping.symplectic_2form([1e160, 0.0], [1e160, 1.3e-160]),
+        1.3; rtol = 8eps())
+
+    # Fallback branch coverage in symplectic_2form:
+    # non-finite inputs bypass scaling, N >= 2 mixed overflow keeps acc_lo unscaled,
+    # overflowing pair differences cancel in acc_hi, and overflowing acc_lo carries into acc_hi
+    @test ParticleRemapping.symplectic_2form([Inf, 0.0], [0.0, 1e-300]) === Inf
+    @test isapprox(
+        ParticleRemapping.symplectic_2form([1e200, 1e200, 1e200, 0.0],
+            [1e200, 0.0, 1e200, 1e-220]), 1e-20; rtol = 8eps())
+    @test isapprox(
+        ParticleRemapping.symplectic_2form([1e200, 2.0, 1e200, 3.0],
+            [1e200, 5.0, 1e200, 7.0]), -1.0; rtol = 8eps())
+    @test ParticleRemapping.symplectic_2form([1e308, -1e308, -1e308, 1e308],
+        [1.0, 1.0, 1.0, 1.0]) == 0.0
+    @test ParticleRemapping.symplectic_2form(
+        [1e308, 1e308, 1e308, 1e308, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, -1.0, -1.0]) == 0.0
+
     # Subnormal and huge ε in matrix_free_symplecticity_defect must not overflow inv(2ε)
     # At ε = floatmin(T)/8, 2ε is subnormal and inv(2ε) overflows to Inf, yet (fp - fm)/ε/2 stays accurate
     d_sub64 = ParticleRemapping.matrix_free_symplecticity_defect(identity, zeros(4);
@@ -156,8 +184,20 @@ end
     d_huge = ParticleRemapping.matrix_free_symplecticity_defect(z -> zeros(length(z)),
         zeros(4); ε = floatmax(Float64))
     @test isfinite(d_huge) && isapprox(d_huge, 1.0; rtol = 1e-12)
+    # Overflowing fp - fm at ε = floatmax(T) falls back to ((fp / 2) - (fm / 2)) / ε
+    d_id_max64 = ParticleRemapping.matrix_free_symplecticity_defect(identity, zeros(4);
+        ε = floatmax(Float64))
+    @test isfinite(d_id_max64) && d_id_max64 < 1e-13
+    d_id_max32 = ParticleRemapping.matrix_free_symplecticity_defect(
+        identity, zeros(Float32, 4); ε = floatmax(Float32))
+    @test d_id_max32 isa Float32 && isfinite(d_id_max32) && d_id_max32 < 1e-5
+    # Subnormal outputs stay on the unhalved ((fp - fm) / ε) / 2 path rather than underflowing
+    f_sub(z) = ifelse.(z .> 0, nextfloat(0.0), ifelse.(z .< 0, -nextfloat(0.0), 0.0))
+    d_sub_nf = ParticleRemapping.matrix_free_symplecticity_defect(f_sub, zeros(2);
+        n_pairs = 1, ε = 2.0 * nextfloat(0.0), seed = 0)
+    @test isfinite(d_sub_nf) && d_sub_nf < 0.9
 
-    # Zero-allocation check for symplectic_2form behind a function barrier
+    # Zero-allocation check for symplectic_2form behind a function barrier (fast and fallback paths)
     alloc_2form(f::F, a::A, b::B) where {F, A, B} = (f(a, b); @allocated f(a, b))
     alloc_ctrl(f::F, a::A) where {F, A} = (f(a); @allocated f(a))
     ua = randn(Xoshiro(3), 400)
@@ -165,6 +205,9 @@ end
     @test alloc_ctrl(collect, ua) > 0
     if Base.JLOptions().check_bounds != 1
         @test alloc_2form(ParticleRemapping.symplectic_2form, ua, wa) == 0
+        u_ov = [1e160, 1e160]
+        w_ov = [1e160, 1e160]
+        @test alloc_2form(ParticleRemapping.symplectic_2form, u_ov, w_ov) == 0
     end
 
     # Non-default n_pairs, ε, seed reproducibility

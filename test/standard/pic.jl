@@ -780,6 +780,9 @@ end
     @test occursin(r"^ArgumentError: realistic_pic_case needs nx >= 1",
         shown(ArgumentError, () -> ParticleRemapping.realistic_pic_case(:two_stream;
             N = 100, nx = 0)))
+    @test occursin(r"^ArgumentError: realistic_pic_case needs nx >= 1 and <= \d+, got ",
+        shown(ArgumentError, () -> ParticleRemapping.realistic_pic_case(:two_stream;
+            N = 100, nx = big(2)^70)))
     for bad_dt in (0.0, -0.05, NaN, Inf)
         @test occursin(r"^ArgumentError: realistic_pic_case needs finite dt > 0",
             shown(ArgumentError, () -> ParticleRemapping.realistic_pic_case(:two_stream;

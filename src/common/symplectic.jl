@@ -109,40 +109,46 @@ function symplectic_2form(u::AbstractVector, w::AbstractVector)
         throw(ArgumentError("symplectic_2form: vectors must have even length, got $d"))
     n = d ÷ 2
     T = float(promote_type(eltype(u), eltype(w)))
-    if T <: Base.IEEEFloat
-        su = zero(T)
-        sw = zero(T)
-        @inbounds for i in 1:d
-            au = abs(T(u[i]))
-            aw = abs(T(w[i]))
-            if !isfinite(au) || !isfinite(aw)
-                su = T(NaN)
-                break
-            end
-            au > su && (su = au)
-            aw > sw && (sw = aw)
-        end
-        if isfinite(su) && isfinite(sw) && su > zero(T) && sw > zero(T)
-            hi = sqrt(floatmax(T)) / T(4)
-            lo = sqrt(floatmin(T)) * T(4)
-            if su > hi || sw > hi || su < lo || sw < lo
-                emax = exponent(floatmax(T))
-                eu = clamp(exponent(su), -emax, emax)
-                ew = clamp(exponent(sw), -emax, emax)
-                inv_u = ldexp(one(T), -eu)
-                inv_w = ldexp(one(T), -ew)
-                acc = zero(T)
-                @inbounds for i in 1:n
-                    acc += (T(u[i]) * inv_u) * (T(w[n + i]) * inv_w) -
-                           (T(u[n + i]) * inv_u) * (T(w[i]) * inv_w)
-                end
-                return ldexp(acc, eu + ew)
-            end
-        end
-    end
     acc = zero(T)
     @inbounds for i in 1:n
         acc += T(u[i]) * T(w[n + i]) - T(u[n + i]) * T(w[i])
+    end
+    if T <: Base.IEEEFloat && !isfinite(acc)
+        all_finite = true
+        @inbounds for i in 1:d
+            if !isfinite(T(u[i])) || !isfinite(T(w[i]))
+                all_finite = false
+                break
+            end
+        end
+        if all_finite
+            K = (exponent(floatmax(T)) ÷ 2) + 2
+            s_fac = ldexp(one(T), -K)
+            acc_hi = zero(T)
+            acc_lo = zero(T)
+            @inbounds for i in 1:n
+                ux = T(u[i])
+                up = T(u[n + i])
+                wx = T(w[i])
+                wp = T(w[n + i])
+                p1 = ux * wp
+                p2 = up * wx
+                if isfinite(p1) && isfinite(p2) && isfinite(p1 - p2)
+                    term = p1 - p2
+                    if isfinite(acc_lo + term)
+                        acc_lo += term
+                    else
+                        acc_hi += ldexp(acc_lo, -2 * K) + ldexp(term, -2 * K)
+                        acc_lo = zero(T)
+                    end
+                else
+                    t1 = isfinite(p1) ? ldexp(p1, -2 * K) : (ux * s_fac) * (wp * s_fac)
+                    t2 = isfinite(p2) ? ldexp(p2, -2 * K) : (up * s_fac) * (wx * s_fac)
+                    acc_hi += t1 - t2
+                end
+            end
+            return iszero(acc_hi) ? acc_lo : ldexp(acc_hi + ldexp(acc_lo, -2 * K), 2 * K)
+        end
     end
     acc
 end
@@ -224,6 +230,21 @@ function _weight_scaled_tangent_pairs(::Type{T}, mw::AbstractVector, n_pairs::In
     pairs
 end
 
+# Evaluate `scale * ((fp - fm) / (2 ε))` into `out`, halving before subtraction only when
+# `fp - fm` overflows so subnormal outputs keep accuracy while `ε` near `floatmax` stays finite.
+function _central_diff_scaled!(out::AbstractVector{T}, fp::AbstractVector,
+        fm::AbstractVector, εT::T, scale::T = one(T)) where {T}
+    @inbounds for k in eachindex(out, fp, fm)
+        fpk = T(fp[k])
+        fmk = T(fm[k])
+        diff = fpk - fmk
+        deriv = isfinite(diff) ? (diff / εT) / T(2) :
+                ((fpk / T(2)) - (fmk / T(2))) / εT
+        out[k] = deriv * scale
+    end
+    out
+end
+
 function _matrix_free_defect_on_pairs(Φ, z::AbstractVector, pairs, ::Type{T},
         εT::T) where {T}
     d = length(z)
@@ -246,7 +267,7 @@ function _matrix_free_defect_on_pairs(Φ, z::AbstractVector, pairs, ::Type{T},
             "matrix_free_symplecticity_defect: Φ returned lengths $(length(fp)) and " *
             "$(length(fm)), expected $d"))
         (all(isfinite, fp) && all(isfinite, fm)) || return T(NaN)
-        @. Du = ((fp - fm) / εT) / T(2)
+        _central_diff_scaled!(Du, fp, fm, εT)
 
         @. zp = z + εT * w
         @. zm = z - εT * w
@@ -260,7 +281,7 @@ function _matrix_free_defect_on_pairs(Φ, z::AbstractVector, pairs, ::Type{T},
             "matrix_free_symplecticity_defect: Φ returned lengths $(length(gp)) and " *
             "$(length(gm)), expected $d"))
         (all(isfinite, gp) && all(isfinite, gm)) || return T(NaN)
-        @. Dw = ((gp - gm) / εT) / T(2)
+        _central_diff_scaled!(Dw, gp, gm, εT)
 
         ω0 = symplectic_2form(u, w)
         ω1 = symplectic_2form(Du, Dw)

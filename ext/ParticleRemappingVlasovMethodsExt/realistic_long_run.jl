@@ -104,7 +104,7 @@ function _advance_cumulative_symp!(pairs_cur, ω0s, denoms, method, before::Mark
                !all(isfinite, fm)
                 return NaN
             end
-            @. u_new = (((fp - fm) / ε) / 2.0) * su
+            ParticleRemapping._central_diff_scaled!(u_new, fp, fm, ε, su)
         end
 
         w_new = zeros(Float64, d)
@@ -118,7 +118,7 @@ function _advance_cumulative_symp!(pairs_cur, ω0s, denoms, method, before::Mark
                !all(isfinite, gm)
                 return NaN
             end
-            @. w_new = (((gp - gm) / ε) / 2.0) * sw
+            ParticleRemapping._central_diff_scaled!(w_new, gp, gm, ε, sw)
         end
 
         pairs_cur[j] = (u_new, w_new)
@@ -501,7 +501,9 @@ function _continuum_time_grid(tfinal::Float64, dt::Float64, save_dt::Float64;
         "run_continuum_reference: substeps $actual_save_dt / $target_dt exceeds Int range"))
     nsub = max(1, ceil(Int, q_sub))
     dt_eff = actual_save_dt / nsub
-    nsteps = Base.checked_mul(nframes_minus_1, nsub)
+    widemul(nframes_minus_1, nsub) <= typemax(Int) || throw(ArgumentError(
+        "run_continuum_reference: total steps $nframes_minus_1 * $nsub exceeds Int range"))
+    nsteps = nframes_minus_1 * nsub
     (; t_save, nsub, dt_eff, nsteps)
 end
 

@@ -105,6 +105,12 @@ function ParticleRemapping.remap(::Shrink, mk::Markers)
     RemapResult(Markers(copy(mk.x), copy(mk.v), mk.w ./ 1e200; m = mk.m), (;))
 end
 
+# The exact identity remap, returning copies of the input markers.
+struct IdentityRemap <: AbstractRemap end
+function ParticleRemapping.remap(::IdentityRemap, mk::Markers)
+    RemapResult(Markers(copy(mk.x), copy(mk.v), copy(mk.w); m = mk.m), (;))
+end
+
 @testset "the extension loads with VlasovMethods" begin
     @test Base.get_extension(ParticleRemapping, :ParticleRemappingVlasovMethodsExt) isa
           Module
@@ -910,6 +916,14 @@ end
         abs(r_p0.momentum[end] - r_p0.momentum[1]) / (r_p0.mass[1] * v_th_p0);
         rtol = 1e-12)
     @test r_p0.rel_momentum[end] < 10.0  # would be > 1e15 if P_scale fell back to 1e-16
+
+    # _advance_cumulative_symp! handles overflowing fp - fm at ε = floatmax(Float64)
+    ext = Base.get_extension(ParticleRemapping, :ParticleRemappingVlasovMethodsExt)
+    mk_id = Markers([0.0], [1.0], [1.0])
+    pairs_id = [([1.0, 0.0], [0.0, 1.0])]
+    d_adv_max = ext._advance_cumulative_symp!(
+        pairs_id, [1.0], [1.0], IdentityRemap(), mk_id, floatmax(Float64))
+    @test isfinite(d_adv_max) && d_adv_max < 1e-13
 end
 
 @testset "run_realistic_pic: timeout, failure partial history, and guards" begin
@@ -1084,4 +1098,10 @@ end
     @test occursin(r"^ArgumentError: run_continuum_reference needs finite save_dt > 0",
         shown(ArgumentError, () -> ParticleRemapping.run_continuum_reference(case;
             save_dt = -0.1)))
+    case_step_ov = ParticleRemapping.realistic_pic_case(:two_stream; N = 100, nx = 16,
+        dt = 0.05, tfinal = 1e18)
+    @test occursin(r"^ArgumentError: run_continuum_reference: total steps",
+        shown(ArgumentError,
+            () -> ParticleRemapping.run_continuum_reference(case_step_ov;
+                solver = :grid_arakawa, nx = 16, nv = 32, dt = 0.05, save_dt = 1e14)))
 end

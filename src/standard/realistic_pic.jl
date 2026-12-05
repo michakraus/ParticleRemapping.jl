@@ -147,7 +147,8 @@ function realistic_pic_case(name::Symbol; N::Integer = 2500, seed::Integer = 123
         nx::Integer = 64, dt::Real = 0.05, tfinal::Real = 200.0)
     name in _REALISTIC_CASE_NAMES || throw(ArgumentError(
         "unknown realistic PIC case :$name; valid cases are $_REALISTIC_CASE_NAMES"))
-    nx >= 1 || throw(ArgumentError("realistic_pic_case needs nx >= 1, got nx = $nx"))
+    1 <= nx <= typemax(Int) || throw(ArgumentError(
+        "realistic_pic_case needs nx >= 1 and <= $(typemax(Int)), got nx = $nx"))
     dtf, tf = Float64(dt), Float64(tfinal)
     isfinite(dtf) && dtf > 0 || throw(ArgumentError(
         "realistic_pic_case needs finite dt > 0, got dt = $dt"))
