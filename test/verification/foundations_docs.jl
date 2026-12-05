@@ -1,6 +1,6 @@
-# Structural, citation, mathematical-correction, and worked-example tests for the
-# rewritten Home and Foundations tutorial pages (`docs/src/index.md`,
-# `docs/src/background.md`, `docs/src/symplectic.md`, and `docs/src/obstructions.md`).
+# Structural, citation, mathematical-invariant, and worked-example tests for the
+# Home and Foundations tutorial pages (`docs/src/index.md`, `docs/src/background.md`,
+# `docs/src/symplectic.md`, and `docs/src/obstructions.md`).
 
 using ParticleRemapping
 using ForwardDiff
@@ -113,7 +113,7 @@ end
     end
 
     @testset "docs/src/index.md: taxonomy, decision guide, roadmap, and quick start" begin
-        # Structural taxonomy table (catches MU1)
+        # Structural taxonomy table
         tax_sec = extract_section(index_txt, r"(?m)^##\s+.*taxonomy.*$"i)
         @test !isempty(tax_sec)
         @test occursin(r"(?m)^\|.*\|.*\|", tax_sec)
@@ -130,7 +130,7 @@ end
         @test occursin(r"hole"i, tax_sec)
         @test occursin(r"3d3v|3\\text\{D\}3\\text\{V\}"i, tax_sec)
 
-        # Practitioner decision guide (catches MU1): bind checks to table data rows
+        # Practitioner decision guide: bind checks to table data rows
         guide_sec = extract_section(index_txt, r"(?m)^##\s+.*decision guide.*$"i)
         @test !isempty(guide_sec)
         guide_tables = filter(x -> x isa Markdown.Table, Markdown.parse(guide_sec).content)
@@ -183,7 +183,7 @@ end
         @test occursin(r"\\varphi", bg_txt)
         @test occursin(r"filament"i, bg_txt)
 
-        # Required classical PIC and remapping citations (catches MU2)
+        # Required classical PIC and remapping citations
         bg_cites = extract_cite_keys(bg_txt)
         for key in (
             "Low:1958",
@@ -196,7 +196,7 @@ end
             @test key in bg_cites
         end
 
-        # Preserved anchors and video embed
+        # Required anchors and video embed
         for anchor in ("requirements", "constructions", "notation")
             @test occursin("(@id $anchor)", bg_txt)
         end
@@ -228,7 +228,7 @@ end
         @test occursin("P_{\\bar{x}}(\\bar{v})", not_sec)
     end
 
-    @testset "docs/src/symplectic.md: Low's action, exterior calculus, T^d exactness fix, example, exercises" begin
+    @testset "docs/src/symplectic.md: Low's action, exterior calculus, T^d exactness, example, exercises" begin
         # Required citations
         symp_cites = extract_cite_keys(symp_txt)
         for key in (
@@ -249,7 +249,7 @@ end
             symp_txt)
         @test occursin(r"D\\Phi\^\{\\mathsf\{T\}\}\s*\\mathbb\{J\}\s*D\\Phi\s*=\s*\\mathbb\{J\}", symp_txt)
 
-        # Global exactness fix on T^d × R^d (catches MU3)
+        # Global exactness caveat on T^d × R^d
         @test !occursin("is closed, hence exact", symp_txt)
         @test !occursin("closed, hence exact", symp_txt)
         @test occursin(r"H\^1\(\\mathbb\{T\}\^d", symp_txt)
@@ -262,7 +262,7 @@ end
         @test occursin(r"second-order"i, pb_m.captures[1])
         @test !occursin(r"fourth-order"i, pb_m.captures[1])
 
-        # 2-marker gauge-step worked example subsection present and numbers match Julia (catches MU3)
+        # 2-marker gauge-step worked example subsection and numerical verification
         wex_sec = extract_section(symp_txt, r"(?m)^###\s+Worked example:.*$"i; level = 3)
         @test !isempty(wex_sec)
         @test occursin("gauge_step", wex_sec)
@@ -301,12 +301,12 @@ end
         Ω1 = presymplectic_matrix(G_map(y1); m = 2.0)
         @test norm(transpose(DG) * Ω1 * DG - Ω0) ≤ 8 * eps(Float64) * norm(Ω0)
 
-        # Exercises section with at least 3 numbered exercises (catches MU3)
+        # Exercises section with at least 3 numbered exercises
         ex_sec = extract_section(symp_txt, r"(?m)^##\s+(?:\[)?Exercises(?:\]\(@id [^)]+\))?\s*$")
         @test !isempty(ex_sec)
         @test length(collect(eachmatch(r"(?m)^\d+\.\s+", ex_sec))) >= 3
 
-        # Preserved anchors and figure
+        # Required anchors and figure
         for anchor in (
             "weighted-markers",
             "canonical-coordinates",
@@ -322,12 +322,12 @@ end
         @test occursin("plot_gauge_orbits()", symp_txt)
     end
 
-    @testset "docs/src/obstructions.md: mathematical fixes, worked examples, exercises, verification separation" begin
-        # 1. Construction ordinal fix (catches MU4)
+    @testset "docs/src/obstructions.md: structural theorems, worked examples, exercises, verification links" begin
+        # 1. Canonical-transport construction ordinal
         @test !occursin("canonical transport of the first construction", obs_txt)
         @test occursin("third construction", obs_txt)
 
-        # 2. PairwiseSplineHamiltonian mean-field fix scoped to uncoupled-maps (catches MU4)
+        # 2. PairwiseSplineHamiltonian mean-field framing scoped to uncoupled-maps
         uncoupled_sec = extract_section(obs_txt,
             r"(?m)^###\s+\[Uncoupled maps\]\(@id uncoupled-maps\)";
             level = 3)
@@ -343,14 +343,14 @@ end
             r"pairwise\b[^\n.]*\b(break|breaks|escape|escapes)\b[^\n.]*\b(single[- ]marker|mean[- ]field)"i,
             obs_txt)
 
-        # 3. Tightened one-map diffeomorphism hypothesis
+        # 3. One-map global diffeomorphism hypothesis
         one_map_sec = extract_section(obs_txt,
             r"(?m)^###\s+\[One map for all markers\]\(@id one-map-for-all-markers\)";
             level = 3)
         @test occursin(r"global diffeomorphism"i, one_map_sec)
         @test occursin(r"contractive|small\s+``?\\tau"i, one_map_sec)
 
-        # 4. Poisson-map / Casimir pullback phrasing fix in two-readings
+        # 4. Poisson-map Casimir pullback statement in two-readings
         two_readings_sec = extract_section(obs_txt,
             r"(?m)^###\s+\[Two readings of symplecticity\]\(@id two-readings\)";
             level = 3)
@@ -361,11 +361,11 @@ end
         @test occursin(r"pullback"i, two_readings_sec)
         @test occursin(r"\\Phi\^\*\s*C|\\Phi\^\*\s*w_a", two_readings_sec)
 
-        # 5. Qualified "no numerical diffusion" claim
+        # 5. Coarse-graining qualification of numerical diffusion
         @test !occursin("it introduces no numerical diffusion", obs_txt)
         @test occursin(r"coarse[- ]graining"i, obs_txt)
 
-        # 6. Verification separation: zero raw test/*.jl paths (catches MU5)
+        # 6. Verification separation: zero raw test/*.jl paths
         @test !occursin(r"\btest/[A-Za-z0-9_/]+\.jl\b", obs_txt)
         @test occursin("@ref verification", obs_txt)
         @test occursin("@ref projection-verification", obs_txt)
@@ -434,7 +434,7 @@ end
         @test !isempty(ex_sec)
         @test length(collect(eachmatch(r"(?m)^\d+\.\s+", ex_sec))) >= 3
 
-        # 9. Preserved anchors, plots, and video
+        # 9. Required anchors, plots, and video
         for anchor in (
             "obstructions",
             "finite-marker-sets",
@@ -464,7 +464,7 @@ end
             ("symplectic.md", symp_txt),
             ("obstructions.md", obs_txt)
         )
-            # Zero bare K-codes (catches MU5)
+            # Zero bare K-codes
             @test !occursin(r"\bK\d+\b", txt)
             # Zero local filesystem paths
             @test !occursin("~/", txt)
