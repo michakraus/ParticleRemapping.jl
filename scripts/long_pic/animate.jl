@@ -542,7 +542,7 @@ function _select_master_run_index(runs::AbstractVector)
     argmax(i -> _master_run_key(runs[i]), eachindex(runs))
 end
 
-function _populate_overview_diag!(cell, run, rel_E, symp_cum, t_end::Float64,
+function _populate_overview_diag!(cell, run, rel_M, rel_P, rel_E, symp_cum, t_end::Float64,
         yl_shared::Tuple{Float64, Float64}, yt_shared, t_obs, r::Int, nrows::Int, c::Int)
     ax_diag = Axis(cell[2, 1];
         xlabel = r == nrows ? "t" : "",
@@ -554,19 +554,20 @@ function _populate_overview_diag!(cell, run, rel_E, symp_cum, t_end::Float64,
         yticklabelsvisible = (c == 1))
     hlines!(ax_diag, [TRACE_FLOOR];
         color = (:gray65, 0.55), linestyle = :dot, linewidth = 0.9)
+    _plot_safe_trace!(ax_diag, run.t, rel_M; color = :steelblue, linewidth = 1.6)
+    _plot_safe_trace!(ax_diag, run.t, rel_P;
+        color = :darkorange, linewidth = 1.6, linestyle = :dashdot)
     _plot_safe_trace!(ax_diag, run.t, rel_E; color = :crimson, linewidth = 1.8)
     p_s = _plot_safe_trace!(ax_diag, run.t, symp_cum;
         color = :teal, linewidth = 1.6, linestyle = :dash)
     if run.status != "success"
-        pt_e = _last_finite_point(run.t, rel_E)
-        if pt_e !== nothing
-            scatter!(ax_diag, [pt_e[1]], [pt_e[2]];
-                color = :crimson, marker = :xcross, markersize = 9, strokewidth = 1.4)
-        end
-        pt_s = _last_finite_point(run.t, symp_cum)
-        if pt_s !== nothing
-            scatter!(ax_diag, [pt_s[1]], [pt_s[2]];
-                color = :teal, marker = :xcross, markersize = 9, strokewidth = 1.4)
+        for (trace, col) in ((rel_M, :steelblue), (rel_P, :darkorange),
+            (rel_E, :crimson), (symp_cum, :teal))
+            pt = _last_finite_point(run.t, trace)
+            if pt !== nothing
+                scatter!(ax_diag, [pt[1]], [pt[2]];
+                    color = col, marker = :xcross, markersize = 8, strokewidth = 1.3)
+            end
         end
     end
     y_note = 10.0^(log10(yl_shared[1]) +
@@ -601,9 +602,11 @@ function _render_overview_grid(runs::AbstractVector, outpath::AbstractString;
     nframes = length(t_master)
     t_end = max(_master_run_key(master_run)[1], 1e-6)
 
+    rel_Ms = [clamp_error_trace(r.rel_mass) for r in runs]
+    rel_Ps = [clamp_error_trace(r.rel_momentum) for r in runs]
     rel_Es = [clamp_error_trace(r.rel_energy) for r in runs]
     symp_cums = [clamp_error_trace(r.symp_cumulative) for r in runs]
-    yl_shared = log_ylimits(vcat(rel_Es, symp_cums))
+    yl_shared = log_ylimits(vcat(rel_Ms, rel_Ps, rel_Es, symp_cums))
     yt_shared = safe_ticks_log(yl_shared[1], yl_shared[2])
 
     bg_zero = Makie.to_colormap(:viridis)[1]
@@ -617,10 +620,13 @@ function _render_overview_grid(runs::AbstractVector, outpath::AbstractString;
     fig = Figure(size = (460 * ncols + 110, 400 * nrows + 110), fontsize = 12)
     Label(fig[0, 1:ncols], super_title; fontsize = 17, font = :bold)
     Legend(fig[1, 1:ncols],
-        [LineElement(color = :crimson, linewidth = 2),
+        [LineElement(color = :steelblue, linewidth = 2),
+            LineElement(color = :darkorange, linewidth = 2, linestyle = :dashdot),
+            LineElement(color = :crimson, linewidth = 2),
             LineElement(color = :teal, linewidth = 2, linestyle = :dash)],
-        ["Energy error |ΔE / E₀|", "Cumulative symplectic defect"];
-        orientation = :horizontal, framevisible = true,
+        ["Mass |ΔM / M₀|", "Momentum |ΔP / P_scale|",
+            "Energy |ΔE / E₀|", "Cumulative symplectic defect"];
+        orientation = :horizontal, nbanks = ncols == 1 ? 2 : 1, framevisible = true,
         backgroundcolor = (:white, 0.9), tellheight = true)
 
     local hm_ref
@@ -687,8 +693,8 @@ function _render_overview_grid(runs::AbstractVector, outpath::AbstractString;
                 visible = held_obs)
         end
 
-        _populate_overview_diag!(cell, run, rel_Es[idx], symp_cums[idx], t_end,
-            yl_shared, yt_shared, t_obs, r, nrows, c)
+        _populate_overview_diag!(cell, run, rel_Ms[idx], rel_Ps[idx], rel_Es[idx],
+            symp_cums[idx], t_end, yl_shared, yt_shared, t_obs, r, nrows, c)
 
         rowsize!(cell, 1, Relative(0.62))
         rowsize!(cell, 2, Relative(0.38))
