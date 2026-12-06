@@ -899,7 +899,7 @@ end
         m_fe = ParticleRemapping.realistic_pic_method(:fe_projection, c)
         @test m_fe isa ConservativeFEProjection
         @test m_fe.L ≈ c.L && m_fe.V == c.V && m_fe.order == 2
-        @test 2 * m_fe.nx <= isqrt(N) && 2 * m_fe.nv + 1 <= isqrt(N)
+        @test 2 * m_fe.nx + 1 <= isqrt(N) && 2 * m_fe.nv + 1 <= isqrt(N)
 
         m_mms = ParticleRemapping.realistic_pic_method(:moment_merge_split, c)
         @test m_mms isa MomentMergeSplit

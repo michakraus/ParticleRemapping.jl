@@ -1,5 +1,5 @@
 # Realistic long-time 1D1V Vlasov–Poisson benchmark cases, quiet-start stratified-jittered
-# weighted loader, fixed and adaptive remap triggers, 9-method factory, open/closed-loop
+# weighted loader, fixed and adaptive remap triggers, 10-method factory, open/closed-loop
 # canonical map hooks, and extension runner stubs. All names here remain module-qualified
 # under `ParticleRemapping` (no top-level exports).
 

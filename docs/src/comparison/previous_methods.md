@@ -107,9 +107,10 @@ markers without clamping. The default polynomial order is biquadratic ``p = 2`` 
    ```
 2. **FE-to-particle resampling by minimum-norm pseudoinverse.** Place ``N = n^2`` target markers
    on the uniform ``n \times n`` cell-centre lattice ``(\bar{x}_r, \bar{v}_s)`` of
-   ``[-L/2, L/2) \times [-V_{\mathrm{eff}}, V_{\mathrm{eff}}]`` with ``n \ge \max(N_x, N_v)`` so
-   that the target projection matrix ``(\bar{M}_p)_{ib} = \varphi_i(\bar{x}_b, \bar{v}_b)`` has
-   full row rank ``N_f \le N``. Enforcing weak equality between the FE distribution ``f_h`` and
+   ``[-L/2, L/2) \times [-V_{\mathrm{eff}}, V_{\mathrm{eff}}]`` with
+   ``n \ge \max(N_x + 1, N_v)`` (avoiding the symmetric cell-centre resonance of periodic ``Q_p``
+   bases at ``n = N_x``) so that the target projection matrix ``(\bar{M}_p)_{ib} =
+   \varphi_i(\bar{x}_b, \bar{v}_b)`` has full row rank ``N_f \le N``. Enforcing weak equality between the FE distribution ``f_h`` and
    the resampled particle ensemble yields the underdetermined linear system
    ```math
    \bar{M}_p \bar{w} = M_f u = M_p w .

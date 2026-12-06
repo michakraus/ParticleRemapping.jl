@@ -149,6 +149,19 @@ end
         shown(ArgumentError, () -> remap(method, Markers(zeros(10), zeros(10), ones(10)))))
     @test occursin(r"^ArgumentError: ConservativeFEProjection needs lattice side",
         shown(ArgumentError, () -> remap(method, Markers(zeros(16), zeros(16), ones(16)))))
+    # Symmetric cell-centre resonance at n == order * nx is rejected (A_x is rank-deficient),
+    # while n == max(order * nx + 1, order * nv + 1) succeeds with full row rank.
+    m_asym2 = ConservativeFEProjection(; L = 2π, V = 3.0, nx = 4, nv = 2, order = 2)
+    @test occursin(r"^ArgumentError: ConservativeFEProjection needs lattice side",
+        shown(ArgumentError, () -> remap(m_asym2, wave_case(; N = 64, T = 5).markers)))
+    m_asym1 = ConservativeFEProjection(; L = 2π, V = 3.0, nx = 4, nv = 2, order = 1)
+    @test occursin(r"^ArgumentError: ConservativeFEProjection needs lattice side",
+        shown(ArgumentError, () -> remap(m_asym1, wave_case(; N = 16, T = 5).markers)))
+    mk81 = wave_case(; N = 81, T = 5).markers
+    r81 = remap(m_asym2, mk81)
+    @test r81.info.projection_residual < 1e-12
+    @test isapprox(total_weight(r81.markers), total_weight(mk81); rtol = 1e-13)
+    @test isapprox(kinetic_energy(r81.markers), kinetic_energy(mk81); rtol = 1e-13)
     @test occursin(r"^ArgumentError: ConservativeFEProjection acts on 1D-1V markers",
         shown(ArgumentError, () -> remap(method, Markers(zeros(2, 16), zeros(2, 16), ones(16)))))
 end

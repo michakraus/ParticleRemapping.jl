@@ -130,7 +130,7 @@ because target positions are fixed on the lattice, the map is non-symplectic (`�
 The `info` holds `(; nx, nv, order, V_eff, min_weight, negative_weights, projection_residual)`.
 An `ArgumentError` refuses non-positive or non-finite `L` or `V`, `nx < 1`, `nv < 1`,
 `order ∉ (1, 2)`, `d × N` markers, non-finite coordinates or weights, a non-square `N`, or a
-lattice side `n` smaller than `order * nx` or `order * nv + 1`.
+lattice side `n` smaller than `order * nx + 1` or `order * nv + 1`.
 """
 struct ConservativeFEProjection{T <: Real} <: AbstractRemap
     L::T
@@ -177,9 +177,9 @@ function remap(method::ConservativeFEProjection, mk::Markers)
     order = method.order
     ndof_x = order * method.nx
     ndof_v = order * method.nv + 1
-    (n >= ndof_x && n >= ndof_v) || throw(ArgumentError(
-        "ConservativeFEProjection needs lattice side n >= max(order*nx, order*nv + 1) = " *
-        "$(max(ndof_x, ndof_v)), got n = $n (N = $N)"))
+    (n > ndof_x && n >= ndof_v) || throw(ArgumentError(
+        "ConservativeFEProjection needs lattice side n >= max(order*nx + 1, order*nv + 1) = " *
+        "$(max(ndof_x + 1, ndof_v)), got n = $n (N = $N)"))
 
     T = float(promote_type(typeof(method.L), typeof(method.V), eltype(mk.x), eltype(mk.v),
         eltype(mk.w), typeof(mk.m)))
@@ -220,7 +220,9 @@ function remap(method::ConservativeFEProjection, mk::Markers)
     Fv = LinearAlgebra.qr(Matrix(transpose(A_v)))
     Qx = Matrix(Fx.Q)
     Qv = Matrix(Fv.Q)
-    C = (transpose(Fx.R) \ B) / Fv.R
+    Rx = LinearAlgebra.UpperTriangular(Fx.R)
+    Rv = LinearAlgebra.UpperTriangular(Fv.R)
+    C = (transpose(Rx) \ B) / Rv
     W = Qx * C * transpose(Qv)
 
     # Flatten in i-outer, j-inner order matching `_cell_centres`.
