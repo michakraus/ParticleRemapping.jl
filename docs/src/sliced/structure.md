@@ -317,6 +317,45 @@ towards the mollified targets by ``\beta_{\mathrm{intra}}``. The
 [verification ledger](@ref sliced-verification) records the numerical check of the sharp limit at
 ``\varepsilon = 10^{-9}``.
 
+### Block-Cholesky and Sherman–Morrison Hessian inversion
+
+The Hessian ``\nabla^2 S(u)`` decomposes into a block-diagonal matrix over the ``B`` slices plus a
+single rank-one global mean coupling:
+
+```math
+\nabla^2 S(u) = H_{\mathrm{blk}}(u) + \frac{\beta_{\mathrm{mean}}}{N} \mathbf{1}\mathbf{1}^\top ,
+\qquad
+H_{\mathrm{blk}}(u) = \operatorname{diag}\bigl(H_1(u), \dots, H_B(u)\bigr) ,
+```
+
+where each ``n_b \times n_b`` slice block
+
+```math
+H_b(u) = (1 - \beta_{\mathrm{intra}}) I_{n_b}
+  + \frac{\beta_{\mathrm{intra}} - \beta_{\mathrm{mean}}}{n_b} \mathbf{1}_b \mathbf{1}_b^\top
+  + \Lambda_b(u)
+```
+
+is symmetric positive definite: on ``\operatorname{span}\{\mathbf{1}_b\}`` its eigenvalue is
+``1 - \beta_{\mathrm{mean}} > 0``, and on ``\mathbf{1}_b^\perp`` its eigenvalues are at least
+``1 - \beta_{\mathrm{intra}} > 0``. Moreover, because ``H_b \mathbf{1}_b = (1 - \beta_{\mathrm{mean}}) \mathbf{1}_b``,
+the action of ``H_{\mathrm{blk}}^{-1}`` on ``\mathbf{1}`` is known in closed form:
+``H_{\mathrm{blk}}^{-1} \mathbf{1} = (1 - \beta_{\mathrm{mean}})^{-1} \mathbf{1}``.
+Applying the Sherman–Morrison formula to solve ``\nabla^2 S(u)\, x = r`` therefore requires only
+one ``n_b \times n_b`` Cholesky factorisation per slice:
+
+```math
+y_b = H_b^{-1} r_b \quad (b = 1, \dots, B), \qquad
+x = y - \frac{\beta_{\mathrm{mean}}}{N} \Big( \sum_{a=1}^{N} y_a \Big) \mathbf{1} .
+```
+
+The denominator simplifies identically because
+``1 + \frac{\beta_{\mathrm{mean}}}{N} \mathbf{1}^\top H_{\mathrm{blk}}^{-1} \mathbf{1} = 1 + \frac{\beta_{\mathrm{mean}}}{1 - \beta_{\mathrm{mean}}} = (1 - \beta_{\mathrm{mean}})^{-1}``,
+which cancels the factor ``(1 - \beta_{\mathrm{mean}})^{-1}`` in ``H_{\mathrm{blk}}^{-1} \mathbf{1}``.
+Thus [`split_quantile_ot_lift`](@ref) and [`dual_quantile_ot_lift`](@ref) invert ``\nabla^2 S(u)``
+exactly in ``O(\sum_{b=1}^B n_b^3)`` operations and ``O(\max_b n_b^2)`` workspace, without ever
+assembling the dense ``N \times N`` matrix.
+
 ## [The canonical weight squeeze](@id sliced-squeeze-structure)
 
 ### First-principles derivation of ``M`` and ``M^{-\top}``

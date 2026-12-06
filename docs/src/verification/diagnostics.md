@@ -128,8 +128,17 @@ to the [two readings of symplecticity](@ref two-readings):
   [`GaugeRezoning`](@ref), the gauge step acts as the identity on ``(x, p)`` regardless of how
   stretches depend on the state, so both open-loop and closed-loop defects remain near
   finite-difference round-off (``\sim 10^{-10}``). For non-symplectic references with no distinct
-  parameterised canonical map ([`GridResample`](@ref), [`ConservativeFEProjection`](@ref),
-  [`MomentMergeSplit`](@ref)), `symp_open_loop` equals `symp_closed_loop`.
+  parameterised canonical map ([`GridResample`](@ref), [`M4PrimeGridResample`](@ref),
+  [`ConservativeFEProjection`](@ref), [`MomentMergeSplit`](@ref)), `symp_open_loop` equals
+  `symp_closed_loop`.
+
+In long-time simulations (`run_realistic_pic`), per-remap symplecticity checks are subsampled every
+`symp_every` remap events (`0` skips them), cumulative composite tracking can be toggled via
+`track_cumulative_symp`, and `wall_time_limit` bounds only the solver time (`time_push + time_remap`),
+keeping diagnostic finite-difference overhead decoupled from solver timeouts. For
+[`GaugeRezoning`](@ref), every successful remap leaves `(x, p)` unchanged, so cumulative tangent
+tracking applies the exact identity canonical Jacobian ``D\Phi = I`` directly without finite
+differences.
 
 ### Cumulative composite 2-form defect (`symp_cumulative`)
 
@@ -209,13 +218,14 @@ are defined as
 where ``v_{\mathrm{th}} = \sqrt{2 K_0 / M_0}`` and
 ```math
 P_{\mathrm{scale}} = \begin{cases}
-\lvert P_0 \rvert & \text{if } \lvert P_0 \rvert > 10^{-6} \lvert M_0 \rvert v_{\mathrm{th}} , \\
+\lvert P_0 \rvert & \text{if } \lvert P_0 \rvert > 10^{-2} \lvert M_0 \rvert v_{\mathrm{th}} , \\
 \max(\lvert M_0 \rvert v_{\mathrm{th}},\, 10^{-16}) & \text{otherwise} .
 \end{cases}
 ```
 This thermal-momentum scale keeps ``\varepsilon_P(t)`` well-conditioned on symmetric
 zero-momentum initial distributions (such as two-stream instability and Landau damping), where
-``P_0 \approx 0``. At each remap event, the runner also records the signed jumps
+random initial cell jitter yields ``\lvert P_0 \rvert \sim 10^{-3}\text{–}10^{-2} \ll \lvert M_0 \rvert v_{\mathrm{th}}``
+while nonzero-drift beams (such as bump-on-tail) normalise by ``\lvert P_0 \rvert``. At each remap event, the runner also records the signed jumps
 ``(\Delta K, \Delta W, \Delta E)`` computed from fresh field deposits immediately before and
 after [`remap`](@ref), separating kinetic-energy mismatch from electrostatic charge-basis
 mismatch.

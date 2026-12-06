@@ -380,7 +380,7 @@ function remap(gp::GaugeProjectedRemap, mk::Markers)
         w_pr = max.(w_base, 1.05 .* abs.(P1) ./ (m * gp.V_box) .+ 1e-14)
         mk_l = from_canonical(x1, P1, w_pr; m)
         proj = gauge_moment_project(mk_l, mk, gp.grid; V_box = gp.V_box,
-            barrier = gp.barrier, dτ0 = 1.0)
+            barrier = gp.barrier, dτ0 = 1.0, dτmin = 0.25)
         if proj.τ == 1.0 && proj.dK < 1e-10 && proj.dQ < 1e-10
             return RemapResult(proj.markers,
                 (; inner = r1.info, scale_θ = 1.0, gauge_τ = proj.τ, gauge_dM = proj.dM,

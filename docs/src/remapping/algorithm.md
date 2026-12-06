@@ -59,11 +59,16 @@ from ``\tau = 0`` toward the full targets at ``\tau = 1``.
 
 The method type is [`GaugeRezoning`](@ref) with default parameters `K = (0, 2)`, `s = 1`,
 `dτ0 = 0.05`, `dτmin = 1e-3` (``10^{-3}``), `tol = 1e-13` (``10^{-13}``), `steptol = 1e-10`
-(``10^{-10}``), `maxit = 30`, and `solver = :schur`. Step 2 is [`gauge_newton`](@ref), step 2.3 is
+(``10^{-10}``), `maxit = 30`, `solver = :schur`, `V_box = nothing`, `barrier = 1e-5`,
+`μ_up_cap = 1.0`, and `μ_dn_cap = 3.0`. Step 2 is [`gauge_newton`](@ref), step 2.3 is
 [`gauge_newton_step`](@ref), and steps 2–4 are [`gauge_homotopy`](@ref). Because `solver = :schur`
-applies Jacobi-equilibrated `pinv` (`rtol = 1e-10`), a rank-deficient constraint Jacobian
-``\mathsf{G}`` whose nodes all have non-zero scale still produces a well-defined minimum-norm step
-that is invariant to constraint-row scaling.
+applies Jacobi-equilibrated `pinv` (`rtol = 1e-10`, with a `LinearAlgebra.QRIteration()` SVD
+fallback on `LAPACKException`), a rank-deficient constraint Jacobian ``\mathsf{G}`` whose nodes all
+have non-zero scale still produces a well-defined minimum-norm step that is invariant to
+constraint-row scaling. When `V_box` is finite, the homotopy runs on the boxed barrier objective
+``J_{\mathrm{box}}`` with fraction-to-the-boundary damping (``0.99`` of the step to the nearest
+bound ``\mu_{\min, a}`` or ``\mu_{\max, a}``) so every velocity stays bounded while preserving the
+diagonal Hessian and exact closed-loop symplecticity.
 
 ```@example gauge
 using ParticleRemapping, CairoMakie, Random
@@ -183,6 +188,41 @@ animate_eight_marker_homotopy("remapping-ex2-homotopy.mp4", data); nothing # hid
 ```@raw html
 <video src="./remapping-ex2-homotopy.mp4" controls loop muted playsinline style="width:100%"></video>
 ```
+
+## [Convex KL-entropy gauge projection](@id remap-moment-project-algorithm)
+
+When a spatial-redistribution map moves markers to new canonical coordinates ``(X_a, P_a)`` whose
+initial weights ``w^{\mathrm{pr}}_a`` do not reproduce the pre-remap nodal charge
+``M_i^{(0),\mathrm{ref}}`` and global kinetic energy ``K_{\mathrm{ref}}``,
+[`gauge_moment_project`](@ref) projects the weights onto the exact moment manifold in ``W``-space
+([derivation](@ref remap-moment-project)).
+
+!!! info "Algorithm (convex KL-entropy gauge projection)"
+    Input: redistributed markers `(X, P, w_pr)` (`mk_in`), pre-remap reference markers (`mk_ref`),
+    `PeriodicGrid` `grid`, velocity bound `V_box` (default `Inf`), barrier weight `barrier`
+    (default ``10^{-6}``), homotopy steps `dτ0 = 1.0`, `dτmin = 1e-4`, tolerances `tol = 1e-12`,
+    `steptol = 1e-9`, and `maxit = 40`.
+
+    1. Evaluate the pre-remap targets ``M_i^{(0),\mathrm{ref}} = \sum_a w^{\mathrm{ref}}_a S_i(x^{\mathrm{ref}}_a)``
+       and ``K_{\mathrm{ref}} = \sum_a (p^{\mathrm{ref}}_a)^2 / (2 m w^{\mathrm{ref}}_a)``, the
+       shape matrix ``S_{ia} = S_i(X_a)``, and the initial moments ``(M^{(0)}_{\mathrm{in}}, K_{\mathrm{in}})``
+       from strictly feasible weights ``W^{(0)}_a = \max(w^{\mathrm{pr}}_a, 1.05 W_{\min, a} + 10^{-14})``,
+       where ``W_{\min, a} = |P_a| / (m V_{\mathrm{box}})``.
+    2. Continue along the linear target homotopy
+       ``(M^{(0)}(\tau), K(\tau)) = (1 - \tau)(M^{(0)}_{\mathrm{in}}, K_{\mathrm{in}}) + \tau (M^{(0),\mathrm{ref}}, K_{\mathrm{ref}})``
+       starting with a direct attempt at ``\tau = 1`` (`dτ0 = 1.0`):
+        1. evaluate the constraint residual ``c(W) \in \mathbb{R}^{N_g + 1}``, its sparse Jacobian
+           ``\mathsf{G}(W)``, the KL-barrier gradient ``\nabla \Phi(W)``, and the diagonal Hessian
+           ``H_a(W, \beta)``;
+        2. if any ``H_a \le 0``, reject the step so the outer homotopy halves ``\Delta\tau``;
+        3. solve the ``(N_g + 1) \times (N_g + 1)`` Jacobi-equilibrated Schur-complement system
+           ``S \alpha^+ = c - \mathsf{G} \operatorname{diag}(H)^{-1} \nabla \Phi`` via
+           `_equilibrated_pinv` and recover ``\Delta W = -\operatorname{diag}(H)^{-1}(\nabla \Phi + \mathsf{G}^\top \alpha^+)``;
+        4. damp ``t \le 0.99 \, t_{\max}`` so ``W + t \Delta W > W_{\min}`` stays strictly feasible,
+           and backtrack on the scaled ``\ell^1`` merit function until convergence (`res < tol` and
+           ``\max_a |\Delta W_a| / W_a < \text{steptol}``).
+    3. Return `from_canonical(X, P, W; m)` together with the achieved ``\tau`` and relative mass,
+       kinetic-energy, and nodal-charge residuals `(dM, dK, dQ)`.
 
 ## [Current-quantile matching](@id remap-matching)
 

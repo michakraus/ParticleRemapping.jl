@@ -8,16 +8,20 @@ Classical particle-in-cell (PIC) remapping techniques restore phase-space sampli
 without preserving the discrete canonical symplectic two-form
 ``\omega = \sum_{a=1}^N \mathrm{d}x_a \wedge \mathrm{d}p_a``. To anchor the symplectic
 constructions of this manual against established non-symplectic baselines, `ParticleRemapping.jl`
-implements three reference methods spanning the main families in the PIC literature:
+implements four reference methods spanning the main families in the PIC literature:
 
 1. **Lumped phase-space grid resampling** ([`GridResample`](@ref), keys `:grid_lumped` and
-   `:grid_exact`): Eulerian phase-space deposition and lattice resampling conserving total weight
-   only [WangMillerColella:2011](@cite).
-2. **Conservative finite-element particle projection** ([`ConservativeFEProjection`](@ref), key
+   `:grid_exact`): low-order bilinear Eulerian phase-space deposition and lattice resampling
+   conserving total weight only [WangMillerColella:2011](@cite).
+2. **Fourth-order ``M_4'`` grid remeshing** ([`M4PrimeGridResample`](@ref), key `:grid_m4prime`):
+   direct particle-to-lattice remeshing with the moment-preserving extrapolated cubic B-spline
+   kernel ``M_4'`` conserving zeroth, first, and second moments on interior cells
+   [Monaghan:1985, CottetKoumoutsakos:2000, WangMillerColella:2011](@cite).
+3. **Conservative finite-element particle projection** ([`ConservativeFEProjection`](@ref), key
    `:fe_projection`): weak-equality projection between particle and continuous Lagrange
    finite-element bases conserving all moments in the finite-element space
    [PusztayKnepleyAdams:2022, AdamsFinnKnepleyPusztay:2026](@cite).
-3. **Cell-local moment-preserving merging and splitting** ([`MomentMergeSplit`](@ref), key
+4. **Cell-local moment-preserving merging and splitting** ([`MomentMergeSplit`](@ref), key
    `:moment_merge_split`): particle rezoning that merges over-populated phase-space cells into
    variance-bounded pairs and splits heavy markers to preserve marker count, momentum, kinetic
    energy, and linear-hat grid charge [Lapenta:2002, BhatiaDavis:2000](@cite).
@@ -69,12 +73,71 @@ projection `HatProjection(nX, nV)` (default ``16 \times 17``):
   (whenever ``w_a \ge 0``), exact containment ``\bar{v}_a \in [-V, V]``, and uniform phase-space
   coverage in ``O(N)`` time.
 - **Not kept:** total momentum ``P``, total kinetic energy ``K``, and spatial grid charge
-  ``\rho_i`` all drift at every remap. Repeated lumped deposition introduces irreversible
-  coarse-graining numerical diffusion that damps wave saturation in long-time runs
+  ``\rho_i`` all drift at every remap. Because linear hat deposition and interpolation perform two
+  consecutive non-negative bilinear convolutions of cell width ``h_v``, each remap injects a
+  deterministic positive kinetic-energy bias ``\Delta K / K \approx +h_v^2 / (3 \langle v^2 \rangle)``
+  that compounds over repeated remaps and damps wave saturation in long-time runs
   ([Comparison](@ref comparison)).
 - **Non-symplecticity:** resetting positions onto a state-independent lattice forces
   ``\mathrm{d}\bar{x}_a = 0``, so the pullback of the canonical two-form vanishes identically,
   ``\Phi^* \omega \equiv 0 \neq \omega`` ([variational closure](@ref variational-closure)).
+
+## [Fourth-order ``M_4'`` grid remeshing (`M4PrimeGridResample`)](@id prev-m4prime)
+
+Any non-negative remeshing kernel ``W \ge 0`` satisfies ``\sum_j (v_j - v)^2 W((v_j - v)/\Delta v) > 0``
+strictly and therefore adds positive numerical velocity diffusion (artificial heating) at every
+remap [CottetKoumoutsakos:2000](@cite). Practical grid-remeshing schemes in vortex-particle and
+kinetic PIC codes avoid this heating by using high-order moment-preserving kernels
+[Monaghan:1985, CottetKoumoutsakos:2000, WangMillerColella:2011](@cite).
+[`M4PrimeGridResample`](@ref) (key `:grid_m4prime`) implements direct tensor-product remeshing onto
+the ``n \times n`` phase-space lattice using Monaghan's third-order / fourth-order extrapolated
+cubic B-spline kernel ``M_4'`` [Monaghan:1985](@cite):
+
+```math
+M_4'(s) = \begin{cases}
+1 - \dfrac{5}{2} s^2 + \dfrac{3}{2} \lvert s \rvert^3 , & 0 \le \lvert s \rvert < 1 , \\[8pt]
+\dfrac{1}{2} (2 - \lvert s \rvert)^2 (1 - \lvert s \rvert) , & 1 \le \lvert s \rvert < 2 , \\[6pt]
+0 , & \lvert s \rvert \ge 2 .
+\end{cases}
+```
+
+### Algorithm
+
+Given ``N = n^2`` markers on ``[-L/2, L/2) \times [-V, V]``:
+
+1. **Target lattice.** Place ``N`` fresh markers at the uniform ``n \times n`` cell centres
+   ``(\bar{x}_i, \bar{v}_j)`` with spacing ``\Delta x = L / n`` and ``\Delta v = 2 V / n``
+   (the same lattice as [`GridResample`](@ref)).
+2. **Tensor-product ``M_4'`` deposition.** For each incoming marker ``(x_a, v_a, w_a)``, compute
+   fractional lattice coordinates ``u_x = (x_a + L/2) / \Delta x - 1/2`` and
+   ``u_v = (v_a + V) / \Delta v - 1/2``, and deposit ``w_a`` onto the ``4 \times 4`` stencil
+   ``i \in \{\lfloor u_x \rfloor - 1, \dots, \lfloor u_x \rfloor + 2\}``,
+   ``j \in \{\lfloor u_v \rfloor - 1, \dots, \lfloor u_v \rfloor + 2\}``:
+   ```math
+   \bar{w}_{\operatorname{mod}(i, n)+1,\, \operatorname{clamp}(j+1, 1, n)}
+   \mathrel{+}= w_a \, M_4'(u_x - i) \, M_4'(u_v - j) .
+   ```
+   Spatial indices wrap periodically modulo ``n``; velocity stencil taps outside ``[1, n]`` are
+   clamped into the boundary velocity cells ``j = 1`` or ``j = n``.
+
+### Conservation and structural properties
+
+- **Exact moment identities.** For every real ``u``, the four-point stencil satisfies
+  ```math
+  \sum_{k \in \mathbb{Z}} M_4'(u - k) = 1 , \qquad
+  \sum_{k \in \mathbb{Z}} (k - u) \, M_4'(u - k) = 0 , \qquad
+  \sum_{k \in \mathbb{Z}} (k - u)^2 \, M_4'(u - k) = 0 .
+  ```
+  Consequently, total weight ``W`` is conserved identically everywhere (even at clamped velocity
+  boundaries), and every interior marker (more than ``2 \Delta v`` from ``\pm V``) transfers its
+  zeroth, first, and second velocity moments—mass, momentum, and kinetic energy—to the target
+  lattice to machine precision, eliminating the ``O(h_v^2)`` numerical heating of bilinear
+  resampling.
+- **Unconstrained sign of weights.** Because ``M_4'(s) < 0`` for ``1 < \lvert s \rvert < 2`` (as
+  required by Godunov's barrier for any kernel conserving second moments), small negative weights
+  can appear near steep phase-space gradients, analogous to [`ConservativeFEProjection`](@ref).
+- **Non-symplecticity.** Resetting positions onto a fixed lattice forces ``\mathrm{d}\bar{x}_a = 0``,
+  so ``\Phi^* \omega \equiv 0 \neq \omega``.
 
 ## [Conservative finite-element particle projection (`ConservativeFEProjection`)](@id prev-fe-projection)
 
@@ -222,5 +285,6 @@ cells of [`PeriodicGrid`](@ref)`(L, n_x)` on ``[0, L)`` and ``n_v`` uniform velo
 | Method | Key | Conserved invariants | Weight sign | Box containment | Complexity | Symplectic | References |
 |:--|:--|:--|:--|:--|:--|:--|:--|
 | [`GridResample`](@ref) | `:grid_lumped` | Total weight ``W`` only | ``\bar{w}_a \ge 0`` | Exact ``\lvert \bar{v}_a \rvert \le V`` | ``O(N)`` | No (``\Phi^*\omega \equiv 0``) | [WangMillerColella:2011, Faghihi:2020](@cite) |
+| [`M4PrimeGridResample`](@ref) | `:grid_m4prime` | ``W`` everywhere; ``P``, ``K`` on interior cells | Signed (small ``\bar{w}_a < 0``) | Exact ``\lvert \bar{v}_a \rvert \le V`` | ``O(N)`` (``4 \times 4`` stencil) | No (``\Phi^*\omega \equiv 0``) | [Monaghan:1985, CottetKoumoutsakos:2000, WangMillerColella:2011](@cite) |
 | [`ConservativeFEProjection`](@ref) | `:fe_projection` | ``W``, ``P``, ``K``, and all ``Q_2`` phase-space moments | Signed (may have ``\bar{w}_a < 0``) | ``\lvert \bar{v}_a \rvert \le V_{\mathrm{eff}}`` | ``O(N)`` (tensor QR) | No (``\Phi^*\omega \equiv 0``) | [PusztayKnepleyAdams:2022, AdamsFinnKnepleyPusztay:2026](@cite) |
 | [`MomentMergeSplit`](@ref) | `:moment_merge_split` | ``N``, ``W``, ``P``, ``K``, linear-hat grid charge | ``\bar{w}_a > 0`` | Exact (in-box markers stay in ``[-V, V]``) | ``O(N + \Delta N \cdot N)`` | No (discrete merge/split) | [Lapenta:2002, BhatiaDavis:2000](@cite) |

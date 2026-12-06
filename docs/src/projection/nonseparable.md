@@ -225,7 +225,14 @@ r = \sum_{a=1}^{N} \alpha_a \left[
 
 Solving this ``2 \times 2`` system once for all ``n_\theta`` parameter columns at once updates
 ``\mathrm{d}y'_a`` and the centroid sensitivity ``\mathrm{d}X_{\mathrm{c}}' =
-\mathrm{d}X_{\mathrm{c}} + \mathrm{d}c`` in ``O(N)`` operations per parameter direction.
+\mathrm{d}X_{\mathrm{c}} + \mathrm{d}c`` in ``O(N)`` operations per parameter direction. In the
+implementation (`src/projection/parametrisation.jl`), both ``g_a`` (`_φslopes`) and the row-swapped
+Hessian ``\widetilde{H}_a`` (`_φhessian`) are accumulated directly from the cubic B-spline basis
+values and their first and second derivatives ([`bspline3`](@ref ParticleRemapping.bspline3),
+[`dbspline3`](@ref ParticleRemapping.dbspline3), `d2bspline3`) over the at most ``4 \times 4 \times 4``
+active spline support of each marker, and every per-marker ``2 \times 2`` inverse ``A_a`` and
+global ``2 \times 2`` Schur solve ``(I + T)^{-1}`` is evaluated in scalar arithmetic without heap
+allocations.
 
 ### Worked example: two-marker midpoint stage and linearised sensitivity
 

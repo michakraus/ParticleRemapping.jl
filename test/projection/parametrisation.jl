@@ -236,7 +236,7 @@ end
             J_fd = ForwardDiff.jacobian(res_K, θt)
             @test isapprox(J_an, J_fd; atol = 1e-9, rtol = 1e-9)
         end
-        fr_k = fit(kds; maxit = 10, energy_weight = 100.0)
+        fr_k = fit(kds; energy_weight = 1000.0)
         @test fr_k.F < fr_k.F0
         _, P_k = remap_stages(kds, fr_k.θ, xs, ps, ws; m = ms)
         K_k = sum(abs2.(P_k) ./ (2 * ms .* tgs.w))

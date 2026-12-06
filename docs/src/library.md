@@ -148,6 +148,7 @@ case_conservation
 case_displacement
 case_reference
 GridResample
+M4PrimeGridResample
 ConservativeFEProjection
 REFERENCE_METHODS
 case_method
