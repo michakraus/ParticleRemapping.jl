@@ -147,6 +147,20 @@ const VERIFIED_NEW_RECORDS = (
         isbn = nothing,
         author = "Adams",
         title = "A projection method for particle resampling"
+    ),
+    "Monaghan:1985" => (;
+        year = "1985",
+        doi = "10.1016/0021-9991(85)90006-3",
+        isbn = nothing,
+        author = "Monaghan",
+        title = "Extrapolating B-splines for interpolation"
+    ),
+    "CottetKoumoutsakos:2000" => (;
+        year = "2000",
+        doi = "10.1017/CBO9780511526442",
+        isbn = "978-0-521-62186-3",
+        author = "Cottet",
+        title = "Vortex Methods: Theory and Practice"
     )
 )
 
@@ -326,7 +340,7 @@ function make_sync_fixture(root;
     (; docs_dir, scripts_dir, notes_dir)
 end
 
-@testset "docs/src/refs.bib holds all 30 verified unique entries and fixed Moser:1965 pages" begin
+@testset "docs/src/refs.bib holds all 32 verified unique entries and fixed Moser:1965 pages" begin
     lf = replace(read(REFS_BIB, String), "\r\n" => "\n")
     crlf = replace(lf, "\n" => "\r\n")
     entries, errors = NS.parse_bib_text(lf)
@@ -334,7 +348,7 @@ end
     @test isempty(errors)
     @test isempty(errors_crlf)
     @test entries == entries_crlf
-    @test length(entries) == 30
+    @test length(entries) == 32
 
     expected_keys = union(Set(EXISTING_BIB_KEYS), Set(first.(VERIFIED_NEW_RECORDS)))
     @test Set(keys(entries)) == expected_keys
