@@ -1,4 +1,5 @@
 using ParticleRemapping
+using Random: Xoshiro
 using Test
 
 # The message that `f()` throws as an exception of type `T`, as `showerror` prints it.
@@ -163,5 +164,43 @@ end
     @test isapprox(total_weight(r81.markers), total_weight(mk81); rtol = 1e-13)
     @test isapprox(kinetic_energy(r81.markers), kinetic_energy(mk81); rtol = 1e-13)
     @test occursin(r"^ArgumentError: ConservativeFEProjection acts on 1D-1V markers",
+        shown(ArgumentError, () -> remap(method, Markers(zeros(2, 16), zeros(2, 16), ones(16)))))
+end
+
+@testset "M4PrimeGridResample: 4th-order moment-preserving grid remeshing" begin
+    L, V = 4π, 6.0
+    method = M4PrimeGridResample(; L, V)
+    # Interior markers well away from ±V conserve mass, momentum, and kinetic energy to round-off
+    rng = Xoshiro(2026)
+    n = 20
+    N = n * n
+    xs = -L / 2 .+ L .* rand(rng, N)
+    vs = -3.0 .+ 6.0 .* rand(rng, N)
+    ws = exp.(-vs .^ 2 ./ 2) .* (1.0 .+ 0.2 .* cos.(0.5 .* xs))
+    ws .*= L / sum(ws)
+    mk = Markers(xs, vs, ws; m = 1.0)
+    r = remap(method, mk)
+    @test length(r.markers) == N
+    @test isapprox(total_weight(r.markers), total_weight(mk); rtol = 1e-13)
+    @test isapprox(total_momentum(r.markers), total_momentum(mk); atol = 1e-13, rtol = 1e-13)
+    @test isapprox(kinetic_energy(r.markers), kinetic_energy(mk); rtol = 1e-13)
+    @test maximum(abs, r.markers.v) <= V
+    @test r.info.negative_weights >= 0
+    @test isfinite(r.info.min_weight)
+
+    # Boundary-clamped markers still conserve total weight exactly
+    mk_edge = Markers(xs, clamp.(2.0 .* vs, -V, V), ws; m = 1.0)
+    r_edge = remap(method, mk_edge)
+    @test isapprox(total_weight(r_edge.markers), total_weight(mk_edge); rtol = 1e-13)
+    @test maximum(abs, r_edge.markers.v) <= V
+
+    # Guards
+    @test occursin(r"^ArgumentError: M4PrimeGridResample needs finite L > 0",
+        shown(ArgumentError, () -> M4PrimeGridResample(; L = 0.0, V = 3.0)))
+    @test occursin(r"^ArgumentError: M4PrimeGridResample needs finite V > 0",
+        shown(ArgumentError, () -> M4PrimeGridResample(; L = 2π, V = -1.0)))
+    @test occursin(r"^ArgumentError: M4PrimeGridResample places an n × n lattice",
+        shown(ArgumentError, () -> remap(method, Markers(zeros(10), zeros(10), ones(10)))))
+    @test occursin(r"^ArgumentError: M4PrimeGridResample acts on 1D-1V markers",
         shown(ArgumentError, () -> remap(method, Markers(zeros(2, 16), zeros(2, 16), ones(16)))))
 end

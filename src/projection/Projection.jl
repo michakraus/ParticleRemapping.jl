@@ -8,9 +8,9 @@ charge-conserving reweighting and target weights from a dynamical low-rank densi
 module Projection
 
 using ..ParticleRemapping: ParticleRemapping, AbstractRemap, Markers, RemapResult,
-                           RemapStage, UniformBasis, _eachnonzero2, interpolate_stages,
-                           remap_states, canonical_J, eachnonzero, momentum, unpack,
-                           velocity
+                           RemapStage, UniformBasis, _eachnonzero2, bspline3, dbspline3,
+                           d2bspline3, interpolate_stages, remap_states, canonical_J,
+                           eachnonzero, momentum, unpack, velocity
 import ..ParticleRemapping: remap
 
 using ForwardDiff: ForwardDiff

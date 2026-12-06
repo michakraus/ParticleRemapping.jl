@@ -214,6 +214,21 @@ has full row rank.
 """
 gauge_schur_matrix(H::AbstractVector, G::AbstractMatrix) = G * Diagonal(1 ./ H) * G'
 
+# Minimum-norm pseudoinverse of an equilibrated Schur matrix, falling back to QR-iteration SVD
+# if LAPACK divide-and-conquer SVD (`gesdd`) throws `LAPACKException`.
+function _equilibrated_pinv(Seq::AbstractMatrix{T}; rtol::Real = 1e-10) where {T}
+    try
+        return pinv(Seq; rtol)
+    catch e
+        e isa LAPACKException || rethrow()
+        F = svd(Seq; alg = LinearAlgebra.QRIteration())
+        smax = maximum(F.S; init = zero(real(T)))
+        thresh = rtol * smax
+        invS = [si > thresh ? inv(si) : zero(real(T)) for si in F.S]
+        return F.Vt' * Diagonal(invS) * F.U'
+    end
+end
+
 """
     gauge_newton_step(H, G, ∇J, c; solver = :schur) -> (Δμ, α⁺)
 
@@ -244,7 +259,9 @@ function gauge_newton_step(H::AbstractVector, G::AbstractMatrix, gJ::AbstractVec
         W = Diagonal(1 ./ sqrt.(abs.(H))) * permutedims(G)
         d = [norm(view(W, :, i)) for i in axes(W, 2)]
         d[iszero.(d)] .= one(eltype(d))
-        αn = (pinv(S ./ d ./ d'; rtol = 1e-10) * ((c .- G * (gJ ./ H)) ./ d)) ./ d
+        αn = (_equilibrated_pinv(S ./ d ./ d'; rtol = 1e-10) *
+              ((c .- G * (gJ ./ H)) ./ d)) ./
+             d
         Δμ = -(gJ .+ G' * αn) ./ H
         return Δμ, αn
     elseif solver === :kkt
@@ -382,7 +399,8 @@ end
 
 """
     GaugeRezoning(grid; K = (0, 2), s = 1, dτ0 = 0.05, dτmin = 1e-3, tol = 1e-13,
-                  steptol = 1e-10, maxit = 30, solver = :schur)
+                  steptol = 1e-10, maxit = 30, solver = :schur, V_box = nothing,
+                  barrier = 1e-5, μ_up_cap = 1.0, μ_dn_cap = 3.0)
 
 The velocity rezoning by the gauge step on the [`PeriodicGrid`](@ref) `grid`: every marker keeps
 its position and its momentum, its velocity is stretched by `λ_a = e^{μ_a}` and its weight divided
@@ -392,7 +410,9 @@ by `λ_a`. The stretches move the speeds of each group of cell and sign towards 
 `tol` on the scaled constraints, `steptol` on the step, at most `maxit` iterations, and the
 Schur-complement or full KKT `solver`) follows the minimiser by a homotopy in the targets
 ([`gauge_homotopy`](@ref)) with the initial step `dτ0` and the smallest step `dτmin`; the scale
-`s` only scales the multipliers.
+`s` only scales the multipliers. When `V_box` is a finite positive velocity bound, a diagonal
+log-barrier with weight `barrier` and stretch limits `(-μ_dn_cap, min(μ_up_cap, ln(V_box / |v_a|)))`
+keeps velocities bounded while preserving the diagonal Hessian and exact closed-loop symplecticity.
 """
 struct GaugeRezoning{G <: PeriodicGrid, KT <: Tuple, T <: Real} <: AbstractRemap
     grid::G
@@ -404,22 +424,173 @@ struct GaugeRezoning{G <: PeriodicGrid, KT <: Tuple, T <: Real} <: AbstractRemap
     steptol::T
     maxit::Int
     solver::Symbol
+    V_box::T
+    barrier::T
+    μ_up_cap::T
+    μ_dn_cap::T
 
     function GaugeRezoning(grid::G, K::KT, s::T, dτ0::T, dτmin::T, tol::T, steptol::T,
-            maxit::Int, solver::Symbol) where {G <: PeriodicGrid, KT <: Tuple, T <: Real}
+            maxit::Int, solver::Symbol, V_box::T, barrier::T, μ_up_cap::T,
+            μ_dn_cap::T) where {G <: PeriodicGrid, KT <: Tuple, T <: Real}
         solver in (:schur, :kkt) ||
             throw(ArgumentError("solver must be :schur or :kkt, got :$solver"))
-        new{G, KT, T}(grid, K, s, dτ0, dτmin, tol, steptol, maxit, solver)
+        (V_box > zero(T) && !isnan(V_box)) ||
+            throw(ArgumentError("V_box must be positive (or nothing/Inf), got $V_box"))
+        (isfinite(barrier) && barrier >= zero(T)) ||
+            throw(ArgumentError("barrier must be finite and non-negative, got $barrier"))
+        (isfinite(μ_up_cap) && μ_up_cap > zero(T)) ||
+            throw(ArgumentError("μ_up_cap must be finite and positive, got $μ_up_cap"))
+        (isfinite(μ_dn_cap) && μ_dn_cap > zero(T)) ||
+            throw(ArgumentError("μ_dn_cap must be finite and positive, got $μ_dn_cap"))
+        new{G, KT, T}(grid, K, s, dτ0, dτmin, tol, steptol, maxit, solver, V_box, barrier,
+            μ_up_cap, μ_dn_cap)
     end
 end
 
 function GaugeRezoning(
         grid::PeriodicGrid; K::Tuple = (0, 2), s::Real = 1, dτ0::Real = 0.05,
         dτmin::Real = 1e-3, tol::Real = 1e-13, steptol::Real = 1e-10, maxit::Integer = 30,
-        solver::Symbol = :schur)
+        solver::Symbol = :schur, V_box::Union{Nothing, Real} = nothing,
+        barrier::Real = 1e-5, μ_up_cap::Real = 1.0, μ_dn_cap::Real = 3.0)
+    V_val = V_box === nothing ? Inf : V_box
     T = float(promote_type(
-        typeof(s), typeof(dτ0), typeof(dτmin), typeof(tol), typeof(steptol)))
-    GaugeRezoning(grid, K, T(s), T(dτ0), T(dτmin), T(tol), T(steptol), Int(maxit), solver)
+        typeof(s), typeof(dτ0), typeof(dτmin), typeof(tol), typeof(steptol),
+        typeof(V_val), typeof(barrier), typeof(μ_up_cap), typeof(μ_dn_cap)))
+    GaugeRezoning(grid, K, T(s), T(dτ0), T(dτmin), T(tol), T(steptol), Int(maxit), solver,
+        T(V_val), T(barrier), T(μ_up_cap), T(μ_dn_cap))
+end
+
+# Diagonal log-barrier objective, gradient, and Lagrangian Hessian for boxed gauge rezoning.
+function _boxed_gauge_eval(prob::GaugeRezoningProblem{T}, μ::AbstractVector{T},
+        α::AbstractVector{T}, τ::T, μ_min::Vector{T}, μ_max::Vector{T},
+        barrier::T) where {T}
+    N = length(prob.w)
+    J = zero(T)
+    g = Vector{T}(undef, N)
+    H = Vector{T}(undef, N)
+    inv_s2 = inv(prob.s2)
+    @inbounds for a in 1:N
+        wa = prob.w[a]
+        μa = μ[a]
+        du = μ_max[a] - μa
+        dl = μa - μ_min[a]
+        if !(du > zero(T) && dl > zero(T))
+            return T(Inf), g, H
+        end
+        diff = μa - τ * prob.μstar[a]
+        J += T(0.5) * wa * diff * diff * inv_s2 - barrier * wa * (log(du) + log(dl))
+        ga = wa * (diff * inv_s2 + barrier * (inv(du) - inv(dl)))
+        Ha = wa * (inv_s2 + barrier * (inv(du * du) + inv(dl * dl)))
+        va = prob.v[a]
+        for (q, k) in enumerate(prob.K)
+            A = _interpolate(prob, α, q, a)
+            Ha += A * wa * va^k * (k - 1)^2 * exp((k - 1) * μa)
+        end
+        g[a] = ga
+        H[a] = Ha
+    end
+    J, g, H
+end
+
+function _boxed_gauge_newton(prob::GaugeRezoningProblem{T}, τ::T, μ0::AbstractVector{T},
+        α0::AbstractVector{T}, μ_min::Vector{T}, μ_max::Vector{T}, barrier::T;
+        tol::Real = 1e-13, steptol::Real = 1e-10, maxit::Integer = 30,
+        solver::Symbol = :schur, compare_solvers::Bool = false) where {T}
+    z = findfirst(iszero, prob.scale)
+    if z !== nothing
+        q, i = fldmod1(z, prob.grid.Ng)
+        throw(ArgumentError("the scale of the constraint (k = $(prob.K[q]), node $i) of the " *
+                            "gauge rezoning is zero"))
+    end
+    N = length(prob.w)
+    μ, α = collect(T, μ0), collect(T, α0)
+    μtry = similar(μ)
+    ν = zero(T)
+    iterations = _NewtonRecord[]
+    record!(it, res, step, minHw, t, δ) = push!(iterations,
+        (; it, residual = Float64(res), step = Float64(step),
+            min_curvature = Float64(minHw), t = Float64(t), solver_difference = Float64(δ)))
+    for it in 0:(maxit - 1)
+        c, G = gauge_constraints(prob, μ)
+        J0, gJ, H = _boxed_gauge_eval(prob, μ, α, τ, μ_min, μ_max, barrier)
+        res = mapreduce((ci, si) -> abs(ci) / si, max, c, prob.scale; init = zero(T))
+        minHw = isfinite(J0) ? mapreduce(/, min, H, prob.w) : T(-Inf)
+        if !(minHw > zero(T))
+            record!(it, res, NaN, minHw, NaN, NaN)
+            return (; converged = false, μ, α, iterations)
+        end
+        Δμ, αn = gauge_newton_step(H, G, gJ, c; solver)
+        δsolve = NaN
+        if compare_solvers
+            Δμ2, αn2 = gauge_newton_step(
+                H, G, gJ, c; solver = solver === :schur ? :kkt : :schur)
+            δsolve = max(
+                mapreduce((a, b) -> abs(a - b), max, Δμ, Δμ2; init = zero(T)),
+                mapreduce((a, b) -> abs(a - b), max, αn, αn2; init = zero(T)))
+        end
+        step = maximum(abs, Δμ)
+        if res < tol && step < steptol
+            record!(it, res, step, minHw, 0.0, δsolve)
+            return (; converged = true, μ, α, iterations)
+        end
+        ν = max(ν, T(2) * mapreduce((a, s) -> abs(a * s), max, αn, prob.scale;
+            init = zero(T)))
+        tmax = one(T)
+        @inbounds for a in 1:N
+            dμa = Δμ[a]
+            if dμa > zero(T)
+                tmax = min(tmax, T(0.95) * (μ_max[a] - μ[a]) / dμa)
+            elseif dμa < zero(T)
+                tmax = min(tmax, T(0.95) * (μ[a] - μ_min[a]) / (-dμa))
+            end
+        end
+        t = tmax
+        m0 = J0 + ν * mapreduce((ci, si) -> abs(ci) / si, +, c, prob.scale; init = zero(T))
+        while t > T(1e-10)
+            @. μtry = μ + t * Δμ
+            Jt = _boxed_gauge_eval(prob, μtry, α, τ, μ_min, μ_max, barrier)[1]
+            if isfinite(Jt)
+                ct = gauge_constraints(prob, μtry)[1]
+                if Jt +
+                   ν * mapreduce((ci, si) -> abs(ci) / si, +, ct, prob.scale;
+                    init = zero(T)) <= m0
+                    break
+                end
+            end
+            t /= T(2)
+        end
+        if t <= T(1e-10)
+            res < T(1e-10) || return (; converged = false, μ, α, iterations)
+            t = tmax
+        end
+        record!(it, res, step, minHw, t, δsolve)
+        @. μ += t * Δμ
+        α = αn
+    end
+    (; converged = false, μ, α, iterations)
+end
+
+function _boxed_gauge_homotopy(prob::GaugeRezoningProblem{T}, μ_min::Vector{T},
+        μ_max::Vector{T}, barrier::T; dτ0::Real = 0.05, dτmin::Real = 1e-3,
+        newton...) where {T}
+    N, nc = length(prob.w), _nconstraints(prob)
+    μ, α = zeros(T, N), zeros(T, nc)
+    τ, dτ = zero(T), T(dτ0)
+    history = [(;
+        τ, accepted = true, μ = copy(μ), α = copy(α), iterations = _NewtonRecord[])]
+    while τ < one(T) && dτ >= T(dτmin)
+        τn = min(one(T), τ + dτ)
+        r = _boxed_gauge_newton(prob, τn, μ, α, μ_min, μ_max, barrier; newton...)
+        push!(history, (; τ = τn, accepted = r.converged, μ = r.μ, α = r.α,
+            iterations = r.iterations))
+        if r.converged
+            τ, μ, α = τn, r.μ, r.α
+            dτ = min(T(2) * dτ, T(dτ0))
+        else
+            dτ /= T(2)
+        end
+    end
+    (; μ, α, τ, history)
 end
 
 """
@@ -453,14 +624,274 @@ entry.
 function remap(method::GaugeRezoning, mk::Markers;
         targets::AbstractVector = gauge_targets(method.grid, mk.x, mk.v),
         compare_solvers::Bool = false)
-    prob = GaugeRezoningProblem(method, mk; targets)
-    h = gauge_homotopy(prob; dτ0 = method.dτ0, dτmin = method.dτmin, tol = method.tol,
-        steptol = method.steptol, maxit = method.maxit, solver = method.solver,
-        compare_solvers)
+    if !isfinite(method.V_box)
+        prob = GaugeRezoningProblem(method, mk; targets)
+        h = gauge_homotopy(prob; dτ0 = method.dτ0, dτmin = method.dτmin, tol = method.tol,
+            steptol = method.steptol, maxit = method.maxit, solver = method.solver,
+            compare_solvers)
+        W = mk.w .* exp.(-h.μ)
+        after = from_canonical(copy(mk.x), momentum(mk), W; m = mk.m)
+        minHw = minimum(gauge_hessian(prob, h.μ, h.α) ./ prob.w)
+        return RemapResult(after,
+            (; μ = h.μ, μstar = prob.μstar, α = h.α, τ = h.τ, min_curvature = minHw,
+                problem = prob, history = h.history))
+    end
+    T = float(eltype(mk.v))
+    V_box = T(method.V_box)
+    μ_up = T(method.μ_up_cap)
+    μ_dn = T(method.μ_dn_cap)
+    barrier = T(method.barrier)
+    N = length(mk)
+    μ_max = Vector{T}(undef, N)
+    μ_min = fill(-μ_dn, N)
+    μstar = collect(T, targets)
+    @inbounds for a in 1:N
+        av = abs(mk.v[a])
+        if av < T(0.99) * V_box
+            μ_max[a] = min(μ_up, log(V_box / max(av, T(1e-12))))
+        else
+            μ_max[a] = min(μ_up, T(0.02))
+        end
+        if av > T(0.98) * V_box
+            μstar[a] = clamp(log(T(0.95) * V_box / av), T(0.8) * μ_min[a], T(0.8) *
+                                                                           μ_max[a])
+        else
+            μstar[a] = clamp(μstar[a], T(0.8) * μ_min[a], T(0.8) * μ_max[a])
+        end
+    end
+    prob = GaugeRezoningProblem(method, mk; targets = μstar)
+    h = _boxed_gauge_homotopy(prob, μ_min, μ_max, barrier; dτ0 = method.dτ0,
+        dτmin = method.dτmin, tol = method.tol, steptol = method.steptol,
+        maxit = method.maxit, solver = method.solver, compare_solvers)
     W = mk.w .* exp.(-h.μ)
     after = from_canonical(copy(mk.x), momentum(mk), W; m = mk.m)
-    minHw = minimum(gauge_hessian(prob, h.μ, h.α) ./ prob.w)
+    _, _, H_end = _boxed_gauge_eval(prob, h.μ, h.α, h.τ, μ_min, μ_max, barrier)
+    minHw = minimum(H_end ./ prob.w)
     RemapResult(after,
         (; μ = h.μ, μstar = prob.μstar, α = h.α, τ = h.τ, min_curvature = minHw,
             problem = prob, history = h.history))
+end
+
+# Evaluate constraints c and sparse Jacobian G for W-space gauge moment projection:
+# grid charges Σ_a W_a S_i(x_a) = tgt0[i] (linear in W) and kinetic energy Σ_a P_a²/(2m W_a) = tgtK.
+function _gauge_proj_cg(W::Vector{T}, nodes::Matrix{Int}, S::Matrix{T}, P2_2m::Vector{T},
+        M0_in::Vector{T}, M0_ref::Vector{T}, K_in::T, K_ref::T, τ::T,
+        Ng::Int) where {T}
+    N = length(W)
+    nc = Ng + 1
+    c = Vector{T}(undef, nc)
+    one_m_τ = one(T) - τ
+    @inbounds for i in 1:Ng
+        c[i] = -(one_m_τ * M0_in[i] + τ * M0_ref[i])
+    end
+    c[nc] = -(one_m_τ * K_in + τ * K_ref)
+    nnz_est = 3 * N
+    rows = Vector{Int}(undef, nnz_est)
+    cols = Vector{Int}(undef, nnz_est)
+    vals = Vector{T}(undef, nnz_est)
+    ptr = 0
+    @inbounds for a in 1:N
+        Wa = W[a]
+        for j in 1:2
+            row = nodes[a, j]
+            saj = S[a, j]
+            c[row] += Wa * saj
+            ptr += 1
+            rows[ptr] = row
+            cols[ptr] = a
+            vals[ptr] = saj
+        end
+        p2a = P2_2m[a]
+        invW = inv(Wa)
+        c[nc] += p2a * invW
+        ptr += 1
+        rows[ptr] = nc
+        cols[ptr] = a
+        vals[ptr] = -p2a * invW * invW
+    end
+    c, sparse(rows, cols, vals, nc, N)
+end
+
+function _gauge_proj_J_g_H(W::Vector{T}, w0::Vector{T}, W_min::Vector{T}, P2_2m::Vector{T},
+        β::T, barrier::T, has_box::Bool) where {T}
+    N = length(W)
+    J = zero(T)
+    g = Vector{T}(undef, N)
+    H = Vector{T}(undef, N)
+    @inbounds for a in 1:N
+        Wa = W[a]
+        wa = w0[a]
+        du = Wa - W_min[a]
+        if !(Wa > zero(T) && du > zero(T))
+            return T(Inf), g, H
+        end
+        lr = log(Wa / wa)
+        J += Wa * lr - Wa + wa
+        ga = lr
+        invW = inv(Wa)
+        Ha = invW
+        if has_box && barrier > zero(T)
+            inv_du = inv(du)
+            J -= barrier * wa * log(du)
+            ga -= barrier * wa * inv_du
+            Ha += barrier * wa * inv_du * inv_du
+        end
+        Ha += T(2) * β * P2_2m[a] * invW * invW * invW
+        g[a] = ga
+        H[a] = Ha
+    end
+    J, g, H
+end
+
+"""
+    gauge_moment_project(mk_in::Markers, mk_ref::Markers, grid::PeriodicGrid;
+                         V_box = Inf, barrier = 1e-6, dτ0 = 1.0, dτmin = 1e-4,
+                         tol = 1e-12, steptol = 1e-9, maxit = 40)
+        -> (; markers, τ, dM, dK, dQ, iterations)
+
+Project 1D-1V markers `mk_in` onto the exact grid charge `M_i^(0)` and global kinetic energy `K`
+of `mk_ref` by a pure gauge step `(X_a, P_a) = (mk_in.x_a, p_a)` that minimises the KL divergence
+`Σ_a (W_a ln(W_a / w_a) − W_a + w_a)` over positive weights `W_a > |P_a| / (m V_box)`.
+
+Because the grid-charge constraints are linear in `W` and the kinetic-energy constraint
+`Σ_a P_a² / (2 m W_a) = K_ref` is strictly convex in `W`, the subproblem is globally convex when
+reducing kinetic energy (`β ≥ 0`), preserves every marker's canonical coordinates `(x, p)` (hence
+exact momentum and open-loop symplecticity), and keeps every velocity inside `[−V_box, V_box]`.
+"""
+function gauge_moment_project(mk_in::Markers, mk_ref::Markers, grid::PeriodicGrid;
+        V_box::Real = Inf, barrier::Real = 1e-6, dτ0::Real = 1.0, dτmin::Real = 1e-4,
+        tol::Real = 1e-12, steptol::Real = 1e-9, maxit::Integer = 40)
+    mk_in.x isa AbstractVector && mk_ref.x isa AbstractVector ||
+        throw(ArgumentError("gauge_moment_project acts on 1D-1V markers"))
+    Base.require_one_based_indexing(mk_in.x, mk_in.v, mk_in.w, mk_ref.x, mk_ref.v, mk_ref.w)
+    !isempty(mk_in.w) && !isempty(mk_ref.w) ||
+        throw(ArgumentError("gauge_moment_project needs non-empty markers"))
+    all(isfinite, mk_in.x) && all(isfinite, mk_in.v) && all(isfinite, mk_in.w) &&
+    all(isfinite, mk_ref.x) && all(isfinite, mk_ref.v) && all(isfinite, mk_ref.w) ||
+        throw(ArgumentError("gauge_moment_project needs finite input markers"))
+    all(>(0), mk_in.w) && all(>(0), mk_ref.w) ||
+        throw(ArgumentError("gauge_moment_project needs strictly positive weights"))
+    (V_box > 0 && !isnan(V_box)) ||
+        throw(ArgumentError("V_box must be positive (or Inf), got $V_box"))
+    (isfinite(barrier) && barrier >= 0) ||
+        throw(ArgumentError("barrier must be finite and non-negative, got $barrier"))
+
+    T = float(promote_type(eltype(mk_in.x), eltype(mk_in.v), eltype(mk_in.w),
+        typeof(mk_in.m), typeof(V_box), typeof(barrier)))
+    N = length(mk_in)
+    Ng = grid.Ng
+    nc = Ng + 1
+    x = collect(T, mk_in.x)
+    v = collect(T, mk_in.v)
+    w0 = collect(T, mk_in.w)
+    m = T(mk_in.m)
+    P = collect(T, momentum(mk_in))
+    P2_2m = Vector{T}(undef, N)
+    @inbounds for a in 1:N
+        P2_2m[a] = P[a] * P[a] / (T(2) * m)
+    end
+    nodes = Matrix{Int}(undef, N, 2)
+    S = Matrix{T}(undef, N, 2)
+    @inbounds for a in 1:N
+        i, j, Si, Sj = shape(grid, x[a])
+        nodes[a, 1], nodes[a, 2], S[a, 1], S[a, 2] = i, j, T(Si), T(Sj)
+    end
+
+    M0_ref = collect(T, grid_moment(grid, mk_ref.x, mk_ref.v, mk_ref.w, 0))
+    K_ref = T(kinetic_energy(mk_ref))
+    has_box = isfinite(V_box)
+    V_T = T(V_box)
+    W_min = has_box ? [abs(P[a]) / (m * V_T) for a in 1:N] : zeros(T, N)
+    W = [max(w0[a], W_min[a] * T(1.05) + T(1e-14)) for a in 1:N]
+    M0_in = collect(T, grid_moment(grid, x, v, W, 0))
+    K_in = sum(P2_2m ./ W)
+
+    M0_max = max(maximum(M0_ref), T(1e-12))
+    scale = Vector{T}(undef, nc)
+    @inbounds for i in 1:Ng
+        scale[i] = max(M0_ref[i], M0_max * T(1e-12))
+    end
+    scale[nc] = max(K_ref, T(1e-12))
+
+    α = zeros(T, nc)
+    τ = zero(T)
+    dτ = T(dτ0)
+    dτ_min = T(dτmin)
+    bar_T = T(barrier)
+    total_its = 0
+    Wtry = similar(W)
+
+    while τ < one(T) && dτ >= dτ_min
+        τn = min(one(T), τ + dτ)
+        Wt = copy(W)
+        αt = copy(α)
+        ok = false
+        ν = zero(T)
+        for _ in 1:maxit
+            total_its += 1
+            c, G = _gauge_proj_cg(Wt, nodes, S, P2_2m, M0_in, M0_ref, K_in, K_ref, τn, Ng)
+            J0, gJ, H = _gauge_proj_J_g_H(Wt, w0, W_min, P2_2m, αt[nc], bar_T, has_box)
+            isfinite(J0) || break
+            res = mapreduce((ci, si) -> abs(ci) / si, max, c, scale; init = zero(T))
+            @inbounds for a in 1:N
+                hfloor = T(1e-4) / Wt[a]
+                H[a] < hfloor && (H[a] = hfloor)
+            end
+            Smat = Matrix(G * Diagonal(inv.(H)) * G')
+            all(isfinite, Smat) || break
+            Wmat = Diagonal(inv.(sqrt.(H))) * permutedims(G)
+            d = [norm(view(Wmat, :, i)) for i in axes(Wmat, 2)]
+            @inbounds for i in eachindex(d)
+                iszero(d[i]) && (d[i] = one(T))
+            end
+            αn = (_equilibrated_pinv(Smat ./ d ./ d'; rtol = 1e-10) *
+                  ((c .- G * (gJ ./ H)) ./ d)) ./ d
+            ΔW = -(gJ .+ G' * αn) ./ H
+            step = mapreduce((dw, w) -> abs(dw) / w, max, ΔW, Wt; init = zero(T))
+            if res < tol && step < steptol
+                ok = true
+                break
+            end
+            ν = max(ν, T(2) * mapreduce((a, s) -> abs(a * s), max, αn, scale;
+                init = zero(T)))
+            tmax = one(T)
+            @inbounds for a in 1:N
+                dWa = ΔW[a]
+                if dWa < zero(T)
+                    tmax = min(tmax, T(0.95) * (Wt[a] - W_min[a]) / (-dWa))
+                end
+            end
+            t = tmax
+            m0 = J0 + ν * mapreduce((ci, si) -> abs(ci) / si, +, c, scale; init = zero(T))
+            while t > T(1e-10)
+                @. Wtry = Wt + t * ΔW
+                Jt = _gauge_proj_J_g_H(Wtry, w0, W_min, P2_2m, αt[nc], bar_T, has_box)[1]
+                if isfinite(Jt)
+                    ct = _gauge_proj_cg(
+                        Wtry, nodes, S, P2_2m, M0_in, M0_ref, K_in, K_ref, τn, Ng)[1]
+                    if Jt +
+                       ν * mapreduce((ci, si) -> abs(ci) / si, +, ct, scale;
+                        init = zero(T)) <= m0
+                        break
+                    end
+                end
+                t /= T(2)
+            end
+            @. Wt += t * ΔW
+            αt = αn
+        end
+        if ok
+            τ, W, α = τn, Wt, αt
+            dτ = min(T(2) * dτ, T(dτ0))
+        else
+            dτ /= T(2)
+        end
+    end
+
+    after = from_canonical(copy(x), P, W; m)
+    M_ref_tot = sum(mk_ref.w)
+    dM = abs(sum(W) - M_ref_tot) / max(abs(M_ref_tot), eps(T))
+    dK = abs(kinetic_energy(after) - K_ref) / max(abs(K_ref), eps(T))
+    dQ = maximum(abs, grid_moment(grid, after, 0) .- M0_ref) / M0_max
+    (; markers = after, τ, dM, dK, dQ, iterations = total_its)
 end

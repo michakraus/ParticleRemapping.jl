@@ -160,6 +160,24 @@ normalised on the hat grid so that ``\sum_\alpha g^*_{h,\alpha} \int_\Omega \Lam
 (Note that ``a = 0`` selects the strictly uniform box density ``\bar{g} = N / |\Omega|``, whereas
 any ``a > 0`` evaluates ``f_{h,\alpha}^a``, which vanishes at nodes where ``f_{h,\alpha} = 0``.)
 
+### Positivity regularisation and box clamping in the Moser flow
+
+In evacuated cells where both the incoming marker density ``g_h`` and the power-law target density
+``f_h^a`` vanish, the Moser flow denominator ``(1 - t) g_h + t g^*_h`` hits zero and terminates
+integration. Setting `moser_floor` ``\delta > 0`` on [`projection_targets`](@ref) (or on
+[`KickDriftRemap`](@ref) / [`NonSeparableRemap`](@ref)) regularises the nodal target density before
+normalisation to
+
+```math
+g^*_{h,\alpha} \propto \big(\max(f_{h,\alpha}, 0) + \delta \max_\beta f_{h,\beta}\big)^a
+\qquad (\text{with floor } \delta \max_\beta g_{h,\beta} \text{ at } a = 0),
+```
+
+and floors the denominator at ``\delta \max_\beta g^*_{h,\beta}`` so ``(1 - t) g_h + t g^*_h > 0``
+everywhere along the flow. Enabling `clamp_box = true` additionally clamps intermediate RK4 velocity
+stages to ``[-V, V]`` (while wrapping spatial stages periodically on ``[0, L)``), preventing tail
+markers from stepping outside the hat-basis support during Moser integration.
+
 What target weights ``w^*_a`` must pair with ``g^*_h``? Weak-form consistency requires that for
 every smooth test function ``\varphi``, the target ensemble reproduces the continuum integral of
 ``f``:
@@ -487,7 +505,9 @@ fill the hole without opening a mirror hole at ``-v``. Numerical checks of
 ## [The fit](@id projection-fit)
 
 Let ``(x^S_a(\theta), p^S_a(\theta))`` denote the lifted canonical image of marker ``a`` under
-``R_\theta``. The parameter vector ``\theta \in \mathbb{R}^{n_\theta}`` minimises the regularised
+``R_\theta``, and let ``K_0 = \sum_{a=1}^N p_a^2 / (2 m w_a)`` and
+``K(\theta) = \sum_{a=1}^N (p^S_a(\theta))^2 / (2 m w^*_a)`` be the pre- and post-map kinetic
+energies. The parameter vector ``\theta \in \mathbb{R}^{n_\theta}`` minimises the regularised
 nonlinear least-squares objective
 
 ```math
@@ -496,11 +516,13 @@ J(\theta)
     \frac{\lvert x^S_a(\theta) - x^*_a \rvert^2}{\ell_x^2}
     + \frac{\lvert p^S_a(\theta) / (m w^*_a) - v^*_a \rvert^2}{\ell_v^2}
   \right)
+  + \frac{\gamma_K}{2} \left( \frac{K(\theta) - K_0}{K_0} \right)^2
   + \frac{\beta}{2} \lVert \theta \rVert_2^2 ,
 ```
 
-where ``x^S_a - x^*_a`` is the **plain difference of lifted positions** (positions are lifted onto
-``\mathbb{R}^d`` before the flow and before ``R_\theta`` and are never wrapped during the fit) and
+where ``\gamma_K = \texttt{energy\_weight} \ge 0`` (default ``0``, omitting the scalar energy row),
+``x^S_a - x^*_a`` is the **plain difference of lifted positions** (positions are lifted onto
+``\mathbb{R}^d`` before the flow and before ``R_\theta`` and are never wrapped during the fit), and
 ``\ell_x``, ``\ell_v`` are the cell widths of `method.projection`:
 
 ```math
@@ -570,13 +592,32 @@ The ratio of actual to predicted reduction
 ``\rho_k = (J(\theta_k) - J(\theta_k + p_k)) / (m_k(0) - m_k(p_k))`` updates ``\Delta_k`` and
 accepts or rejects the step.
 
-For [`KickDriftParametrisation`](@ref), `J_r` is evaluated by forward-mode automatic
-differentiation; for [`NonSeparableParametrisation`](@ref), `J_r` comes from the linearised step
-equations derived in [Non-separable stages](@ref projection-nonseparable). By default,
-[`fit_remap_parameters`](@ref) starts from ``\theta_0 = 0`` with ``\beta = 10^{-3}`` and at most
-``40`` iterations; passing a non-negative integer `seed` to [`KickDriftRemap`](@ref) or
-[`NonSeparableRemap`](@ref) perturbs the start to ``\theta_0 = 10^{-3} \xi`` with
-``\xi \sim \mathcal{N}(0, I)`` from `Xoshiro(seed)` to break symmetric saddles.
+For both [`KickDriftParametrisation`](@ref) and [`NonSeparableParametrisation`](@ref), `J_r` is
+evaluated analytically without automatic differentiation over ``\theta``:
+
+- For [`KickDriftParametrisation`](@ref), the forward sensitivity recursion propagates
+  ``\partial X / \partial \theta`` and ``\partial P / \partial \theta`` stage by stage through each
+  kick and drift using the first and second cubic B-spline derivatives: across kick ``s``,
+  ``\partial_\theta p_a`` accumulates the local spline gradient ``-\partial_\theta (\nabla_\xi \kappa_s)``
+  plus the centroid-coupled chain term
+  ``-\nabla^2_\xi \kappa_s (\partial_\theta x_a - \sum_b \alpha_b \partial_\theta x_b)`` and its
+  weighted ensemble mean; across drift ``s``, ``\partial_\theta x_a`` accumulates
+  ``\partial_\theta (\nabla_v \eta_s / m)`` plus ``(\nabla^2_v \eta_s / (m^2 w_a)) \partial_\theta p_a``.
+- For [`NonSeparableParametrisation`](@ref), `J_r` comes from the linearised implicit-midpoint step
+  equations derived in [Non-separable stages](@ref projection-nonseparable).
+- When `energy_weight` ``\gamma_K > 0``, the single scalar kinetic-energy residual row
+  ``r_K(\theta) = \sqrt{\gamma_K} (K(\theta) - K_0) / K_0`` appends the exact sensitivity row
+  ```math
+  \frac{\partial r_K}{\partial \theta}
+  = \frac{\sqrt{\gamma_K}}{m K_0} \sum_{a=1}^{N} \frac{p^S_a}{w^*_a} \frac{\partial p^S_a}{\partial \theta}
+  ```
+  directly from the already computed momentum (or velocity) sensitivities.
+
+By default, [`fit_remap_parameters`](@ref) starts from ``\theta_0 = 0`` with ``\beta = 10^{-3}``,
+`energy_weight = 0`, and at most ``40`` iterations; passing a non-negative integer `seed` to
+[`KickDriftRemap`](@ref) or [`NonSeparableRemap`](@ref) perturbs the start to
+``\theta_0 = 10^{-3} \xi`` with ``\xi \sim \mathcal{N}(0, I)`` from `Xoshiro(seed)` to break
+symmetric saddles.
 
 ### Adjoint gradient for large parameter counts
 
@@ -595,9 +636,14 @@ Hessian is block-diagonal plus a rank-``d`` centroid term, so one forward and on
 costs ``O(N)`` operations independent of ``n_\theta`` — the natural route for ``3\text{D}3\text{V}``
 fits ([higher dimensions](@ref projection-cost-3d3v)).
 
-An equality constraint on total kinetic energy,
-``\sum_a \lvert p^S_a \rvert^2 / (2 m w^*_a) = \sum_a \lvert p_a \rvert^2 / (2 m w_a)``, can in
-principle be adjoined via a Lagrange multiplier; this constraint is not implemented in the package.
+To enforce exact kinetic-energy and linear-hat grid-charge conservation alongside velocity-box
+containment in long-time self-consistent runs, the fitted canonical map ``R_\theta`` composes
+directly with a trailing [convex KL-entropy gauge projection](@ref remap-moment-project)
+(`ParticleRemapping.GaugeProjectedRemap`), using ``w^*`` (or the `ChargeConservingReweighting`
+weights when attached) as the KL prior. If the full fitted parameter vector ``\theta`` violates the
+Cauchy–Schwarz feasibility bound ``K_{\min}(P) < 0.98\, K_0``, the wrapper backtracks along the
+canonical ray ``s \cdot \theta`` (``s = 2^{-k}``) until exact charge and kinetic-energy projection
+converges, preserving exact momentum and open-loop symplecticity for every accepted ``s``.
 
 ## [Reweighting](@id projection-final-reweighting)
 

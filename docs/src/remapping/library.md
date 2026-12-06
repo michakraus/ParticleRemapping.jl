@@ -29,6 +29,7 @@ gauge_newton_step
 gauge_merit
 gauge_newton
 gauge_homotopy
+gauge_moment_project
 ```
 
 ## Worked examples of the gauge rezoning

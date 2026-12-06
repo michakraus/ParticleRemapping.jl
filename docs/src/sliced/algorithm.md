@@ -86,6 +86,30 @@ The slices, orders, anchors, and multipliers depend on the input state; steps 2,
 canonical on Euclidean ``\mathbb{R}^{2N}`` for each frozen choice of them
 ([theorem](@ref sliced-composed-map)).
 
+### State-anchored lifts, quantile momentum targets, and trailing gauge projection
+
+When the sliced lift is composed with a trailing [convex KL-entropy gauge projection](@ref remap-moment-project)
+(`ParticleRemapping.GaugeProjectedRemap`), exact kinetic-energy conservation at fixed canonical
+momenta ``P`` requires the Cauchy–Schwarz feasibility bound
+``K_{\min}(P) = (\sum_a |P_a|)^2 / (2 m M_0) \le K_{\mathrm{ref}}``.
+Three options on [`SlicedQuantileRemap`](@ref) and [`sliced_lift_plan`](@ref) keep the lifted
+momenta strictly inside this feasible region without altering open-loop symplecticity:
+
+1. **State anchors (`state_anchors = true`):** sets the frozen lift anchors to the pre-lift state
+   itself, ``p^{\mathrm{anc}} = p`` in ``\Psi_q`` and ``x^{\mathrm{anc}} = \tilde{x}`` in ``\Psi_p``.
+   Because the anchors remain frozen constants during differentiation of the lift, the anchored
+   cotangent lift stays an exact Type-2 canonical transformation, while ``p - p^{\mathrm{anc}} = 0``
+   at the start of ``\Psi_q`` prevents artificial momentum amplification from slice-centre offsets.
+2. **Quantile momentum targets (`quantile_momentum_targets = true`):** draws the ``n_x``
+   intra-slice momentum targets ``\tau^p_r`` from the empirical order-statistic quantiles of the
+   centred lifted momenta ``\tilde{p}`` rather than uniform spacing across ``[-V_{\max}, V_{\max}]``,
+   so the ``\Psi_p`` lift does not inflate ``\sum_a |P_a|`` toward the velocity-box boundary.
+3. **Pure-lift mode (`iterations = 0`):** skips the KDE predictor–corrector loop and keeps unit
+   multipliers ``\mu = \mathbf{1}`` (so ``T_\mu = \mathrm{id}``), delegating exact weight
+   reconstruction, nodal grid-charge conservation, kinetic-energy conservation, and velocity-box
+   containment to the trailing [`gauge_moment_project`](@ref ParticleRemapping.gauge_moment_project)
+   step.
+
 ## Worked example: four markers on a mini-checkerboard
 
 To make every matrix, attenuation factor, and canonical conservation law transparent by hand,
@@ -266,8 +290,11 @@ bins = sorted_slices([0.3, -1.2, 0.8, -0.1, 1.5, -0.7], [5.0, 1.0, 3.0, 2.0, 4.0
      + (1 - \beta_{\mathrm{intra}}) u_a
      + \frac{\beta_{\mathrm{intra}}}{n_b \kappa_b} \rho_a .
    ```
-3. Assemble the symmetric positive-definite Hessian ``H = \nabla^2 S(u)``.
-4. Solve ``H (\tilde{v} - v^{\mathrm{anc}}) = v - v^{\mathrm{anc}}``.
+3. Form each ``n_b \times n_b`` symmetric positive-definite slice block ``H_b(u)`` and factor it
+   in place by Cholesky.
+4. Solve ``\nabla^2 S(u)(\tilde{v} - v^{\mathrm{anc}}) = v - v^{\mathrm{anc}}`` via the exact
+   block-Cholesky and Sherman–Morrison formula derived in
+   [Block-Cholesky and Sherman–Morrison Hessian inversion](@ref sliced-lift-structure).
 
 [`split_quantile_ot_lift`](@ref) implements this lift, and [`dual_quantile_ot_lift`](@ref) applies
 it with ``(u, v) = (p, x)``. [`sliced_quantile_potential`](@ref) and
@@ -350,12 +377,14 @@ r2 = remap(SlicedQuantileRemap(; B_v = 3, B_x = 6), mk2)
 
 ## Cost
 
-Each lift assembles the dense ``N \times N`` Hessian — ``O(\sum_b n_b^2)`` intra-slice entries plus
-the rank-one term ``\beta_{\mathrm{mean}} \mathbf{1}\mathbf{1}^\top / N`` — and solves the linear
-system by dense LU factorisation in ``O(N^3)`` operations. Because ``\nabla^2 S`` is block diagonal
-plus a rank-one update, a block-Cholesky or block-LU solve combined with the Sherman–Morrison formula
-reduces each lift to ``O(\sum_b n_b^3)`` operations; the current implementation uses the dense solve
-([known issues](@ref sliced-known-issues), [verification](@ref sliced-verification)). Each pass of
-the kernel density ratio costs ``O(N^2)``. The [cost in 3d3v](@ref sliced-cost-3d3v) section
-quantifies these counts in six-dimensional phase space, and the
-[standard benchmark](@ref standard-results) reports measured wall times across marker counts.
+Each lift solves the ``B`` independent ``n_b \times n_b`` slice blocks by in-place Cholesky
+factorisation and couples the global mean rank-one update by Sherman–Morrison in
+``O(\sum_b n_b^3)`` operations and ``O(\max_b n_b^2)`` memory (with ``n_b = N / B \sim \sqrt{N}``
+in realistic PIC runs, this scales as ``O(N^{3/2})`` time and ``O(N)`` memory rather than
+``O(N^3)`` / ``O(N^2)``). In ``d = 1``, [`kernel_density_ratio`](@ref) expands the periodic spatial
+factor via ``\cos((\xi_a - x_c)/s) = \cos(\xi_a/s)\cos(x_c/s) + \sin(\xi_a/s)\sin(x_c/s)`` using
+precomputed `sincos` tables, reducing trigonometric evaluations from ``O(N^2)`` to ``O(N)`` while
+the pairwise sum remains ``O(N^2)`` when `iterations > 0` (and ``O(0)`` when `iterations = 0`).
+The [cost in 3d3v](@ref sliced-cost-3d3v) section quantifies these counts in six-dimensional phase
+space, and the [standard benchmark](@ref standard-results) reports measured wall times across
+marker counts.

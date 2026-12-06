@@ -219,6 +219,36 @@ end
         @test norm(gradient(kds, f10.θ, 10)) < 1e-8 * g0
     end
 
+    @testset "kinetic-energy residual row (energy_weight)" begin
+        K0 = sum(abs2.(ps) ./ (2 * ms .* ws))
+        for par in (kds, nss)
+            γK = 50.0
+            sK = sqrt(γK)
+            θt = 0.02 .* randn(Xoshiro(303), remap_parameter_count(par))
+            res_K(θv) = begin
+                X, P = remap_stages(par, θv, xs, ps, ws; m = ms)
+                r0 = vcat((X .- tgs.x) ./ ℓx, (P ./ (ms .* tgs.w) .- tgs.v) ./ ℓv)
+                Kθ = sum(abs2.(P) ./ (2 * ms .* tgs.w))
+                vcat(r0, [sK * (Kθ - K0) / K0])
+            end
+            J_an = ParticleRemapping.Projection._residual_jacobian_with_energy(
+                par, θt, xs, ps, ws, tgs.w, ms, ℓx, ℓv, sK, K0)
+            J_fd = ForwardDiff.jacobian(res_K, θt)
+            @test isapprox(J_an, J_fd; atol = 1e-9, rtol = 1e-9)
+        end
+        fr_k = fit(kds; energy_weight = 1000.0)
+        @test fr_k.F < fr_k.F0
+        _, P_k = remap_stages(kds, fr_k.θ, xs, ps, ws; m = ms)
+        K_k = sum(abs2.(P_k) ./ (2 * ms .* tgs.w))
+        _, P_0 = remap_stages(kds, fgn.θ, xs, ps, ws; m = ms)
+        K_0 = sum(abs2.(P_0) ./ (2 * ms .* tgs.w))
+        @test abs(K_k - K0) < abs(K_0 - K0)
+        for bad in (-1.0, NaN, Inf)
+            @test_throws r"^ArgumentError: energy_weight must be finite and non-negative" fit(
+                kds; energy_weight = bad)
+        end
+    end
+
     @testset "the budget of Gauss–Newton" begin
         f3 = fit(nss; solver = :gauss_newton, maxit = 3)
         @test code(f3) == "MAXITERS"

@@ -29,7 +29,9 @@ end
 
 """
     sliced_lift_plan(x, v, p; m, w_ref, Lx, Vmax, B_v, B_x, β_mean_q = 0.60, β_intra_q = 0.72,
-                     ε_q = 0.4, β_mean_p = 0.60, β_intra_p = 0.72, ε_p) -> SlicedLiftPlan
+                     ε_q = 0.4, β_mean_p = 0.60, β_intra_p = 0.72, ε_p,
+                     state_anchors = false, quantile_momentum_targets = false,
+                     ε_p_spacings = 2.0) -> SlicedLiftPlan
 
 The plan of the sliced lifts for markers with positions `x`, velocities `v` and momenta `p`:
 
@@ -43,31 +45,46 @@ The plan of the sliced lifts for markers with positions `x`, velocities `v` and 
 
 The slices and anchors are piecewise constant functions of the state: the composed map is smooth
 and symplectic where they do not change, and they change where two markers swap their order.
+With `state_anchors = true`, each marker's own input momentum `p` and lifted position `q̃` serve as
+its anchors instead of slice centres. With `quantile_momentum_targets = true`, `taus_p` uses
+empirical quantiles of `p̃` and sets the mollifier width to `ε_p_spacings` empirical spacings.
 """
 function sliced_lift_plan(x::AbstractVector, v::AbstractVector, p::AbstractVector; m::Real,
         w_ref::Real, Lx::Real, Vmax::Real, B_v::Integer, B_x::Integer, β_mean_q::Real = 0.60,
         β_intra_q::Real = 0.72, ε_q::Real = 0.4, β_mean_p::Real = 0.60,
-        β_intra_p::Real = 0.72, ε_p::Real)
+        β_intra_p::Real = 0.72, ε_p::Real, state_anchors::Bool = false,
+        quantile_momentum_targets::Bool = false, ε_p_spacings::Real = 2.0)
     N = length(x)
     n_v = N ÷ B_v
     n_x = N ÷ B_x
     bins_v = sorted_slices(v, x, B_v)
     taus_x = [uniform_quantile_targets(Lx, n_v) for _ in 1:B_v]
-    p_anc = slice_anchors(bins_v, [m * w_ref * vb
-                                   for vb in uniform_quantile_targets(Vmax, B_v)])
+    p_anc = state_anchors ? collect(float(eltype(p)), p) :
+            slice_anchors(bins_v,
+        [m * w_ref * vb for vb in uniform_quantile_targets(Vmax, B_v)])
     q̃, p̃ = split_quantile_ot_lift(x, p, bins_v, taus_x; anchors = p_anc, β_mean = β_mean_q,
         β_intra = β_intra_q, ε = ε_q)
     bins_x = sorted_slices(q̃, p̃, B_x)
-    q_anc = slice_anchors(bins_x, uniform_quantile_targets(Lx, B_x))
+    q_anc = state_anchors ? collect(float(eltype(q̃)), q̃) :
+            slice_anchors(bins_x, uniform_quantile_targets(Lx, B_x))
     v_grid = uniform_quantile_targets(Vmax, n_x)
-    taus_p = [[m * w_ref * vj for vj in v_grid] for _ in 1:B_x]
+    if quantile_momentum_targets
+        sp = sort(p̃)
+        p_quant = [sp[clamp(round(Int, (r - 0.5) * N / n_x), 1, N)] for r in 1:n_x]
+        taus_p = [copy(p_quant) for _ in 1:B_x]
+        span_p = max(p_quant[end] - p_quant[1], float(eltype(p̃))(1e-12))
+        ε_p_eff = float(ε_p_spacings) * (span_p / n_x)
+    else
+        taus_p = [[m * w_ref * vj for vj in v_grid] for _ in 1:B_x]
+        ε_p_eff = ε_p
+    end
     slot_v = zeros(N)
     for idx in bins_x, (r, a) in enumerate(idx)
 
         slot_v[a] = v_grid[r]
     end
     SlicedLiftPlan(bins_v, taus_x, p_anc, bins_x, taus_p, q_anc, slot_v,
-        promote(β_mean_q, β_intra_q, ε_q, β_mean_p, β_intra_p, ε_p)...)
+        promote(β_mean_q, β_intra_q, ε_q, β_mean_p, β_intra_p, ε_p_eff)...)
 end
 
 """
@@ -93,14 +110,16 @@ end
     SlicedQuantileRemap(; Lx = π, Vmax = 2.25, B_v = 15, B_x = 90, β_mean_q = 0.75,
                         β_intra_q = 0.78, ε_q_spacings = 2.0, β_mean_p = 0.78, β_intra_p = 0.80,
                         ε_p_spacings = 2.0, hx = 0.45, hv = 0.35, ratio_floor = 0.08,
-                        iterations = 3)
+                        iterations = 3, state_anchors = false,
+                        quantile_momentum_targets = false)
 
 The sliced symplectic redistribution `R = F ∘ T_μ ∘ Ψ_p ∘ Ψ_q` on the box
 `[−Lx, Lx) × [−Vmax, Vmax]` (periodic in `x`), with the parameters of the long-time experiment:
 
 - `Ψ_q`, `Ψ_p`: the lifts of [`sliced_lift_plan`](@ref) with `B_v` velocity and `B_x` position
   slices; the mollifier widths are `ε_q_spacings` target spacings `2Lx / n_v` and `ε_p_spacings`
-  spacings `2Lp / n_x`, with `Lp` the largest momentum target;
+  spacings `2Lp / n_x`, with `Lp` the largest momentum target (`state_anchors` and
+  `quantile_momentum_targets` are forwarded to [`sliced_lift_plan`](@ref));
 - `T_μ`: the [`canonical_weight_squeeze`](@ref) with the [`squeeze_multipliers`](@ref) (kernel
   widths `hx`, `hv`, floor `ratio_floor`, `iterations` predictor–corrector passes);
 - `F`: the weights `w̄ = w_ref μ` and velocities `v̄ = p̄ / (m w̄)`.
@@ -124,19 +143,23 @@ struct SlicedQuantileRemap{T <: Real} <: AbstractRemap
     hv::T
     ratio_floor::T
     iterations::Int
+    state_anchors::Bool
+    quantile_momentum_targets::Bool
 end
 
 function SlicedQuantileRemap(; Lx::Real = π, Vmax::Real = 2.25, B_v::Integer = 15,
         B_x::Integer = 90, β_mean_q::Real = 0.75, β_intra_q::Real = 0.78,
         ε_q_spacings::Real = 2.0, β_mean_p::Real = 0.78, β_intra_p::Real = 0.80,
         ε_p_spacings::Real = 2.0, hx::Real = 0.45, hv::Real = 0.35, ratio_floor::Real = 0.08,
-        iterations::Integer = 3)
+        iterations::Integer = 3, state_anchors::Bool = false,
+        quantile_momentum_targets::Bool = false)
     Lx, Vmax, β_mean_q, β_intra_q, ε_q_spacings, β_mean_p,
     β_intra_p, ε_p_spacings, hx, hv,
     ratio_floor = promote(float(Lx), Vmax, β_mean_q, β_intra_q, ε_q_spacings, β_mean_p,
         β_intra_p, ε_p_spacings, hx, hv, ratio_floor)
     SlicedQuantileRemap(Lx, Vmax, Int(B_v), Int(B_x), β_mean_q, β_intra_q, ε_q_spacings,
-        β_mean_p, β_intra_p, ε_p_spacings, hx, hv, ratio_floor, Int(iterations))
+        β_mean_p, β_intra_p, ε_p_spacings, hx, hv, ratio_floor, Int(iterations),
+        state_anchors, quantile_momentum_targets)
 end
 
 # The plan of one axis: positions x, velocities v, momenta p of that axis.
@@ -149,7 +172,10 @@ function _plan(method::SlicedQuantileRemap, x, v, p, m, w_ref)
         B_v = method.B_v, B_x = method.B_x, β_mean_q = method.β_mean_q,
         β_intra_q = method.β_intra_q, ε_q = method.ε_q_spacings * (2method.Lx / n_v),
         β_mean_p = method.β_mean_p, β_intra_p = method.β_intra_p,
-        ε_p = method.ε_p_spacings * (2Lp / n_x))
+        ε_p = method.ε_p_spacings * (2Lp / n_x),
+        state_anchors = method.state_anchors,
+        quantile_momentum_targets = method.quantile_momentum_targets,
+        ε_p_spacings = method.ε_p_spacings)
 end
 
 """

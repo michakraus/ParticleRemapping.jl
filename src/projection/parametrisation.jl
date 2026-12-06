@@ -328,29 +328,123 @@ function _stage_count(par::NonSeparableParametrisation)
 end
 remap_parameter_count(par::NonSeparableParametrisation) = par.stages * _stage_count(par)
 
-# The terms (linear index of λ_ijl, ∂_v, ∂_ξ of B_i(ξ) B̂_j(v) C_l(ℓ) / m) that do not vanish.
-function _φterms(par::NonSeparableParametrisation, ξ, v, ℓ, m)
-    T = promote_type(typeof(ξ), typeof(v))
-    terms = Tuple{Int, T, T}[]
-    lin = LinearIndices((length(par.Bξ), length(par.Bv), length(par.Bℓ)))
-    eachnonzero(par.Bξ, ξ) do i, Bi, dBi
-        eachnonzero(par.Bv, v) do j, Bj, dBj
-            eachnonzero(par.Bℓ, ℓ) do l, Cl, _
-                push!(terms, (lin[i, j, l], Bi * dBj * Cl / m, dBi * Bj * Cl / m))
+# (∂_v φ, ∂_ξ φ) for the coefficients λ of one stage, without heap allocations.
+function _φslopes(par::NonSeparableParametrisation, λ, ξ, v, ℓ, m)
+    Bξ, Bv, Bℓ = par.Bξ, par.Bv, par.Bℓ
+    T = promote_type(eltype(λ), typeof(ξ), typeof(v), typeof(ℓ), typeof(m),
+        typeof(Bξ.h), typeof(Bv.h), typeof(Bℓ.h))
+    a = zero(T)
+    b = zero(T)
+    nξ, nv, nℓ = Bξ.n, Bv.n, Bℓ.n
+    Base.require_one_based_indexing(λ)
+    length(λ) >= nξ * nv * nℓ || throw(DimensionMismatch(
+        "λ has length $(length(λ)), expected at least $(nξ * nv * nℓ)"))
+    inv_hξ = inv(Bξ.h)
+    inv_hv = inv(Bv.h)
+    inv_m = inv(T(m))
+    tξ = (ξ - Bξ.s0) * inv_hξ
+    tv = (v - Bv.s0) * inv_hv
+    tℓ = (ℓ - Bℓ.s0) / Bℓ.h
+    i0 = floor(Int, ForwardDiff.value(tξ))
+    j0 = floor(Int, ForwardDiff.value(tv))
+    l0 = floor(Int, ForwardDiff.value(tℓ))
+    @inbounds for l in (l0 - 1):(l0 + 2)
+        if Bℓ.periodic
+            ll = mod(l, nℓ) + 1
+        else
+            (0 <= l < nℓ) || continue
+            ll = l + 1
+        end
+        Cl = bspline3(tℓ - l) * inv_m
+        off_l = (ll - 1) * nv
+        for j in (j0 - 1):(j0 + 2)
+            if Bv.periodic
+                jj = mod(j, nv) + 1
+            else
+                (0 <= j < nv) || continue
+                jj = j + 1
+            end
+            τv = tv - j
+            c_a = (dbspline3(τv) * inv_hv) * Cl
+            c_b = bspline3(τv) * Cl
+            off_jl = (off_l + (jj - 1)) * nξ
+            for i in (i0 - 1):(i0 + 2)
+                if Bξ.periodic
+                    ii = mod(i, nξ) + 1
+                else
+                    (0 <= i < nξ) || continue
+                    ii = i + 1
+                end
+                τξ = tξ - i
+                λq = λ[off_jl + ii]
+                a += λq * (bspline3(τξ) * c_a)
+                b += λq * ((dbspline3(τξ) * inv_hξ) * c_b)
             end
         end
     end
-    terms
+    a, b
 end
 
-# (∂_v φ, ∂_ξ φ) for the coefficients λ of one stage.
-function _φslopes(par::NonSeparableParametrisation, λ, ξ, v, ℓ, m)
-    a = b = zero(promote_type(eltype(λ), typeof(ξ), typeof(v)))
-    for (q, ∂a, ∂b) in _φterms(par, ξ, v, ℓ, m)
-        a += λ[q] * ∂a
-        b += λ[q] * ∂b
+# Analytic 2×2 Jacobian of (∂_v φ, ∂_ξ φ) with respect to (ξ, v) at (ξ, v, ℓ), zero allocations.
+function _φhessian(par::NonSeparableParametrisation, λ, ξ, v, ℓ, m)
+    Bξ, Bv, Bℓ = par.Bξ, par.Bv, par.Bℓ
+    T = promote_type(eltype(λ), typeof(ξ), typeof(v), typeof(ℓ), typeof(m),
+        typeof(Bξ.h), typeof(Bv.h), typeof(Bℓ.h))
+    H11 = zero(T)
+    H12 = zero(T)
+    H21 = zero(T)
+    nξ, nv, nℓ = Bξ.n, Bv.n, Bℓ.n
+    Base.require_one_based_indexing(λ)
+    length(λ) >= nξ * nv * nℓ || throw(DimensionMismatch(
+        "λ has length $(length(λ)), expected at least $(nξ * nv * nℓ)"))
+    inv_hξ = inv(Bξ.h)
+    inv_hξ2 = inv_hξ * inv_hξ
+    inv_hv = inv(Bv.h)
+    inv_hv2 = inv_hv * inv_hv
+    inv_m = inv(T(m))
+    tξ = (ξ - Bξ.s0) * inv_hξ
+    tv = (v - Bv.s0) * inv_hv
+    tℓ = (ℓ - Bℓ.s0) / Bℓ.h
+    i0 = floor(Int, ForwardDiff.value(tξ))
+    j0 = floor(Int, ForwardDiff.value(tv))
+    l0 = floor(Int, ForwardDiff.value(tℓ))
+    @inbounds for l in (l0 - 1):(l0 + 2)
+        if Bℓ.periodic
+            ll = mod(l, nℓ) + 1
+        else
+            (0 <= l < nℓ) || continue
+            ll = l + 1
+        end
+        Cl = bspline3(tℓ - l) * inv_m
+        off_l = (ll - 1) * nv
+        for j in (j0 - 1):(j0 + 2)
+            if Bv.periodic
+                jj = mod(j, nv) + 1
+            else
+                (0 <= j < nv) || continue
+                jj = j + 1
+            end
+            τv = tv - j
+            Bj = bspline3(τv) * Cl
+            dBj = (dbspline3(τv) * inv_hv) * Cl
+            d2Bj = (d2bspline3(τv) * inv_hv2) * Cl
+            off_jl = (off_l + (jj - 1)) * nξ
+            for i in (i0 - 1):(i0 + 2)
+                if Bξ.periodic
+                    ii = mod(i, nξ) + 1
+                else
+                    (0 <= i < nξ) || continue
+                    ii = i + 1
+                end
+                τξ = tξ - i
+                λq = λ[off_jl + ii]
+                H11 += λq * (dbspline3(τξ) * inv_hξ) * dBj
+                H12 += λq * bspline3(τξ) * d2Bj
+                H21 += λq * (d2bspline3(τξ) * inv_hξ2) * Bj
+            end
+        end
     end
-    a, b
+    H11, H12, H21, H11
 end
 
 """
@@ -374,16 +468,25 @@ function nonseparable_map(par::NonSeparableParametrisation, θ, x, p, w; m = 1,
         history = nothing)
     Nm, nθ = length(x), length(θ)
     nθs = _stage_count(par)
+    Base.require_one_based_indexing(θ, x, p, w)
+    length(p) == Nm && length(w) == Nm || throw(DimensionMismatch(
+        "x, p, w must have equal length, got ($Nm, $(length(p)), $(length(w)))"))
+    nθ == par.stages * nθs || throw(DimensionMismatch(
+        "θ has length $nθ, expected $(par.stages * nθs)"))
     α = w ./ sum(w)
     ℓfixed = sum(log, w) / Nm
     ℓof(ω) = par.weighted ? log(ω) : ℓfixed
     ℓ = ℓof.(w)
     X, P = reshape(x, 1, :), reshape(p, 1, :)
     dξ, dv, dXc = zeros(nθ, Nm), zeros(nθ, Nm), zeros(nθ)
-    Sg = Diagonal([1.0, -1.0])
     iterations = 0
+    Bξ, Bv, Bℓ = par.Bξ, par.Bv, par.Bℓ
+    nξ, nv, nℓ = Bξ.n, Bv.n, Bℓ.n
+    inv_hξ, inv_hv, inv_hℓ = inv(Bξ.h), inv(Bv.h), inv(Bℓ.h)
+    inv_m = inv(float(m))
     for s in 1:(par.stages)
-        cols = ((s - 1) * nθs + 1):(s * nθs)
+        off_s = (s - 1) * nθs
+        cols = (off_s + 1):(s * nθs)
         λ = view(θ, cols)
         gφ = (ξ, v, w) -> begin
             a, b = _φslopes(par, λ, ξ[1], v[1], ℓof(w), m)
@@ -398,37 +501,128 @@ function nonseparable_map(par::NonSeparableParametrisation, θ, x, p, w; m = 1,
             v0, v1 = vec(P) ./ (m .* w), vec(P1) ./ (m .* w)
             dξn, dvn = similar(dξ), similar(dv)
             rhsξ, rhsv = zeros(nθ), zeros(nθ)
-            T = zeros(2, 2)
-            AiS = Vector{Matrix{Float64}}(undef, Nm)
-            for k in 1:Nm
-                ξb, vb = (ξ0[k] + ξ1[k]) / 2, (v0[k] + v1[k]) / 2
-                H = ForwardDiff.jacobian(
-                    y -> collect(_φslopes(par, λ, y[1], y[2], ℓ[k], m)),
-                    [ξb, vb])
-                Ai = inv(I - Sg * H / 2)
-                C = Ai * (I + Sg * H / 2)
-                AiS[k] = Ai * Sg
-                a, b = view(dξ, :, k), view(dv, :, k)
-                dξn[:, k] .= C[1, 1] .* a .+ C[1, 2] .* b
-                dvn[:, k] .= C[2, 1] .* a .+ C[2, 2] .* b
-                for (q, ∂a, ∂b) in _φterms(par, ξb, vb, ℓ[k], m)
-                    dξn[cols[q], k] += AiS[k][1, 1] * ∂a + AiS[k][1, 2] * ∂b
-                    dvn[cols[q], k] += AiS[k][2, 1] * ∂a + AiS[k][2, 2] * ∂b
-                    rhsξ[cols[q]] += α[k] * ∂a
-                    rhsv[cols[q]] += α[k] * ∂b
+            T11 = T12 = T21 = T22 = zero(eltype(dξ))
+            AiS11 = Vector{Float64}(undef, Nm)
+            AiS12 = Vector{Float64}(undef, Nm)
+            AiS21 = Vector{Float64}(undef, Nm)
+            AiS22 = Vector{Float64}(undef, Nm)
+            @inbounds for k in 1:Nm
+                ξb = 0.5 * (ξ0[k] + ξ1[k])
+                vb = 0.5 * (v0[k] + v1[k])
+                ℓk = ℓ[k]
+                αk = α[k]
+                H11, H12, H21, H22 = _φhessian(par, λ, ξb, vb, ℓk, m)
+                # M = I - Sg * H / 2, P = I + Sg * H / 2, with Sg = diag(1, -1)
+                M11 = 1.0 - 0.5 * H11
+                M12 = -0.5 * H12
+                M21 = 0.5 * H21
+                M22 = 1.0 + 0.5 * H22
+                invdet = inv(M11 * M22 - M12 * M21)
+                Ai11 = M22 * invdet
+                Ai12 = -M12 * invdet
+                Ai21 = -M21 * invdet
+                Ai22 = M11 * invdet
+                P11 = 1.0 + 0.5 * H11
+                P12 = 0.5 * H12
+                P21 = -0.5 * H21
+                P22 = 1.0 - 0.5 * H22
+                C11 = Ai11 * P11 + Ai12 * P21
+                C12 = Ai11 * P12 + Ai12 * P22
+                C21 = Ai21 * P11 + Ai22 * P21
+                C22 = Ai21 * P12 + Ai22 * P22
+                s11, s12, s21, s22 = Ai11, -Ai12, Ai21, -Ai22
+                AiS11[k] = s11
+                AiS12[k] = s12
+                AiS21[k] = s21
+                AiS22[k] = s22
+                for q in 1:nθ
+                    aq = dξ[q, k]
+                    bq = dv[q, k]
+                    dξn[q, k] = C11 * aq + C12 * bq
+                    dvn[q, k] = C21 * aq + C22 * bq
                 end
-                ma, mb = (a .+ view(dξn, :, k)) ./ 2, (b .+ view(dvn, :, k)) ./ 2
-                rhsξ .+= α[k] .* (H[1, 1] .* ma .+ H[1, 2] .* mb)
-                rhsv .+= α[k] .* (H[2, 1] .* ma .+ H[2, 2] .* mb)
-                T .+= α[k] .* (H * AiS[k]) ./ 2
+                tξ = (ξb - Bξ.s0) * inv_hξ
+                tv = (vb - Bv.s0) * inv_hv
+                tℓ = (ℓk - Bℓ.s0) * inv_hℓ
+                i0 = floor(Int, tξ)
+                j0 = floor(Int, tv)
+                l0 = floor(Int, tℓ)
+                for l in (l0 - 1):(l0 + 2)
+                    if Bℓ.periodic
+                        ll = mod(l, nℓ) + 1
+                    else
+                        (0 <= l < nℓ) || continue
+                        ll = l + 1
+                    end
+                    Cl = bspline3(tℓ - l) * inv_m
+                    off_l = (ll - 1) * nv
+                    for j in (j0 - 1):(j0 + 2)
+                        if Bv.periodic
+                            jj = mod(j, nv) + 1
+                        else
+                            (0 <= j < nv) || continue
+                            jj = j + 1
+                        end
+                        τv = tv - j
+                        c_a = (dbspline3(τv) * inv_hv) * Cl
+                        c_b = bspline3(τv) * Cl
+                        off_jl = off_s + (off_l + (jj - 1)) * nξ
+                        for i in (i0 - 1):(i0 + 2)
+                            if Bξ.periodic
+                                ii = mod(i, nξ) + 1
+                            else
+                                (0 <= i < nξ) || continue
+                                ii = i + 1
+                            end
+                            τξ = tξ - i
+                            ∂a = bspline3(τξ) * c_a
+                            ∂b = (dbspline3(τξ) * inv_hξ) * c_b
+                            col = off_jl + ii
+                            dξn[col, k] += s11 * ∂a + s12 * ∂b
+                            dvn[col, k] += s21 * ∂a + s22 * ∂b
+                            rhsξ[col] += αk * ∂a
+                            rhsv[col] += αk * ∂b
+                        end
+                    end
+                end
+                hα = 0.5 * αk
+                for q in 1:nθ
+                    ma = dξ[q, k] + dξn[q, k]
+                    mb = dv[q, k] + dvn[q, k]
+                    rhsξ[q] += hα * (H11 * ma + H12 * mb)
+                    rhsv[q] += hα * (H21 * ma + H22 * mb)
+                end
+                T11 += hα * (H11 * s11 + H12 * s21)
+                T12 += hα * (H11 * s12 + H12 * s22)
+                T21 += hα * (H21 * s11 + H22 * s21)
+                T22 += hα * (H21 * s12 + H22 * s22)
             end
-            dg = centroid_terms ? (I + T) \ permutedims(hcat(rhsξ, rhsv)) : zeros(2, nθ)
-            for k in 1:Nm
-                dξn[:, k] .-= AiS[k][1, 1] .* dg[1, :] .+ AiS[k][1, 2] .* dg[2, :]
-                dvn[:, k] .-= AiS[k][2, 1] .* dg[1, :] .+ AiS[k][2, 2] .* dg[2, :]
+            if centroid_terms
+                IT11 = 1.0 + T11
+                IT12 = T12
+                IT21 = T21
+                IT22 = 1.0 + T22
+                invdetT = inv(IT11 * IT22 - IT12 * IT21)
+                dg1 = Vector{Float64}(undef, nθ)
+                dg2 = Vector{Float64}(undef, nθ)
+                @inbounds for q in 1:nθ
+                    r1, r2 = rhsξ[q], rhsv[q]
+                    g1 = (IT22 * r1 - IT12 * r2) * invdetT
+                    g2 = (-IT21 * r1 + IT11 * r2) * invdetT
+                    dg1[q] = g1
+                    dg2[q] = g2
+                    dXc[q] += g1
+                end
+                @inbounds for k in 1:Nm
+                    s11, s12, s21, s22 = AiS11[k], AiS12[k], AiS21[k], AiS22[k]
+                    for q in 1:nθ
+                        g1, g2 = dg1[q], dg2[q]
+                        dξn[q, k] -= s11 * g1 + s12 * g2
+                        dvn[q, k] -= s21 * g1 + s22 * g2
+                    end
+                end
             end
             dξ, dv = dξn, dvn
-            dXc .+= dg[1, :]
         end
         X, P = X1, P1
         history === nothing || push!(history, (vec(copy(X)), vec(copy(P))))

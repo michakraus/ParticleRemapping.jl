@@ -11,26 +11,32 @@ order:
 1. **Project.** Compute the lumped projections ``f_h`` (represented density) and ``g_h`` (marker
    density) on the hat basis `projection`.
 2. **Targets.** Form the target marker density ``g^*_h`` (uniform ``\bar{g}`` for
-   `target_exponent = 0`, or ``g^*_h \propto f_h^a`` for ``a > 0``), solve the five-point Poisson
-   problem ``\Delta_h \phi = g_h - g^*_h``, and integrate the Moser flow from ``t = 0`` to
-   ``t = 1`` for every marker to obtain lifted targets ``y^*_a = (x^*_a, v^*_a)``. Compute
-   consistent target weights ``w^*_a = c \, f(y^*_a) / g^*_h(y^*_a)`` (from ``f_h`` or a supplied
-   `density`) and target momenta ``p^*_a = m w^*_a v^*_a``.
+   `target_exponent = 0`, or ``g^*_h \propto (f_h + \delta \max f_h)^a`` for ``a > 0`` with
+   optional positivity floor `moser_floor` ``\delta \ge 0``), solve the five-point Poisson problem
+   ``\Delta_h \phi = g_h - g^*_h``, and integrate the Moser flow from ``t = 0`` to ``t = 1``
+   (optionally clamping intermediate velocity stages to ``[-V, V]`` when `clamp_box = true`) to
+   obtain lifted targets ``y^*_a = (x^*_a, v^*_a)``. Compute consistent target weights
+   ``w^*_a = c \, f(y^*_a) / g^*_h(y^*_a)`` (from ``f_h`` or a supplied `density`) and target
+   momenta ``p^*_a = m w^*_a v^*_a``.
 3. **Lift and parametrise.** Keep the lifted positions ``x_a``, compute ``w_{\mathrm{tot}}`` and
    ``\alpha_a = w_a / w_{\mathrm{tot}}``, and construct the tensor-product cubic B-spline basis in
    ``(\xi, v, \ln w)``. If all incoming weights are equal, the ``\ln w`` basis falls back to the
    unit interval ``[\ln w, \ln w + 1]``, so every marker evaluates the same weight-independent
    mean-field slice of the stage Hamiltonians.
-4. **Fit.** Minimise the regularised lifted least-squares objective ``J(\theta)`` using
-   `GaussNewton(; globalization = DogLeg())` with hat cell widths ``\ell_x = L / n_X`` and
-   ``\ell_v = 2 V / (n_V - 1)``, starting from ``\theta = 0`` (or from a seeded normal perturbation
-   when `seed` is set).
+4. **Fit.** Minimise the regularised lifted least-squares objective ``J(\theta)`` (including the
+   kinetic-energy residual row when `energy_weight > 0`) using
+   `GaussNewton(; globalization = DogLeg())` with exact analytic stage sensitivities and hat cell
+   widths ``\ell_x = L / n_X`` and ``\ell_v = 2 V / (n_V - 1)``, starting from ``\theta = 0`` (or
+   from a seeded normal perturbation when `seed` is set).
 5. **Apply the canonical map.** Advance ``(x_a, p_a)`` through ``R_\theta`` at the old weights
    ``w_a`` to obtain ``(x^S_a, p^S_a)``.
 6. **Reweight (gauge step).** Wrap positions periodically and assign the new weights at fixed
    canonical momentum: ``(x'_a, p'_a, w'_a) = (x^S_a \bmod L, p^S_a, w^*_a)`` and
-   ``v'_a = p'_a / (m w'_a)`` — or replace ``w^*_a`` by the exponentially tilted weights of
-   [charge-conserving reweighting](@ref projection-charge) when `charge` is attached.
+   ``v'_a = p'_a / (m w'_a)`` — replacing ``w^*_a`` by the exponentially tilted weights of
+   [charge-conserving reweighting](@ref projection-charge) when `charge` is attached, or projecting
+   the weights onto exact linear-hat grid charge, global kinetic energy, and ``[-V_{\mathrm{box}},
+   V_{\mathrm{box}}]`` via [`gauge_moment_project`](@ref ParticleRemapping.gauge_moment_project)
+   when wrapped in `ParticleRemapping.GaugeProjectedRemap`.
 
 ## Running with the lumped projection
 

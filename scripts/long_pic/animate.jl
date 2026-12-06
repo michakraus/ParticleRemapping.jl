@@ -26,8 +26,10 @@ const VALID_TRIGGERS = ("fixed", "adaptive")
 const VALID_ANIMATE_MODES = ("projection", "particles", "both")
 const DEFAULT_PIC_METHOD_ORDER = (
     "none", "gauge", "sliced", "projection", "projection_charge",
-    "nonseparable", "nonseparable_charge", "grid_lumped", "fe_projection",
+    "nonseparable", "nonseparable_charge", "grid_lumped", "grid_m4prime", "fe_projection",
     "moment_merge_split")
+const TIER_B_ROW1_METHODS = ("none", "gauge", "sliced", "projection")
+const TIER_B_ROW2_PIC_METHODS = ("grid_m4prime", "fe_projection", "moment_merge_split")
 const REFERENCE_SOLVERS = ("spline_galerkin", "grid_arakawa")
 const VALID_ANIMATE_METHODS = (
     DEFAULT_PIC_METHOD_ORDER..., "reference_spline_galerkin", "reference_grid_arakawa")
@@ -586,13 +588,16 @@ function _populate_overview_diag!(cell, run, rel_M, rel_P, rel_E, symp_cum, t_en
 end
 
 function _render_overview_grid(runs::AbstractVector, outpath::AbstractString;
-        fmax::Float64, fps::Int = 12, use_particles::Bool = false)
+        fmax::Float64, fps::Int = 12, use_particles::Bool = false,
+        ncols::Union{Nothing, Int} = nothing)
     isempty(runs) && throw(ArgumentError("no runs available for overview animation"))
     fps >= 1 || throw(ArgumentError("fps must be >= 1, got $fps"))
+    ncols !== nothing && ncols < 1 &&
+        throw(ArgumentError("ncols must be >= 1, got $ncols"))
     mkpath(dirname(abspath(outpath)))
 
     n = length(runs)
-    ncols = n <= 4 ? min(2, n) : (n <= 9 ? 3 : 4)
+    ncols = ncols === nothing ? (n <= 4 ? min(2, n) : (n <= 9 ? 3 : 4)) : ncols
     nrows = cld(n, ncols)
 
     # Master timeline: latest finite timestamp, tie-broken by frame count
@@ -712,28 +717,30 @@ function _render_overview_grid(runs::AbstractVector, outpath::AbstractString;
 end
 
 """
-    render_overview_animation(runs, outpath; fmax, fps = 12) -> String
+    render_overview_animation(runs, outpath; fmax, fps = 12, ncols = nothing) -> String
 
 Render a multi-panel overview MP4 comparing all loaded `runs` (remapping methods, `none`,
 and continuum reference when present) via phase-space heatmaps. Selects the master timeline
 from the run reaching the latest finite timestamp (breaking ties by frame count) and holds
-the final frame with a failure/timeout annotation for runs that terminated early.
+the final frame with a failure/timeout annotation for runs that terminated early. Pass
+`ncols` to override the automatic column count.
 """
 function render_overview_animation(runs::AbstractVector, outpath::AbstractString;
-        fmax::Float64, fps::Int = 12)
-    _render_overview_grid(runs, outpath; fmax, fps, use_particles = false)
+        fmax::Float64, fps::Int = 12, ncols::Union{Nothing, Int} = nothing)
+    _render_overview_grid(runs, outpath; fmax, fps, use_particles = false, ncols)
 end
 
 """
-    render_overview_particle_animation(runs, outpath; fmax, fps = 12) -> String
+    render_overview_particle_animation(runs, outpath; fmax, fps = 12, ncols = nothing) -> String
 
 Render a multi-panel overview MP4 comparing all loaded `runs` where PIC runs with stored
 particle trajectories render as density-colored particle scatter plots and continuum
-reference runs (or runs without particle datasets) render as phase-space heatmaps.
+reference runs (or runs without particle datasets) render as phase-space heatmaps. Pass
+`ncols` to override the automatic column count.
 """
 function render_overview_particle_animation(runs::AbstractVector, outpath::AbstractString;
-        fmax::Float64, fps::Int = 12)
-    _render_overview_grid(runs, outpath; fmax, fps, use_particles = true)
+        fmax::Float64, fps::Int = 12, ncols::Union{Nothing, Int} = nothing)
+    _render_overview_grid(runs, outpath; fmax, fps, use_particles = true, ncols)
 end
 
 function _parse_animate_methods(raw::AbstractString)
@@ -850,7 +857,9 @@ end
 
 Load continuum reference HDF5 trajectories (`reference_<solver>.h5`) and PIC HDF5
 trajectories (`<tier>_<trigger>/<method>.h5`) for `(case_name, tier, trigger)` in canonical
-order.
+order. For Tier B with `methods === nothing`, returns row 1 (`none`, `gauge`, `sliced`,
+`projection`) followed by row 2 (the preferred continuum reference, `grid_m4prime`,
+`fe_projection`, `moment_merge_split`) for the 2-row by 4-column overview grid.
 """
 function discover_runs(runs_dir::AbstractString, case_name::AbstractString,
         tier::AbstractString, trigger::AbstractString;
@@ -858,6 +867,29 @@ function discover_runs(runs_dir::AbstractString, case_name::AbstractString,
     case_dir = joinpath(runs_dir, case_name)
     combo_dir = joinpath(case_dir, "$(tier)_$(trigger)")
     runs = NamedTuple[]
+
+    if tier == "B" && methods === nothing
+        if isdir(combo_dir)
+            for key in TIER_B_ROW1_METHODS
+                h5_path = joinpath(combo_dir, "$(key).h5")
+                isfile(h5_path) && push!(runs, load_long_pic_hdf5(h5_path))
+            end
+        end
+        for solver in REFERENCE_SOLVERS
+            ref_path = joinpath(case_dir, "reference_$(solver).h5")
+            if isfile(ref_path)
+                push!(runs, load_long_pic_hdf5(ref_path))
+                break
+            end
+        end
+        if isdir(combo_dir)
+            for key in TIER_B_ROW2_PIC_METHODS
+                h5_path = joinpath(combo_dir, "$(key).h5")
+                isfile(h5_path) && push!(runs, load_long_pic_hdf5(h5_path))
+            end
+        end
+        return runs
+    end
 
     # Continuum reference(s) first so ground truth anchors overview grids
     for solver in REFERENCE_SOLVERS
@@ -925,6 +957,8 @@ function run_animate_plan(opts; io::IO = stdout)
 
                 want_projection = opts.mode in ("projection", "both")
                 want_particles = opts.mode in ("particles", "both")
+                overview_ncols = (tier == "B" && opts.methods === nothing &&
+                                  length(runs) > 4) ? 4 : nothing
 
                 if want_projection
                     if !opts.no_single
@@ -941,7 +975,7 @@ function run_animate_plan(opts; io::IO = stdout)
                     if !opts.no_overview
                         ov_path = joinpath(out_dir, "overview.mp4")
                         render_overview_animation(runs, ov_path;
-                            fmax = fmax_global, fps = opts.fps)
+                            fmax = fmax_global, fps = opts.fps, ncols = overview_ncols)
                         push!(written, ov_path)
                         println(io, "  wrote $ov_path")
                         flush(io)
@@ -973,7 +1007,7 @@ function run_animate_plan(opts; io::IO = stdout)
                         if !opts.no_overview
                             ov_path = joinpath(out_dir, "overview_particles.mp4")
                             render_overview_particle_animation(runs, ov_path;
-                                fmax = fmax_global, fps = opts.fps)
+                                fmax = fmax_global, fps = opts.fps, ncols = overview_ncols)
                             push!(written, ov_path)
                             println(io, "  wrote $ov_path")
                             flush(io)

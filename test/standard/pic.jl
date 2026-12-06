@@ -841,7 +841,8 @@ end
 @testset "REALISTIC_PIC_METHODS and realistic_pic_method" begin
     @test ParticleRemapping.REALISTIC_PIC_METHODS ==
           (:none, :gauge, :sliced, :projection, :projection_charge, :nonseparable,
-        :nonseparable_charge, :grid_lumped, :fe_projection, :moment_merge_split)
+        :nonseparable_charge, :grid_lumped, :grid_m4prime, :fe_projection,
+        :moment_merge_split)
 
     for (N, nx) in ((100, 8), (2500, 64))
         c = ParticleRemapping.realistic_pic_case(:two_stream; N, nx)
@@ -851,13 +852,21 @@ end
         @test m_gauge isa GaugeRezoning
         @test m_gauge.grid.L ≈ c.L
         @test m_gauge.grid.Ng == nx
+        @test m_gauge.V_box == c.V
 
-        m_sliced = ParticleRemapping.realistic_pic_method(:sliced, c)
+        m_sliced_gp = ParticleRemapping.realistic_pic_method(:sliced, c)
+        @test m_sliced_gp isa ParticleRemapping.GaugeProjectedRemap
+        @test m_sliced_gp.V_box == c.V
+        m_sliced = m_sliced_gp.method
         @test m_sliced isa SlicedQuantileRemap
         @test m_sliced.Lx ≈ c.L / 2
         @test N % m_sliced.B_v == 0 && N % m_sliced.B_x == 0
+        @test m_sliced.state_anchors && m_sliced.quantile_momentum_targets
 
-        m_proj = ParticleRemapping.realistic_pic_method(:projection, c)
+        m_proj_gp = ParticleRemapping.realistic_pic_method(:projection, c)
+        @test m_proj_gp isa ParticleRemapping.GaugeProjectedRemap
+        @test m_proj_gp.V_box == c.V
+        m_proj = m_proj_gp.method
         @test m_proj isa ShiftedRemap
         @test m_proj.shift ≈ c.L / 2 && m_proj.L ≈ c.L
         @test m_proj.method isa KickDriftRemap
@@ -866,10 +875,13 @@ end
         @test m_proj.method.target_exponent == 0.25
         @test m_proj.method.moser_floor == 1e-4
         @test m_proj.method.clamp_box
+        @test m_proj.method.energy_weight == 100.0
         @test m_proj.method.charge === nothing
 
         # Charge-conserving variant carries ChargeConservingReweighting(L, nx)
-        m_proj_c = ParticleRemapping.realistic_pic_method(:projection_charge, c)
+        m_proj_c_gp = ParticleRemapping.realistic_pic_method(:projection_charge, c)
+        @test m_proj_c_gp isa ParticleRemapping.GaugeProjectedRemap
+        m_proj_c = m_proj_c_gp.method
         @test m_proj_c isa ShiftedRemap
         @test m_proj_c.method isa KickDriftRemap
         @test m_proj_c.method.nξ == 12 && m_proj_c.method.nv == 14 &&
@@ -878,26 +890,33 @@ end
         @test m_proj_c.method.target_exponent == 0.25
         @test m_proj_c.method.moser_floor == 1e-4
         @test m_proj_c.method.clamp_box
+        @test m_proj_c.method.energy_weight == 100.0
         @test m_proj_c.method.charge isa ChargeConservingReweighting
         @test m_proj_c.method.charge.basis.n == nx
         @test isapprox(m_proj_c.method.charge.basis.h * nx, c.L; rtol = 1e-13)
 
-        m_ns = ParticleRemapping.realistic_pic_method(:nonseparable, c)
+        m_ns_gp = ParticleRemapping.realistic_pic_method(:nonseparable, c)
+        @test m_ns_gp isa ParticleRemapping.GaugeProjectedRemap
+        m_ns = m_ns_gp.method
         @test m_ns isa ShiftedRemap
         @test m_ns.method isa NonSeparableRemap
         @test m_ns.method.maxit == 10
         @test m_ns.method.target_exponent == 0.25
         @test m_ns.method.moser_floor == 1e-4
         @test m_ns.method.clamp_box
+        @test m_ns.method.energy_weight == 100.0
         @test m_ns.method.charge === nothing
 
-        m_ns_c = ParticleRemapping.realistic_pic_method(:nonseparable_charge, c)
+        m_ns_c_gp = ParticleRemapping.realistic_pic_method(:nonseparable_charge, c)
+        @test m_ns_c_gp isa ParticleRemapping.GaugeProjectedRemap
+        m_ns_c = m_ns_c_gp.method
         @test m_ns_c isa ShiftedRemap
         @test m_ns_c.method isa NonSeparableRemap
         @test m_ns_c.method.maxit == 10
         @test m_ns_c.method.target_exponent == 0.25
         @test m_ns_c.method.moser_floor == 1e-4
         @test m_ns_c.method.clamp_box
+        @test m_ns_c.method.energy_weight == 100.0
         @test m_ns_c.method.charge isa ChargeConservingReweighting
         @test m_ns_c.method.charge.basis.n == nx
         @test isapprox(m_ns_c.method.charge.basis.h * nx, c.L; rtol = 1e-13)
@@ -906,6 +925,10 @@ end
         @test m_grid isa GridResample
         @test m_grid.L ≈ c.L && m_grid.V == c.V
         @test m_grid.density === nothing
+
+        m_m4 = ParticleRemapping.realistic_pic_method(:grid_m4prime, c)
+        @test m_m4 isa M4PrimeGridResample
+        @test m_m4.L ≈ c.L && m_m4.V == c.V
 
         m_fe = ParticleRemapping.realistic_pic_method(:fe_projection, c)
         @test m_fe isa ConservativeFEProjection

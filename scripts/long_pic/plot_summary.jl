@@ -26,7 +26,10 @@ const VALID_TIERS = ("A", "B")
 const VALID_TRIGGERS = ("fixed", "adaptive")
 const DEFAULT_PIC_METHOD_ORDER = (
     "none", "gauge", "sliced", "projection", "projection_charge",
-    "nonseparable", "nonseparable_charge", "grid_lumped", "fe_projection",
+    "nonseparable", "nonseparable_charge", "grid_lumped", "grid_m4prime", "fe_projection",
+    "moment_merge_split")
+const TIER_B_PIC_METHOD_ORDER = (
+    "none", "gauge", "sliced", "projection", "grid_m4prime", "fe_projection",
     "moment_merge_split")
 const REFERENCE_SOLVERS = ("spline_galerkin", "grid_arakawa")
 const VALID_PLOT_METHODS = (
@@ -1263,16 +1266,21 @@ function discover_runs(runs_dir::AbstractString, case_name::AbstractString,
 
     if isdir(combo_dir)
         pic_keys = if methods === nothing
-            present = String[]
-            for m in DEFAULT_PIC_METHOD_ORDER
-                isfile(joinpath(combo_dir, "$(m).h5")) && push!(present, m)
+            if tier == "B"
+                [m
+                 for m in TIER_B_PIC_METHOD_ORDER if isfile(joinpath(combo_dir, "$(m).h5"))]
+            else
+                present = String[]
+                for m in DEFAULT_PIC_METHOD_ORDER
+                    isfile(joinpath(combo_dir, "$(m).h5")) && push!(present, m)
+                end
+                for entry in sort(readdir(combo_dir))
+                    endswith(entry, ".h5") || continue
+                    stem = entry[1:(end - 3)]
+                    stem in present || push!(present, stem)
+                end
+                present
             end
-            for entry in sort(readdir(combo_dir))
-                endswith(entry, ".h5") || continue
-                stem = entry[1:(end - 3)]
-                stem in present || push!(present, stem)
-            end
-            present
         else
             [m for m in methods if !startswith(m, "reference_")]
         end

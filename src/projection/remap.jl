@@ -6,7 +6,7 @@
     KickDriftRemap(; variant = :weight_dependent, L = 2π, V = 4, nξ = 32, nv = 40, nw = 16,
         stages = 2, projection = HatProjection(32, 33), moser_steps = 40, β = 1e-3, maxit = 40,
         density = nothing, charge = nothing, solver = :gauss_newton, seed = nothing,
-        target_exponent = 0, moser_floor = 0, clamp_box = false)
+        target_exponent = 0, moser_floor = 0, clamp_box = false, energy_weight = 0)
 
 The Hamiltonian particle projection with the kick–drift map of [`KickDriftParametrisation`](@ref)
 (`variant`, `nξ`, `nv`, `nw`, `stages`). The target points come from the density-interpolation
@@ -14,8 +14,9 @@ flow on the hats `projection` with `moser_steps` Runge–Kutta steps, to the tar
 `g ∝ f_h^a` with `a = target_exponent` of [`projection_targets`](@ref): `a = 0`, the default, is
 the equidistribution on the box. `target_exponent` is stored in the float type of `L`; a value
 that is negative or not finite, before or after that conversion, or positive and rounded to 0 by
-it, throws an `ArgumentError`. `moser_floor` (finite and non-negative, stored in the float type of
-`L`) and `clamp_box` are forwarded to [`projection_targets`](@ref). The target weights come from the
+it, throws an `ArgumentError`. `moser_floor` (finite and non-negative, stored in the float type of `L`), `clamp_box`, and the
+kinetic-energy penalty weight `energy_weight` (finite and non-negative, forwarded to
+[`fit_remap_parameters`](@ref)) control target construction and energy conservation. The target weights come from the
 lumped projection `f_h` (`density = nothing`) or from `density(xs, vs)`; the fit is
 [`fit_remap_parameters`](@ref) with the regularisation `β`, at most `maxit` iterations and the
 `solver` (`:gauss_newton`, the one solver). It starts at `θ = 0` for `seed = nothing`,
@@ -59,6 +60,7 @@ struct KickDriftRemap{T <: Real, D, C, S <: Union{Nothing, Int}} <: AbstractRema
     target_exponent::T
     moser_floor::T
     clamp_box::Bool
+    energy_weight::T
 end
 
 # The seed of the start of the fit: `nothing`, or a non-negative integer stored as an `Int`.
@@ -85,23 +87,32 @@ function _moser_floor(::Type{T}, δ::Real) where {T}
     _check_moser_floor(T(δ))
 end
 
+function _energy_weight(::Type{T}, γ::Real) where {T}
+    isfinite(γ) && γ >= 0 || throw(ArgumentError(
+        "energy_weight must be finite and non-negative, got $γ"))
+    T(γ)
+end
+
 function KickDriftRemap(; variant::Symbol = :weight_dependent, L = 2π, V = 4.0, nξ = 32,
         nv = 40, nw = 16, stages = 2, projection = HatProjection(32, 33), moser_steps = 40,
         β = 1e-3, maxit = 40, density = nothing, charge = nothing,
         solver::Symbol = :gauss_newton, seed::Union{Nothing, Integer} = nothing,
-        target_exponent::Real = 0, moser_floor::Real = 0, clamp_box::Bool = false)
+        target_exponent::Real = 0, moser_floor::Real = 0, clamp_box::Bool = false,
+        energy_weight::Real = 0)
     T = typeof(float(L))
     KickDriftRemap(
         variant, float(L), float(V), nξ, nv, nw, stages, projection, moser_steps,
         float(β), maxit, density, charge, _check_solver(solver), _remap_seed(seed),
-        _target_exponent(T, target_exponent), _moser_floor(T, moser_floor), clamp_box)
+        _target_exponent(T, target_exponent), _moser_floor(T, moser_floor), clamp_box,
+        _energy_weight(T, energy_weight))
 end
 
 """
     NonSeparableRemap(; L = 2π, V = 4, nξ = 16, nv = 17, nℓ = 6, stages = 2, weighted = true,
         iteration_limit = 50, projection = HatProjection(32, 33), moser_steps = 40, β = 1e-3,
         maxit = 40, density = nothing, charge = nothing, solver = :gauss_newton,
-        seed = nothing, target_exponent = 0, moser_floor = 0, clamp_box = false)
+        seed = nothing, target_exponent = 0, moser_floor = 0, clamp_box = false,
+        energy_weight = 0)
 
 The Hamiltonian particle projection with the non-separable implicit-midpoint stages of
 [`NonSeparableParametrisation`](@ref) (`nξ`, `nv`, `nℓ`, `stages`, `weighted`,
@@ -131,18 +142,20 @@ struct NonSeparableRemap{T <: Real, D, C, S <: Union{Nothing, Int}} <: AbstractR
     target_exponent::T
     moser_floor::T
     clamp_box::Bool
+    energy_weight::T
 end
 
 function NonSeparableRemap(; L = 2π, V = 4.0, nξ = 16, nv = 17, nℓ = 6, stages = 2,
         weighted::Bool = true, iteration_limit = 50, projection = HatProjection(32, 33),
         moser_steps = 40, β = 1e-3, maxit = 40, density = nothing, charge = nothing,
         solver::Symbol = :gauss_newton, seed::Union{Nothing, Integer} = nothing,
-        target_exponent::Real = 0, moser_floor::Real = 0, clamp_box::Bool = false)
+        target_exponent::Real = 0, moser_floor::Real = 0, clamp_box::Bool = false,
+        energy_weight::Real = 0)
     T = typeof(float(L))
     NonSeparableRemap(float(L), float(V), nξ, nv, nℓ, stages, weighted, iteration_limit,
         projection, moser_steps, float(β), maxit, density, charge, _check_solver(solver),
         _remap_seed(seed), _target_exponent(T, target_exponent),
-        _moser_floor(T, moser_floor), clamp_box)
+        _moser_floor(T, moser_floor), clamp_box, _energy_weight(T, energy_weight))
 end
 
 """
@@ -189,7 +202,8 @@ function remap(
     θ0 = method.seed === nothing ? nothing :
          1e-3 .* randn(Xoshiro(method.seed), remap_parameter_count(par))
     fit_time = @elapsed fr = fit_remap_parameters(par, x, p, w, tg.x, tg.v, tg.w; m,
-        ℓx = L / hp.nX, ℓv = 2V / (hp.nV - 1), method.β, method.maxit, method.solver, θ0)
+        ℓx = L / hp.nX, ℓv = 2V / (hp.nV - 1), method.β, method.maxit, method.solver, θ0,
+        energy_weight = method.energy_weight)
     map_time = @elapsed X, P, stage_iterations = _apply_map(par, fr.θ, x, p, w, m)
     info = (; fr.θ, fr.F0, fr.F, objective_ratio = fr.F / fr.F0, fr.iterations, fr.status,
         X, P, targets = tg, parametrisation = par, stage_iterations, fit_time, map_time,

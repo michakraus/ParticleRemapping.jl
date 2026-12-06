@@ -208,6 +208,54 @@ marker ``b``, ``\delta_a = O(n^{-1})`` and ``\sum_{a \neq b} H_a \delta_a^2 = O(
 Once ``H_b < 0`` exceeds this ``O(n^{-1})`` margin, ``d^\top H d < 0`` and the stationary point is a
 saddle: one marker can trade its stretch against the many others sharing its nodes.
 
+### Velocity-box logarithmic barrier
+
+Unconstrained log-stretches can push sparse tail markers far beyond a target velocity domain
+``[-V_{\mathrm{box}}, V_{\mathrm{box}}]`` when matching local charge and energy moments. To bound
+the remapped velocities while keeping the Hessian strictly diagonal, [`GaugeRezoning`](@ref)
+supports a finite velocity ceiling `V_box`, barrier weight ``\gamma > 0`` (`barrier`), and stretch
+caps ``\mu_{\mathrm{up}}, \mu_{\mathrm{dn}} > 0`` (`μ_up_cap`, `μ_dn_cap`). For each marker
+``a``, define the feasible open stretch interval ``(\mu_{\min, a}, \mu_{\max, a})`` by
+
+```math
+\mu_{\min, a} = -\mu_{\mathrm{dn}} , \qquad
+\mu_{\max, a} = \begin{cases}
+\min\!\big(\mu_{\mathrm{up}},\, \ln(V_{\mathrm{box}} / |v_a|)\big) , & |v_a| < 0.98\, V_{\mathrm{box}} , \\
+\min(\mu_{\mathrm{up}},\, 0.02) , & |v_a| \ge 0.98\, V_{\mathrm{box}} ,
+\end{cases}
+```
+
+clamping each target ``\mu^*_a`` strictly inside ``[0.8\,\mu_{\min, a}, 0.8\,\mu_{\max, a}]`` (and
+drawing markers already near ``\pm V_{\mathrm{box}}`` inward toward ``0.95\, V_{\mathrm{box}}``).
+Adjoining a weighted logarithmic barrier to ``J(\mu)`` yields the boxed objective
+
+```math
+J_{\mathrm{box}}(\mu)
+= \sum_{a=1}^{N} w_a \left[
+    \frac{(\mu_a - \tau \mu_a^*)^2}{2 s^2}
+    - \gamma \Big( \ln(\mu_{\max, a} - \mu_a) + \ln(\mu_a - \mu_{\min, a}) \Big)
+  \right] .
+```
+
+Because the barrier acts marker by marker, the Lagrangian Hessian remains strictly diagonal:
+
+```math
+\begin{aligned}
+\frac{\partial J_{\mathrm{box}}}{\partial \mu_a}
+&= w_a \left[ \frac{\mu_a - \tau \mu_a^*}{s^2}
+   + \gamma \left( \frac{1}{\mu_{\max, a} - \mu_a} - \frac{1}{\mu_a - \mu_{\min, a}} \right) \right] , \\
+H_{\mathrm{box}, a}
+&= H_a + \gamma w_a \left( \frac{1}{(\mu_{\max, a} - \mu_a)^2}
+   + \frac{1}{(\mu_a - \mu_{\min, a})^2} \right) .
+\end{aligned}
+```
+
+The strictly positive barrier curvature pushes ``H_{\mathrm{box}, a}`` away from zero near the
+stretch limits, damping fold singularities while keeping every Newton step inside
+``(\mu_{\min, a}, \mu_{\max, a})`` via fraction-to-the-boundary damping (``0.99`` of the distance to
+the nearest bound). Because the map still leaves every ``(x_a, p_a)`` fixed, closed-loop
+symplecticity and discrete current conservation remain exact.
+
 ## The Newton step
 
 Newton's method linearises the KKT system ``\nabla_\mu \mathcal{L}(\mu, \alpha) = 0``,
@@ -280,7 +328,8 @@ D = \operatorname{diag}\!\big(\mathsf{G} \, |H|^{-1} \, \mathsf{G}^\top\big)^{1/
 (replacing any exact zero diagonal entry of ``D`` by ``1``; when every ``H_a > 0``, ``D`` equals
 ``\operatorname{diag}(S)^{1/2}``, while using ``|H|^{-1}`` prevents cancellation if any ``H_a < 0``)
 and computes the minimum-norm equilibrated pseudo-inverse step via a dense singular-value
-decomposition,
+decomposition (falling back to QR-iteration SVD via `LinearAlgebra.QRIteration()` if LAPACK's
+divide-and-conquer SVD fails to converge on an extreme-scale matrix),
 
 ```math
 \alpha^+ = D^{-1} \, \operatorname{pinv}\!\big(D^{-1} S D^{-1};\, \text{rtol} = 10^{-10}\big) \,
@@ -526,6 +575,93 @@ animate_charge_fold("remapping-ex1-fold.mp4", ex1); nothing # hide
 ```@raw html
 <video src="./remapping-ex1-fold.mp4" controls loop muted playsinline style="width:100%"></video>
 ```
+
+## [Convex weight-space KL-entropy moment projection](@id remap-moment-project)
+
+In ``\mu``-space, the nodal charge constraint ``c_i^{(0)}(\mu) = \sum_a w_a S_i(x_a)(e^{-\mu_a} - 1)``
+is exponentially nonlinear in ``\mu_a``. Whenever an interpolated charge multiplier ``A_a^{(0)}`` is
+negative—at grid nodes that must gain charge—its contribution ``w_a A_a^{(0)} e^{-\mu_a}`` to
+``H_a`` is negative and can trigger the Lambert fold derived above. This mechanism becomes acute
+when a gauge step follows a spatial-redistribution map (such as sliced quantile lifting or a fitted
+Hamiltonian projection) whose new positions ``X_a`` and momenta ``P_a`` do not already satisfy the
+pre-remap grid charge ``M_i^{(0),\mathrm{ref}}`` and total kinetic energy ``K_{\mathrm{ref}}``.
+
+Changing variables directly to the post-remap positive weights ``W_a > 0`` at fixed canonical
+coordinates ``(X_a, P_a)`` removes this non-convexity completely. Minimising the generalised
+Kullback–Leibler (KL) relative entropy [Csiszar:1975](@cite) to a positive prior weight vector
+``w^{\mathrm{pr}}`` with a velocity-box barrier ``W_a > W_{\min, a} := |P_a| / (m V_{\mathrm{box}})``
+gives the constrained convex programme implemented by [`gauge_moment_project`](@ref):
+
+```math
+\min_{W > W_{\min}} \;
+\Phi(W) = \sum_{a=1}^{N} \Big( W_a \ln\frac{W_a}{w^{\mathrm{pr}}_a} - W_a + w^{\mathrm{pr}}_a
+  - \gamma \, w^{\mathrm{pr}}_a \ln(W_a - W_{\min, a}) \Big)
+```
+
+subject to the ``N_g`` **linear** nodal charge constraints and one **strictly convex** global
+kinetic-energy constraint:
+
+```math
+c_i^{(0)}(W) = \sum_{a=1}^{N} W_a S_i(X_a) - M_i^{(0),\mathrm{ref}} = 0 \quad (i = 1, \dots, N_g) ,
+\qquad
+c^{(K)}(W) = \sum_{a=1}^{N} \frac{P_a^2}{2 m W_a} - K_{\mathrm{ref}} = 0 .
+```
+
+Summing the linear nodal charge constraints over ``i`` via the partition of unity
+``\sum_i S_i(X_a) = 1`` enforces exact total mass conservation ``\sum_a W_a = M_0``. Because
+``(X_a, P_a)`` remain fixed, total momentum ``\sum_a P_a`` and the open-loop symplectic structure of
+any preceding canonical map are preserved identically.
+
+The Lagrangian ``\mathcal{L}(W, \alpha, \beta) = \Phi(W) + \sum_i \alpha_i c_i^{(0)}(W) + \beta c^{(K)}(W)``
+has a strictly diagonal Hessian in ``W``:
+
+```math
+H_a(W, \beta)
+= \frac{\partial^2 \mathcal{L}}{\partial W_a^2}
+= \frac{1}{W_a} + \frac{\gamma \, w^{\mathrm{pr}}_a}{(W_a - W_{\min, a})^2}
+  + \beta \, \frac{P_a^2}{m W_a^3} .
+```
+
+Crucially, the linear grid-charge constraints contribute **zero second derivative**, eliminating
+charge-multiplier folds altogether. Only the single scalar kinetic-energy multiplier ``\beta`` enters
+``H_a``, and whenever ``\beta \ge 0`` (the generic case when kinetic energy must be lowered or held),
+``H_a > 0`` holds unconditionally for every marker.
+
+!!! info "Proposition (Cauchy–Schwarz feasibility bound for fixed-momentum gauge projection)"
+    Fix canonical momenta ``P \in \mathbb{R}^N``, mass ``m > 0``, and total mass ``M_0 > 0``.
+    Over all strictly positive weight vectors ``W \in (0, \infty)^N`` satisfying
+    ``\sum_{a=1}^{N} W_a = M_0``, the kinetic energy satisfies the sharp lower bound
+
+    ```math
+    K(W) = \sum_{a=1}^{N} \frac{P_a^2}{2 m W_a}
+    \ge \frac{1}{2 m M_0} \left( \sum_{a=1}^{N} |P_a| \right)^2 =: K_{\min}(P) ,
+    ```
+
+    with equality if and only if ``W_a \propto |P_a|`` for all ``a``. Consequently, exact kinetic
+    energy conservation ``K(W) = K_{\mathrm{ref}}`` at fixed ``P`` is feasible only if
+    ``K_{\min}(P) \le K_{\mathrm{ref}}``.
+
+!!! details "Proof"
+    Apply the Cauchy–Schwarz inequality to ``u_a = |P_a| / \sqrt{W_a}`` and ``v_a = \sqrt{W_a}``:
+
+    ```math
+    \left( \sum_{a=1}^{N} |P_a| \right)^2
+    = \left( \sum_{a=1}^{N} \frac{|P_a|}{\sqrt{W_a}} \sqrt{W_a} \right)^2
+    \le \left( \sum_{a=1}^{N} \frac{P_a^2}{W_a} \right) \left( \sum_{a=1}^{N} W_a \right)
+    = 2 m K(W) \, M_0 .
+    ```
+
+    Dividing by ``2 m M_0`` gives ``K(W) \ge K_{\min}(P)``, with equality precisely when ``u`` and
+    ``v`` are collinear, i.e. ``|P_a| / W_a = \text{const}``.
+
+This bound directly governs the composition of a spatial redistribution map with a trailing gauge
+projection (`ParticleRemapping.GaugeProjectedRemap`): if the preceding canonical map inflates
+``\sum_a |P_a|`` so that ``K_{\min}(P) \ge K_{\mathrm{ref}}``, no positive weight reassignment at
+fixed ``P`` can restore the pre-remap kinetic energy. Keeping ``K_{\min}(P) < K_{\mathrm{ref}}``—by
+state-anchored quantile lifts in [sliced redistribution](@ref sliced-algorithm) or by energy-weighted
+fits and parameter backtracking in [Hamiltonian particle projection](@ref projection-algorithm)—guarantees
+that [`gauge_moment_project`](@ref) reaches ``\tau = 1`` with exact mass, momentum, grid charge,
+kinetic energy, and velocity-box containment.
 
 ## Exercises
 
