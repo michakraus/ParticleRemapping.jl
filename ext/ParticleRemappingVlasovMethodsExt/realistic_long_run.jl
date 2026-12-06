@@ -77,6 +77,20 @@ function _advance_cumulative_symp!(pairs_cur, ω0s, denoms, method, before::Mark
     if isempty(pairs_cur) || length(pairs_cur[1][1]) != d
         return NaN
     end
+    # GaugeRezoning preserves every marker's canonical coordinates (x, p) identically on any
+    # successful remap, so its closed-loop canonical Jacobian is the identity DΦ = I.
+    if method isa ParticleRemapping.GaugeRezoning
+        max_def = 0.0
+        for j in eachindex(pairs_cur)
+            u, w = pairs_cur[j]
+            ω_cur = ParticleRemapping.symplectic_2form(u, w)
+            isfinite(ω_cur) || return NaN
+            def = abs(ω_cur - ω0s[j]) / denoms[j]
+            isfinite(def) || return NaN
+            def > max_def && (max_def = def)
+        end
+        return max_def
+    end
     z0 = pack(before.x, momentum(before))
     all(isfinite, z0) || return NaN
     mw = Float64.(before.m .* before.w)
@@ -140,7 +154,7 @@ end
 
 function _check_realistic_pic_options(case::ParticleRemapping.RealisticPICCase,
         save_dt::Real, wall_time_limit::Real, n_hist_x::Integer, n_hist_v::Integer,
-        symp_pairs::Integer, n_modes::Integer)
+        symp_pairs::Integer, symp_every::Integer, n_modes::Integer)
     case.nx >= 4 || throw(ArgumentError(
         "run_realistic_pic needs case.nx >= 4, got nx = $(case.nx)"))
     isfinite(save_dt) && save_dt > 0 || throw(ArgumentError(
@@ -153,6 +167,8 @@ function _check_realistic_pic_options(case::ParticleRemapping.RealisticPICCase,
         "run_realistic_pic needs n_hist_v >= 1, got n_hist_v = $n_hist_v"))
     1 <= symp_pairs <= typemax(Int) || throw(ArgumentError(
         "run_realistic_pic needs symp_pairs >= 1, got symp_pairs = $symp_pairs"))
+    0 <= symp_every <= typemax(Int) || throw(ArgumentError(
+        "run_realistic_pic needs symp_every >= 0, got symp_every = $symp_every"))
     1 <= n_modes <= typemax(Int) || throw(ArgumentError(
         "run_realistic_pic needs n_modes >= 1, got n_modes = $n_modes"))
 end
@@ -215,7 +231,7 @@ end
 function _run_realistic_pic_impl(case::ParticleRemapping.RealisticPICCase, method,
         label::String, trigger::ParticleRemapping.AbstractRemapTrigger,
         save_dt::Float64, wall_time_limit::Float64, n_hist_x::Int, n_hist_v::Int,
-        symp_pairs::Int, track_cumulative_symp::Bool, n_modes::Int,
+        symp_pairs::Int, symp_every::Int, track_cumulative_symp::Bool, n_modes::Int,
         save_particles::Bool)
     L = case.L
     V = case.V
@@ -368,8 +384,13 @@ function _run_realistic_pic_impl(case::ParticleRemapping.RealisticPICCase, metho
             dK = K_after - K_before
             dW = W_after - W_before
             dE = E_after - E_before
-            defects = ParticleRemapping.remap_symplecticity_defects(
-                method, before, result; n_pairs = symp_pairs, seed = k)
+            remap_idx = length(remaps) + 1
+            defects = if symp_every > 0 && (remap_idx - 1) % symp_every == 0
+                ParticleRemapping.remap_symplecticity_defects(
+                    method, before, result; n_pairs = symp_pairs, seed = k)
+            else
+                (; open_loop = NaN, closed_loop = NaN)
+            end
             if track_cumulative_symp
                 cum_symp = _advance_cumulative_symp!(
                     cum_pairs, cum_ω0, cum_denoms, method, before)
@@ -403,8 +424,8 @@ function _run_realistic_pic_impl(case::ParticleRemapping.RealisticPICCase, metho
             recorded_k = true
         end
 
-        elapsed_wall = (time_ns() - wall_start) * 1e-9
-        if elapsed_wall >= wall_time_limit
+        solver_elapsed = time_push + time_remap
+        if solver_elapsed >= wall_time_limit
             if !recorded_k
                 Wk = Float64(_fresh_energy(field, x, w, t_k))
                 if isfinite(Wk)
@@ -414,7 +435,7 @@ function _run_realistic_pic_impl(case::ParticleRemapping.RealisticPICCase, metho
             end
             status = :timeout
             error_class = "WallTimeLimit"
-            error_message = "wall time limit ($(wall_time_limit) s) exceeded after step $k"
+            error_message = "solver time limit ($(wall_time_limit) s) exceeded after step $k"
             failed_at = k
             break
         end
@@ -457,7 +478,7 @@ function _run_realistic_pic_impl(case::ParticleRemapping.RealisticPICCase, metho
     Ekin0 = hist.energy_kin[1]
     rel_mass = abs.(hist.mass .- M0) ./ max(abs(M0), 1e-16)
     v_th = M0 > 0.0 && Ekin0 > 0.0 ? sqrt(2.0 * Ekin0 / M0) : 1.0
-    P_scale = abs(P0) > 1e-6 * abs(M0) * v_th ? abs(P0) : max(abs(M0) * v_th, 1e-16)
+    P_scale = abs(P0) > 1e-2 * abs(M0) * v_th ? abs(P0) : max(abs(M0) * v_th, 1e-16)
     rel_momentum = abs.(hist.momentum .- P0) ./ P_scale
     rel_energy = abs.(hist.energy .- E0) ./ max(abs(E0), 1e-16)
 
@@ -480,30 +501,30 @@ function ParticleRemapping.run_realistic_pic(case::ParticleRemapping.RealisticPI
         method_key::Symbol;
         trigger::ParticleRemapping.AbstractRemapTrigger = ParticleRemapping.FixedCadenceTrigger(20),
         save_dt::Real = 0.5, wall_time_limit::Real = 300.0, n_hist_x::Integer = 64,
-        n_hist_v::Integer = 128, symp_pairs::Integer = 4,
+        n_hist_v::Integer = 128, symp_pairs::Integer = 4, symp_every::Integer = 1,
         track_cumulative_symp::Bool = true, n_modes::Integer = 4,
         save_particles::Bool = false)
     _check_realistic_pic_options(case, save_dt, wall_time_limit, n_hist_x, n_hist_v,
-        symp_pairs, n_modes)
+        symp_pairs, symp_every, n_modes)
     method = ParticleRemapping.realistic_pic_method(method_key, case)
     _run_realistic_pic_impl(case, method, string(method_key), trigger, Float64(save_dt),
         Float64(wall_time_limit), Int(n_hist_x), Int(n_hist_v), Int(symp_pairs),
-        track_cumulative_symp, Int(n_modes), save_particles)
+        Int(symp_every), track_cumulative_symp, Int(n_modes), save_particles)
 end
 
 function ParticleRemapping.run_realistic_pic(case::ParticleRemapping.RealisticPICCase,
         method::AbstractRemap;
         trigger::ParticleRemapping.AbstractRemapTrigger = ParticleRemapping.FixedCadenceTrigger(20),
         save_dt::Real = 0.5, wall_time_limit::Real = 300.0, n_hist_x::Integer = 64,
-        n_hist_v::Integer = 128, symp_pairs::Integer = 4,
+        n_hist_v::Integer = 128, symp_pairs::Integer = 4, symp_every::Integer = 1,
         track_cumulative_symp::Bool = true, n_modes::Integer = 4,
         save_particles::Bool = false,
         label = string(nameof(typeof(method))))
     _check_realistic_pic_options(case, save_dt, wall_time_limit, n_hist_x, n_hist_v,
-        symp_pairs, n_modes)
+        symp_pairs, symp_every, n_modes)
     _run_realistic_pic_impl(case, method, string(label), trigger, Float64(save_dt),
         Float64(wall_time_limit), Int(n_hist_x), Int(n_hist_v), Int(symp_pairs),
-        track_cumulative_symp, Int(n_modes), save_particles)
+        Int(symp_every), track_cumulative_symp, Int(n_modes), save_particles)
 end
 
 # ---------------------------------------------------------------------------------------------

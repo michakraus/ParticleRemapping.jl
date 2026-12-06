@@ -599,7 +599,7 @@ end
         @test occursin("x_h = \\pi", recon_sec)
         @test occursin("x_h = \\pi/2", recon_sec)
         @test occursin("@ref verification-known-issues", verif_txt)
-        for kid in ("K10", "K11", "K12", "K16", "K17", "K18", "K19", "K20", "K21",
+        for kid in ("K10", "K11", "K12", "K16", "K17", "K18", "K19", "K21",
             "K39", "K40", "K44", "K45")
             @test occursin(kid, verif_txt)
         end

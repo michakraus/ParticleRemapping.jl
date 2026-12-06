@@ -122,7 +122,6 @@ full reproducers and discovery dates live in `KNOWN_ISSUES.md` and the
 |:--|:--|:--|:--|
 | `K5` | `src/sliced/map.jl:164` | `docs` | `remap(::SlicedQuantileRemap, ·)` computes ``\mu`` from the state by a predictor–corrector loop, so the map is canonical only for the frozen plan and ``\mu``. |
 | `K6` | `src/sliced/squeeze.jl` | `found late` | In the 900-marker long-time experiment, the weight squeeze displaces tail-slot markers by up to ``3.46`` from their anchors. |
-| `K7` | `src/sliced/lift.jl` | `found late` | Each sliced lift assembles a dense ``N \times N`` Hessian and solves by LU in ``O(N^3)`` rather than a block-diagonal plus Sherman–Morrison solve in ``O(\sum n_b^3)``. |
 | `K27` | `src/sliced/diagnostics.jl:8` | `defect` | `periodic_wrap(x, Lx)` rounds a position a few ulp below ``-L_x`` up to ``L_x``, outside ``[-L_x, L_x)``. |
 | `K46` | `ext/ParticleRemappingMakieExt/sliced.jl:204-205` | `found late` | `_animate_run` and `animate_long_time_run` pass zero-span limits to Makie `limits!` when `times[end] == 0.0` or all `empty` and `rstd` entries are zero. |
 | `K56` | `src/sliced/frames.jl:115` | `found late` | `lift_frames` validates only that `before.x` is an `AbstractVector`, leaving negative counts, mismatched plan length, zero weights/mass, and non-finite coordinates unguarded. |

@@ -798,11 +798,11 @@ end
         @test all(>(0), r.n_eff)
         @test all(x -> 0.0 <= x <= 1.0, r.empty_cell_frac)
 
-        # Verify P_scale formula for rel_momentum
+        # Verify P_scale formula for rel_momentum (uses thermal scale M0*v_th when |P0| <= 1e-2 M0 v_th)
         M0 = r.mass[1]
         P0 = r.momentum[1]
         v_th = sqrt(2.0 * r.energy_kin[1] / M0)
-        P_scale = abs(P0) > 1e-6 * M0 * v_th ? abs(P0) : max(M0 * v_th, 1e-16)
+        P_scale = abs(P0) > 1e-2 * M0 * v_th ? abs(P0) : max(M0 * v_th, 1e-16)
         @test all(isapprox.(r.rel_momentum, abs.(r.momentum .- P0) ./ P_scale;
             rtol = 8eps(), atol = 1e-15))
 
@@ -895,6 +895,17 @@ end
         save_dt = 0.5, n_hist_x = 8, n_hist_v = 16, track_cumulative_symp = false)
     @test r_notrack.status === :success
     @test all(isnan, r_notrack.symp_cumulative)
+
+    # symp_every = 2 computes defects on remap 1 and skips remap 2; symp_every = 0 skips all
+    r_ev2 = ParticleRemapping.run_realistic_pic(case, :gauge; trigger = trig_fixed,
+        save_dt = 0.5, n_hist_x = 8, n_hist_v = 16, symp_pairs = 2, symp_every = 2)
+    @test r_ev2.status === :success && length(r_ev2.remaps) == 2
+    @test isfinite(r_ev2.remaps[1].symp_open_loop) &&
+          isfinite(r_ev2.remaps[1].symp_closed_loop)
+    @test isnan(r_ev2.remaps[2].symp_open_loop) && isnan(r_ev2.remaps[2].symp_closed_loop)
+    r_ev0 = ParticleRemapping.run_realistic_pic(case, :gauge; trigger = trig_fixed,
+        save_dt = 0.5, n_hist_x = 8, n_hist_v = 16, symp_every = 0)
+    @test r_ev0.status === :success && all(rm -> isnan(rm.symp_open_loop), r_ev0.remaps)
 
     # Zero initial momentum (P0 == 0) uses thermal momentum scale M0 * v_th, not 1e-16
     mk_sym = let n = 6, L = 4π, V = 6.0
@@ -996,6 +1007,10 @@ end
         shown(ArgumentError,
             () -> ParticleRemapping.run_realistic_pic(case, :none;
                 trigger = trig, symp_pairs = 0)))
+    @test occursin(r"^ArgumentError: run_realistic_pic needs symp_every >= 0",
+        shown(ArgumentError,
+            () -> ParticleRemapping.run_realistic_pic(case, :none;
+                trigger = trig, symp_every = -1)))
     @test occursin(r"^ArgumentError: run_realistic_pic needs n_modes >= 1",
         shown(ArgumentError,
             () -> ParticleRemapping.run_realistic_pic(case, :none;

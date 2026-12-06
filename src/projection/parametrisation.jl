@@ -80,20 +80,75 @@ function _dsum(c, Bs, s, Bl, ℓ)
     acc
 end
 
-# The kick and drift gradient functions gκ(ξ, w), gη(v, w) of one stage with coefficients λ, μ.
-function _stage_functions(par::KickDriftParametrisation, λ, μ)
-    Bξ, Bv, Bl, wbar = par.Bξ, par.Bv, par.Bl, par.wbar
-    if par.variant === :weight_dependent
-        gκ = (ξ, w) -> [w * _dsum(λ, Bξ, ξ[1], Bl, log(w))]
-        gη = (v, w) -> [w * _dsum(μ, Bv, v[1], Bl, log(w))]
-    elseif par.variant === :control_A
-        gκ = (ξ, w) -> [wbar * _dsum(λ, Bξ, ξ[1], nothing, nothing)]
-        gη = (v, w) -> [w * _dsum(μ, Bv, v[1] * w / wbar, nothing, nothing)]
-    else
-        gκ = (ξ, w) -> [w * _dsum(λ, Bξ, ξ[1], nothing, nothing)]
-        gη = (v, w) -> [w * _dsum(μ, Bv, v[1], nothing, nothing)]
+# Σ c[i, l] B_i'(s) C_l(ℓ) and Σ c[i, l] B_i''(s) C_l(ℓ); Bl === nothing for one constant C.
+function _dsum_d2sum(c, Bs, s, Bl, ℓ)
+    T = promote_type(eltype(c), typeof(s), typeof(Bs.h),
+        Bl === nothing ? Bool : promote_type(typeof(Bl.h), typeof(ℓ)))
+    acc1 = Ref(zero(T))
+    acc2 = Ref(zero(T))
+    _eachnonzero2(Bs, s) do i, _, dB, d2B
+        if Bl === nothing
+            ci = c[i, 1]
+            acc1[] += ci * dB
+            acc2[] += ci * d2B
+        else
+            eachnonzero(Bl, ℓ) do l, C, _
+                cil = c[i, l] * C
+                acc1[] += cil * dB
+                acc2[] += cil * d2B
+            end
+        end
     end
-    gκ, gη
+    acc1[], acc2[]
+end
+
+function _kick_drift_loop(par::KickDriftParametrisation, θ, x, p, w, m, history,
+        ::Val{V}) where {V}
+    Tc = float(promote_type(
+        eltype(θ), eltype(x), eltype(p), eltype(w), typeof(m), typeof(par.wbar)))
+    N = length(x)
+    length(p) == N && length(w) == N ||
+        throw(DimensionMismatch("x, p, and w must have the same length"))
+    Base.require_one_based_indexing(x, p, w, θ)
+    X = Vector{Tc}(x)
+    P = Vector{Tc}(p)
+    G = Vector{Tc}(undef, N)
+    α = w ./ sum(w)
+    Bl = V === :weight_dependent ? par.Bl : nothing
+    ℓ = V === :weight_dependent ? log.(w) : nothing
+    Bξ, Bv, wbar = par.Bξ, par.Bv, par.wbar
+    nξ, nv, nw = length(Bξ), length(Bv), _nw(par)
+    nk, nd = nξ * nw, nv * nw
+    inv_m = inv(Tc(m))
+    off = 0
+    for _ in 1:(par.stages)
+        λ = reshape(view(θ, (off + 1):(off + nk)), nξ, nw)
+        μ = reshape(view(θ, (off + nk + 1):(off + nk + nd)), nv, nw)
+        off += nk + nd
+        # Centroid kick: p_k ↦ p_k − G_k + α_k Σ_j G_j
+        Xc = dot(α, X)
+        S = zero(Tc)
+        @inbounds for k in 1:N
+            ξk = X[k] - Xc
+            ck = V === :control_A ? wbar : w[k]
+            ℓk = Bl === nothing ? nothing : ℓ[k]
+            Gk = ck * _dsum(λ, Bξ, ξk, Bl, ℓk)
+            G[k] = Gk
+            S += Gk
+        end
+        @inbounds for k in 1:N
+            P[k] += α[k] * S - G[k]
+        end
+        history === nothing || push!(history, (copy(X), copy(P)))
+        # Velocity drift: x_k ↦ x_k + gη(v_k, w_k) / (m w_k)
+        @inbounds for k in 1:N
+            uk = V === :control_A ? P[k] * inv_m / wbar : P[k] * inv_m / w[k]
+            ℓk = Bl === nothing ? nothing : ℓ[k]
+            X[k] += _dsum(μ, Bv, uk, Bl, ℓk) * inv_m
+        end
+        history === nothing || push!(history, (copy(X), copy(P)))
+    end
+    X, P
 end
 
 """
@@ -105,21 +160,136 @@ The image `R_θ(x, p)` of the markers with lifted positions `x`, momenta `p` and
 A vector `history` receives `(X, P)` after each kick and each drift.
 """
 function kick_drift_map(par::KickDriftParametrisation, θ, x, p, w; m = 1, history = nothing)
-    X = reshape(x, 1, :)
-    P = reshape(p, 1, :) .+ zero(eltype(θ))
-    nk, nd = length(par.Bξ) * _nw(par), length(par.Bv) * _nw(par)
-    off = 0
-    for _ in 1:(par.stages)
-        λ = reshape(view(θ, (off + 1):(off + nk)), length(par.Bξ), :)
-        μ = reshape(view(θ, (off + nk + 1):(off + nk + nd)), length(par.Bv), :)
-        off += nk + nd
-        gκ, gη = _stage_functions(par, λ, μ)
-        P = centroid_kick(X, P, w, gκ)
-        history === nothing || push!(history, (vec(copy(X)), vec(copy(P))))
-        X = velocity_drift(X, P, w, m, gη)
-        history === nothing || push!(history, (vec(copy(X)), vec(copy(P))))
+    if par.variant === :weight_dependent
+        return _kick_drift_loop(par, θ, x, p, w, m, history, Val(:weight_dependent))
+    elseif par.variant === :control_A
+        return _kick_drift_loop(par, θ, x, p, w, m, history, Val(:control_A))
+    else
+        return _kick_drift_loop(par, θ, x, p, w, m, history, Val(:control_B))
     end
-    vec(X), vec(P)
+end
+
+function _kick_drift_sensitivities_loop(par::KickDriftParametrisation, θ, x, p, w, m,
+        ::Val{V}) where {V}
+    Tc = float(promote_type(
+        eltype(θ), eltype(x), eltype(p), eltype(w), typeof(m), typeof(par.wbar)))
+    N, nθ = length(x), length(θ)
+    length(p) == N && length(w) == N ||
+        throw(DimensionMismatch("x, p, and w must have the same length"))
+    Base.require_one_based_indexing(x, p, w, θ)
+    X = Vector{Tc}(x)
+    P = Vector{Tc}(p)
+    G = Vector{Tc}(undef, N)
+    dX = zeros(Tc, nθ, N)
+    dP = zeros(Tc, nθ, N)
+    dXc = Vector{Tc}(undef, nθ)
+    dS = Vector{Tc}(undef, nθ)
+    α = w ./ sum(w)
+    Bl = V === :weight_dependent ? par.Bl : nothing
+    ℓ = V === :weight_dependent ? log.(w) : nothing
+    Bξ, Bv, wbar = par.Bξ, par.Bv, par.wbar
+    nξ, nv, nw = length(Bξ), length(Bv), _nw(par)
+    nk, nd = nξ * nw, nv * nw
+    inv_m = inv(Tc(m))
+    off = 0
+    for s in 1:(par.stages)
+        off_k = off
+        off_d = off + nk
+        λ = reshape(view(θ, (off_k + 1):off_d), nξ, nw)
+        μ = reshape(view(θ, (off_d + 1):(off_d + nd)), nv, nw)
+        off += nk + nd
+
+        # Centroid kick + exact parameter sensitivities
+        Xc = dot(α, X)
+        if s > 1
+            @inbounds for q in 1:off_k
+                acc = zero(Tc)
+                for k in 1:N
+                    acc += dX[q, k] * α[k]
+                end
+                dXc[q] = acc
+            end
+        end
+        @inbounds for q in 1:off_d
+            dS[q] = zero(Tc)
+        end
+        S = zero(Tc)
+        @inbounds for k in 1:N
+            ξk = X[k] - Xc
+            ck = V === :control_A ? wbar : w[k]
+            ℓk = Bl === nothing ? nothing : ℓ[k]
+            acc1, acc2 = _dsum_d2sum(λ, Bξ, ξk, Bl, ℓk)
+            Gk = ck * acc1
+            gpk = ck * acc2
+            G[k] = Gk
+            S += Gk
+            if s > 1 && gpk != zero(Tc)
+                for q in 1:off_k
+                    dGk = gpk * (dX[q, k] - dXc[q])
+                    dP[q, k] -= dGk
+                    dS[q] += dGk
+                end
+            end
+            eachnonzero(Bξ, ξk) do i, _, dBi
+                if Bl === nothing
+                    q = off_k + i
+                    val = ck * dBi
+                    dP[q, k] -= val
+                    dS[q] += val
+                else
+                    eachnonzero(Bl, ℓk) do l, Cl, _
+                        q = off_k + i + (l - 1) * nξ
+                        val = ck * dBi * Cl
+                        dP[q, k] -= val
+                        dS[q] += val
+                    end
+                end
+            end
+        end
+        @inbounds for k in 1:N
+            αk = α[k]
+            P[k] += αk * S - G[k]
+            for q in 1:off_d
+                dP[q, k] += αk * dS[q]
+            end
+        end
+
+        # Velocity drift + exact parameter sensitivities
+        @inbounds for k in 1:N
+            γk = V === :control_A ? inv_m / wbar : inv_m / w[k]
+            uk = P[k] * γk
+            ℓk = Bl === nothing ? nothing : ℓ[k]
+            acc1, acc2 = _dsum_d2sum(μ, Bv, uk, Bl, ℓk)
+            X[k] += acc1 * inv_m
+            scale = acc2 * inv_m * γk
+            if scale != zero(Tc)
+                for q in 1:off_d
+                    dX[q, k] += scale * dP[q, k]
+                end
+            end
+            eachnonzero(Bv, uk) do j, _, dBj
+                if Bl === nothing
+                    dX[off_d + j, k] += dBj * inv_m
+                else
+                    eachnonzero(Bl, ℓk) do l, Cl, _
+                        dX[off_d + j + (l - 1) * nv, k] += dBj * Cl * inv_m
+                    end
+                end
+            end
+        end
+    end
+    (; X, P, dX, dP)
+end
+
+function _kick_drift_sensitivities(par::KickDriftParametrisation, θ, x, p, w; m = 1)
+    if par.variant === :weight_dependent
+        return _kick_drift_sensitivities_loop(
+            par, θ, x, p, w, m, Val(:weight_dependent))
+    elseif par.variant === :control_A
+        return _kick_drift_sensitivities_loop(par, θ, x, p, w, m, Val(:control_A))
+    else
+        return _kick_drift_sensitivities_loop(par, θ, x, p, w, m, Val(:control_B))
+    end
 end
 
 """

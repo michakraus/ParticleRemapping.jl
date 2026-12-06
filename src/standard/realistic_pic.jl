@@ -299,10 +299,11 @@ const REALISTIC_PIC_METHODS = (:none, :gauge, :sliced, :projection, :projection_
 
 Build the remap method for `key` (one of `REALISTIC_PIC_METHODS`) sized to `case`. Returns
 `nothing` for `:none`. Projection variants wrap `[0, L)` methods in `ShiftedRemap(method, L/2, L)`
-with `maxit = 10` (`:projection`, `:projection_charge`) and `maxit = 5` (`:nonseparable`,
-`:nonseparable_charge`); `*_charge` variants attach `ChargeConservingReweighting(L, nx)`.
-`:moment_merge_split` scales `max_per_cell = max(2, ceil(Int, 2.5 * N / (nx * 16)))` so large-`N`
-runs stay `O(N)`.
+with `maxit = 10`, `target_exponent = 0.25`, `moser_floor = 1e-4`, and `clamp_box = true`
+(`:projection` and `:projection_charge` use `nξ = 12, nv = 14, nw = 6`; `:nonseparable` and
+`:nonseparable_charge` use `nξ = 6, nv = 7, nℓ = 3`); `*_charge` variants attach
+`ChargeConservingReweighting(L, nx)`. `:moment_merge_split` scales
+`max_per_cell = max(2, ceil(Int, 2.5 * N / (nx * 16)))` so large-`N` runs stay `O(N)`.
 """
 function realistic_pic_method(key::Symbol, case::RealisticPICCase)
     L, V, nx = case.L, case.V, case.nx
@@ -324,22 +325,24 @@ function realistic_pic_method(key::Symbol, case::RealisticPICCase)
         return SlicedQuantileRemap(; Lx = L / 2, Vmax, B_v, B_x)
     elseif key === :projection
         return ShiftedRemap(
-            KickDriftRemap(; L, V, projection = hats, maxit = 10, target_exponent = 0.25),
+            KickDriftRemap(; L, V, nξ = 12, nv = 14, nw = 6, projection = hats, maxit = 10,
+                target_exponent = 0.25, moser_floor = 1e-4, clamp_box = true),
             shift, L)
     elseif key === :projection_charge
         return ShiftedRemap(
-            KickDriftRemap(; L, V, projection = hats, maxit = 10, target_exponent = 0.25,
+            KickDriftRemap(; L, V, nξ = 12, nv = 14, nw = 6, projection = hats, maxit = 10,
+                target_exponent = 0.25, moser_floor = 1e-4, clamp_box = true,
                 charge = ChargeConservingReweighting(L, nx)),
             shift, L)
     elseif key === :nonseparable
         return ShiftedRemap(
             NonSeparableRemap(; L, V, nξ = 6, nv = 7, nℓ = 3, projection = hats,
-                maxit = 5, target_exponent = 0.25),
+                maxit = 10, target_exponent = 0.25, moser_floor = 1e-4, clamp_box = true),
             shift, L)
     elseif key === :nonseparable_charge
         return ShiftedRemap(
             NonSeparableRemap(; L, V, nξ = 6, nv = 7, nℓ = 3, projection = hats,
-                maxit = 5, target_exponent = 0.25,
+                maxit = 10, target_exponent = 0.25, moser_floor = 1e-4, clamp_box = true,
                 charge = ChargeConservingReweighting(L, nx)),
             shift, L)
     elseif key === :grid_lumped
@@ -458,14 +461,17 @@ end
 """
     run_realistic_pic(case::RealisticPICCase, method_or_key; trigger = FixedCadenceTrigger(20),
                       save_dt = 0.5, wall_time_limit = 300.0, n_hist_x = 64, n_hist_v = 128,
-                      symp_pairs = 4, track_cumulative_symp = true, n_modes = 4,
-                      save_particles = false)
+                      symp_pairs = 4, symp_every = 1, track_cumulative_symp = true,
+                      n_modes = 4, save_particles = false)
 
 Run a realistic 1D1V Vlasov–Poisson PIC simulation on `case` with VlasovMethods' leapfrog
 (`full_leapfrog_step!`) and `PoissonField`, triggering remaps via `trigger` and recording
 histograms, electric fields, conservation diagnostics, sampling health, Fourier modes,
 open-loop/closed-loop/cumulative symplecticity defects, and (when `save_particles = true`)
 per-frame `Float32` particle trajectories `(particles_x, particles_v, particles_w)`.
+`wall_time_limit` bounds the solver time (`time_push + time_remap`), excluding symplecticity
+diagnostic overhead. `symp_every` sets the remap cadence for per-remap symplecticity defects
+(`0` skips them).
 
 Needs `using VlasovMethods`, which loads `ParticleRemappingVlasovMethodsExt`.
 """

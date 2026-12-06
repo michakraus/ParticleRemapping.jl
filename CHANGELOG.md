@@ -846,6 +846,24 @@
   `VlasovMethods 0.5.1` (`SimpleSplines = "0.4, 0.5"`). All other `[compat]` bounds across
   `Project.toml`, `test/Project.toml`, `scripts/Project.toml`, and `docs/Project.toml` already
   admit the latest registered releases.
+- Realistic long-time PIC harness and solver performance/stability improvements:
+  - `split_quantile_ot_lift` (`src/sliced/lift.jl`) now exploits the block-diagonal plus rank-one
+    structure of `∇²S` via per-slice Cholesky/LU solves and the exact Sherman–Morrison shift
+    (`O(Σ n_b³)` instead of `O(N³)`, closing `K7`); `kernel_density_ratio` uses precomputed
+    `sincos` in 1D.
+  - `kick_drift_map` (`src/projection/parametrisation.jl`) dispatches on `Val(par.variant)` with
+    concrete return types (closing `K20`), and `_residual_jacobian` for `KickDriftParametrisation`
+    uses exact analytic stage sensitivities (`d2bspline3`) instead of dense `ForwardDiff.jacobian`.
+  - `moser_targets`, `projection_targets`, `projection_target_weights`, `KickDriftRemap`, and
+    `NonSeparableRemap` add opt-in `moser_floor = 0` (`density_floor = 0`) and `clamp_box = false`
+    options (enabled in `realistic_pic_method`, where `:projection`/`:projection_charge` also scale
+    their basis to `nξ = 12, nv = 14, nw = 6` and `:nonseparable`/`:nonseparable_charge` use
+    `maxit = 10`) to prevent zero-denominator `DomainError` crashes on repeated remaps.
+  - `run_realistic_pic` checks `wall_time_limit` against solver time (`time_push + time_remap`)
+    rather than diagnostic FD time, adds `symp_every = 1` (`--symp-every`, `--symp-pairs`,
+    `--no-cum-symp` in `scripts/long_pic/simulate.jl`), uses the exact identity canonical Jacobian
+    for `GaugeRezoning` in `_advance_cumulative_symp!`, and raises the `P_scale` threshold from
+    `1e-6` to `1e-2` so zero-momentum jittered cases normalise by `M₀ v_th`.
 
 ### Removed
 

@@ -71,10 +71,112 @@ function split_quantile_ot_lift(u::AbstractVector, v_conj::AbstractVector,
         anchors::Union{Nothing, AbstractVector{<:Real}} = nothing, β_mean::Real = 0.60,
         β_intra::Real = 0.72, ε::Real = 0.4, with_cotangent::Bool = true)
     T = promote_type(eltype(u), eltype(v_conj))
+    if !with_cotangent
+        unew = _lift_gradient(T, u, bins, taus, β_mean, β_intra, ε)
+        return unew, Vector{T}(v_conj)
+    end
+    if β_mean < 1 && 0 <= β_intra < 1
+        rhs = Vector{T}(v_conj)
+        anchors !== nothing && (rhs .-= anchors)
+        unew, y = _lift_block_solve(T, u, rhs, bins, taus, β_mean, β_intra, ε)
+        anchors !== nothing && (y .+= anchors)
+        return unew, y
+    end
     unew, H = _gradient_hessian(T, u, bins, taus, β_mean, β_intra, ε)
-    with_cotangent || return unew, Vector{T}(v_conj)
     anchors === nothing && return unew, H \ Vector{T}(v_conj)
     unew, (H \ (v_conj .- T.(anchors))) .+ T.(anchors)
+end
+
+# The gradient ∇S(u) without assembling any Hessian matrix.
+function _lift_gradient(::Type{T}, u, bins, taus, β_mean, β_intra, ε) where {T}
+    Base.require_one_based_indexing(u)
+    N = length(u)
+    ubar = sum(u) / N
+    unew = Vector{T}(undef, N)
+    eps2 = T(ε)^2
+    βm = T(β_mean)
+    βi = T(β_intra)
+    βdiff = βi - βm
+    one_m_βi = one(T) - βi
+    @inbounds for (b, idx) in pairs(bins)
+        nb = length(idx)
+        ubar_b = zero(T)
+        for r in 1:nb
+            ubar_b += u[idx[r]]
+        end
+        ubar_b /= nb
+        τ = taus[b]
+        coef = T(β_intra / _attenuation(τ, ε)) / nb
+        for r in 1:nb
+            a = idx[r]
+            ua = u[a]
+            rep_a = zero(T)
+            for s in 1:nb
+                r == s && continue
+                diff_u = ua - u[idx[s]]
+                rep_a += T(abs(τ[r] - τ[s])) * diff_u / sqrt(diff_u^2 + eps2)
+            end
+            unew[a] = βm * ubar + βdiff * ubar_b + one_m_βi * ua + coef * rep_a
+        end
+    end
+    unew
+end
+
+# Block-diagonal slice Cholesky solve + exact rank-1 Sherman–Morrison shift for
+# H = D + (β_mean / N) 1 1ᵀ, where each slice block satisfies H_b 1_b = (1 − β_mean) 1_b.
+# Since D⁻¹ 1 = (1 − β_mean)⁻¹ 1, Sherman–Morrison reduces identically to
+# H⁻¹ r = D⁻¹ r − (β_mean / N) (1ᵀ D⁻¹ r) 1.
+function _lift_block_solve(::Type{T}, u, rhs::AbstractVector{T}, bins, taus, β_mean,
+        β_intra, ε) where {T}
+    Base.require_one_based_indexing(u)
+    N = length(u)
+    ubar = sum(u) / N
+    unew = Vector{T}(undef, N)
+    y = Vector{T}(undef, N)
+    eps2 = T(ε)^2
+    βm = T(β_mean)
+    βi = T(β_intra)
+    βdiff = βi - βm
+    one_m_βi = one(T) - βi
+    @inbounds for (b, idx) in pairs(bins)
+        nb = length(idx)
+        ubar_b = zero(T)
+        for r in 1:nb
+            ubar_b += u[idx[r]]
+        end
+        ubar_b /= nb
+        bm_diff = βdiff / nb
+        Hb = fill(bm_diff, nb, nb)
+        rb = Vector{T}(undef, nb)
+        τ = taus[b]
+        coef = T(β_intra / _attenuation(τ, ε)) / nb
+        for r in 1:nb
+            a = idx[r]
+            ua = u[a]
+            rb[r] = rhs[a]
+            rep_a = zero(T)
+            diag_h = zero(T)
+            for s in 1:nb
+                r == s && continue
+                diff_u = ua - u[idx[s]]
+                wt = T(abs(τ[r] - τ[s]))
+                denom = sqrt(diff_u^2 + eps2)
+                rep_a += wt * diff_u / denom
+                hac = -coef * wt * eps2 / (denom * denom * denom)
+                Hb[r, s] += hac
+                diag_h -= hac
+            end
+            unew[a] = βm * ubar + βdiff * ubar_b + one_m_βi * ua + coef * rep_a
+            Hb[r, r] += one_m_βi + diag_h
+        end
+        yb = cholesky!(Symmetric(Hb)) \ rb
+        for r in 1:nb
+            y[idx[r]] = yb[r]
+        end
+    end
+    shift = (βm / N) * sum(y)
+    y .-= shift
+    unew, y
 end
 
 """

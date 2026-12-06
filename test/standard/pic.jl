@@ -861,16 +861,23 @@ end
         @test m_proj isa ShiftedRemap
         @test m_proj.shift ≈ c.L / 2 && m_proj.L ≈ c.L
         @test m_proj.method isa KickDriftRemap
+        @test m_proj.method.nξ == 12 && m_proj.method.nv == 14 && m_proj.method.nw == 6
         @test m_proj.method.maxit == 10
         @test m_proj.method.target_exponent == 0.25
+        @test m_proj.method.moser_floor == 1e-4
+        @test m_proj.method.clamp_box
         @test m_proj.method.charge === nothing
 
         # Charge-conserving variant carries ChargeConservingReweighting(L, nx)
         m_proj_c = ParticleRemapping.realistic_pic_method(:projection_charge, c)
         @test m_proj_c isa ShiftedRemap
         @test m_proj_c.method isa KickDriftRemap
+        @test m_proj_c.method.nξ == 12 && m_proj_c.method.nv == 14 &&
+              m_proj_c.method.nw == 6
         @test m_proj_c.method.maxit == 10
         @test m_proj_c.method.target_exponent == 0.25
+        @test m_proj_c.method.moser_floor == 1e-4
+        @test m_proj_c.method.clamp_box
         @test m_proj_c.method.charge isa ChargeConservingReweighting
         @test m_proj_c.method.charge.basis.n == nx
         @test isapprox(m_proj_c.method.charge.basis.h * nx, c.L; rtol = 1e-13)
@@ -878,15 +885,19 @@ end
         m_ns = ParticleRemapping.realistic_pic_method(:nonseparable, c)
         @test m_ns isa ShiftedRemap
         @test m_ns.method isa NonSeparableRemap
-        @test m_ns.method.maxit == 5
+        @test m_ns.method.maxit == 10
         @test m_ns.method.target_exponent == 0.25
+        @test m_ns.method.moser_floor == 1e-4
+        @test m_ns.method.clamp_box
         @test m_ns.method.charge === nothing
 
         m_ns_c = ParticleRemapping.realistic_pic_method(:nonseparable_charge, c)
         @test m_ns_c isa ShiftedRemap
         @test m_ns_c.method isa NonSeparableRemap
-        @test m_ns_c.method.maxit == 5
+        @test m_ns_c.method.maxit == 10
         @test m_ns_c.method.target_exponent == 0.25
+        @test m_ns_c.method.moser_floor == 1e-4
+        @test m_ns_c.method.clamp_box
         @test m_ns_c.method.charge isa ChargeConservingReweighting
         @test m_ns_c.method.charge.basis.n == nx
         @test isapprox(m_ns_c.method.charge.basis.h * nx, c.L; rtol = 1e-13)

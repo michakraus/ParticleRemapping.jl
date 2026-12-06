@@ -266,7 +266,7 @@
 
 ### K10 · The density-interpolation flow solves its Poisson problem with a dense pseudo-inverse
 
-- **location:** `src/projection/targets.jl:105`
+- **location:** `src/projection/targets.jl:122`
 - **problem:** `moser_targets` forms the dense five-point Laplacian on the `nX × nV` nodes of the
   hats and applies its pseudo-inverse, `O(M³)` operations on `M` nodes; this fits `d = 1`
   (`M = 1056`) but not `d = 3` (`M = 1.2·10⁹`); a Fourier transform in `x` and a cosine transform
@@ -332,7 +332,7 @@
 
 ### K18 · A target weight near the underflow threshold passes the weight check of `remap`
 
-- **location:** `src/projection/remap.jl:148`
+- **location:** `src/projection/remap.jl:186`
 - **problem:** `remap` of `KickDriftRemap` and `NonSeparableRemap` refuses only target weights
   that are not positive; a positive target weight near the underflow threshold passes, the
   velocity `P/(m w)` of its marker comes near `floatmax`, the objective `½|r|²` of the fit
@@ -365,29 +365,9 @@
 - **kind:** missing test
 - **found:** 2026-11-26
 
-### K20 · The kick–drift map does not infer its return type
-
-- **location:** `src/projection/parametrisation.jl:107`
-- **problem:** `kick_drift_map`, and so `remap_stages` of a `KickDriftParametrisation`, infers
-  `Tuple{Any, Any}`, so the fields `F0` and `F` of `fit_remap_parameters` with a
-  `KickDriftParametrisation` infer `Any`; with a `NonSeparableParametrisation` every field is
-  concrete. No test measures what this costs.
-- **evidence:** `Base.return_types` with `Vector{Float64}` arguments, Julia 1.13.4:
-  ```
-  KickDriftParametrisation remap_stages: Any[Tuple{Any, Any}]
-  KickDriftParametrisation fit_remap_parameters: Any[NamedTuple{(:θ, :F0, :F, :iterations, :status), <:Tuple{Vector{Float64}, Any, Any, Int64, GeometricSolvers.SolverStatus{Float64}}}]
-  NonSeparableParametrisation remap_stages: Any[Tuple{Vector{Float64}, Vector{Float64}}]
-  NonSeparableParametrisation fit_remap_parameters: Any[@NamedTuple{θ::Vector{Float64}, F0::Float64, F::Float64, iterations::Int64, status::GeometricSolvers.SolverStatus{Float64}}]
-  ```
-  The cause is `_stage_functions` (`src/projection/parametrisation.jl:84`): it picks the closures
-  `gκ` and `gη` by the runtime field `variant::Symbol` (`:40`), so `Base.return_types` gives each
-  of them as a `Union` of three closure types.
-- **kind:** defect
-- **found:** 2026-11-26
-
 ### K21 · The remap of the clustered example sends its velocity tails far outside the box
 
-- **location:** `src/projection/remap.jl:161`
+- **location:** `src/projection/remap.jl:199`
 - **problem:** the targets of the density-interpolation flow spread the clustered markers of
   `clustered_example` over the whole box, the targets in the tails get weights down to `3e-6`, and
   the gauge step `v = P / (m w*)` (`P ./ (m .* tg.w)`) divides the momentum error of the fit by
@@ -459,16 +439,16 @@
 
 ### K53 · `projection_target_weights` does not guard offset axes, mismatched target lengths, mixed-sign `fval`, or non-finite inputs
 
-- **location:** `src/projection/targets.jl:219-244`
+- **location:** `src/projection/targets.jl:248-280`
 - **problem:** `projection_target_weights` checks `size(target) == (hp.nX, hp.nV)` without
   checking 1-based axes (`hat_interpolate` indexes `1:hp.nX` and `1:hp.nV`), iterates over
   `eachindex(xt)` without checking `eachindex(xt) == eachindex(vt)` (a shorter `xt` silently drops
   the tail of `vt`), checks only `isfinite(total) && total > 0` on `total = sum(raw_w)` (allowing
   individual negative `fval` entries when `sum(raw_w) > 0`; `remap` refuses non-positive weights
   downstream), and does not guard non-finite `xt`/`vt` or non-positive `L`/`V`.
-- **evidence:** `src/projection/targets.jl:222` checks `size(target)` only while
-  `hat_interpolate` (`:64`) uses 1-based indices from `_hat_weights` (`:31-33`); `:230-231` and
-  `:236` iterate `k in eachindex(xt)` and index `vt[k]`; `:241-243` guards `total = sum(raw_w)`
+- **evidence:** `src/projection/targets.jl:253` checks `size(target)` only while
+  `hat_interpolate` (`:64`) uses 1-based indices from `_hat_weights` (`:31-33`); `:265-266` and
+  `:271` iterate `k in eachindex(xt)` and index `vt[k]`; `:276-278` guards `total = sum(raw_w)`
   rather than `all(>=(0), raw_w)`; `_hat_weights` (`:25-29`) passes `xt[k] / L` and `vt[k] / V`
   directly to `floor(Int, ...)`.
 - **kind:** found late
@@ -477,12 +457,12 @@
 
 ### K54 · `projection_target_weights` normalises via `(sum(w) / total) .* raw_w`, which overflows or underflows on extreme weight scales
 
-- **location:** `src/projection/targets.jl:235, 244`
+- **location:** `src/projection/targets.jl:270, 279`
 - **problem:** `projection_target_weights` computes `(sum(w) / sum(fval)) .* fval` (`target ===
   nothing`) and `(sum(w) / total) .* raw_w` (`target !== nothing`); when `sum(w)` and `total`
   span extreme exponents (such as `1e±200`), the intermediate ratio `sum(w) / total` overflows to
   `Inf` or underflows to `0.0` even when `sum(w) .* (raw_w ./ total)` is finite and positive.
-- **evidence:** `src/projection/targets.jl:235` (`(sum(w) / sum(fval)) .* fval`) and `:244`
+- **evidence:** `src/projection/targets.jl:270` (`(sum(w) / sum(fval)) .* fval`) and `:279`
   (`(sum(w) / total) .* raw_w`).
 - **kind:** found late
 - **found:** 2026-12-04; the decided normalisation formula `(sum(w) / sum(raw_w)) .* raw_w` of the
@@ -577,16 +557,6 @@
   from their anchors.
 - **evidence:** `test/sliced/experiments_long_time.jl`; the variants table of the sliced
   experiments in the manual.
-- **kind:** found late
-- **found:** 2026-11-20
-
-### K7 · Each sliced lift solves a dense `N × N` system
-
-- **location:** `src/sliced/lift.jl`
-- **problem:** Each lift assembles the dense Hessian and solves with an LU factorisation,
-  `O(N³)`; the Hessian is block diagonal plus a rank-one term, so a block solve with the
-  Sherman–Morrison formula would cost `O(Σ n_b³)`.
-- **evidence:** the section *Cost* of the sliced algorithm in the manual.
 - **kind:** found late
 - **found:** 2026-11-20
 

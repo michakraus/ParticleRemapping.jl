@@ -858,7 +858,7 @@ end
         @test occursin("test/verification/sliced_docs.jl", verif_txt)
         @test occursin(r"\(1\s*-\s*1/n_x\)|1\s*-\s*\\frac\{1\}\{n_x\}", verif_txt)
         for kcode in (
-            "K5", "K6", "K7", "K27", "K46",
+            "K5", "K6", "K27", "K46",
             "K56", "K57", "K61", "K62", "K63", "K64", "K65"
         )
             @test occursin(Regex("\\b$kcode\\b"), verif_txt)

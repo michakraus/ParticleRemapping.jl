@@ -208,18 +208,17 @@ indexes the chapter-level audit IDs `K10`–`K45` (and later implementation/fram
 
 | ID | Kind | Scope / location | Summary |
 |:--|:--|:--|:--|
-| `K10` | `found late` | `src/projection/targets.jl:105` | Dense ``O(M^3)`` pseudo-inverse in `moser_targets` instead of ``O(M \log M)`` FFT/DCT. |
+| `K10` | `found late` | `src/projection/targets.jl:122` | Dense ``O(M^3)`` pseudo-inverse in `moser_targets` instead of ``O(M \log M)`` FFT/DCT. |
 | `K11` | `defect` | `src/projection/targets.jl` | Markers outside ``[-V, V]`` receive diverging targets, causing zero-weight failures in repeated remaps. |
 | `K12` | `defect` | `src/projection/charge.jl` | Cell-centred marker columns yield a numerically singular cubic B-spline charge Hessian; `KickDriftRemap` / `NonSeparableRemap` return `wc` with `charge_converged = false` while standalone `ChargeConservingReweighting` throws. |
 | `K16` | `found late` | `src/projection/experiments/hole_filling.jl` | Weight-dependent hole-filling fit at ``\beta = 10^{-3}`` ends on the 40-iteration budget rather than a minimum. |
 | `K17` | `upstream` | `scripts/projection/hole_filling.jl` | Mirror-symmetric saddle at ``x_h = \pi`` either escapes (`MAXITERS`) or terminates stationary (`SUCCESS` / `LINESEARCH_FAILED`) depending on rounding across runs and builds. |
-| `K18` | `defect` | `src/projection/remap.jl:148` | Near-underflow positive target weights pass positivity check, overflow fit residuals to `Inf`, and produce `NaN` weights on the next remap. |
+| `K18` | `defect` | `src/projection/remap.jl:186` | Near-underflow positive target weights pass positivity check, overflow fit residuals to `Inf`, and produce `NaN` weights on the next remap. |
 | `K19` | `missing test` | `scripts/standard/standard_experiments.jl` | Positive-density standard remap histories are checked in the 15-minute script rather than `test/standard.jl`. |
-| `K20` | `defect` | `src/projection/parametrisation.jl:107` | `kick_drift_map` infers `Tuple{Any, Any}` due to runtime `variant::Symbol` dispatch in `_stage_functions`. |
-| `K21` | `defect` | `src/projection/remap.jl:161` | Uniform-target remap of `clustered_example` amplifies tail momentum residuals via ``w^* \sim 3 \cdot 10^{-6}``, sending ~1/3 of markers outside ``[-V, V]``. |
+| `K21` | `defect` | `src/projection/remap.jl:199` | Uniform-target remap of `clustered_example` amplifies tail momentum residuals via ``w^* \sim 3 \cdot 10^{-6}``, sending ~1/3 of markers outside ``[-V, V]``. |
 | `K39` | `found late` | `src/projection/targets.jl` | Very large `target_exponent` values (e.g. `10`) push targets far outside ``[-V, V]`` with zero weight. |
 | `K40` | `found late` | `src/projection/targets.jl` | Negative marker weights with `target_exponent > 0` throw raw `^` `DomainError` or target-node `ArgumentError` without naming marker weights. |
 | `K44` | `missing test` | `test/projection/example.jl:154` | Page tests in `example.jl` do not pin every `HatProjection(16, 17)` / `target_exponent = 0.25` occurrence across all four pages and `README.md`. |
 | `K45` | `missing test` | `test/projection/remap.jl:164` | Home-page `NonSeparableRemap` check asserts `MAXITERS` only, not separating `target_exponent = 0.25` from `0`. |
-| `K53`, `K54` | `found late` | `src/projection/targets.jl:219-244` | Unguarded offset axes, mismatched lengths, mixed-sign `fval`, non-finite inputs, and extreme-scale normalisation in `projection_target_weights`. |
+| `K53`, `K54` | `found late` | `src/projection/targets.jl:248-280` | Unguarded offset axes, mismatched lengths, mixed-sign `fval`, non-finite inputs, and extreme-scale normalisation in `projection_target_weights`. |
 | `K58`–`K60`, `K66` | `found late` / `defect` | `src/projection/structure.jl`, `ext/.../projection.jl` | Unguarded edge inputs / 1-based slicing in `mean_field_step_frames` and `animate_mean_field_step`; `Any` propagation from midpoint helpers. |

@@ -90,8 +90,8 @@ function moser_laplacian(hp::HatProjection)
 end
 
 """
-    moser_targets(hp::HatProjection, s, r; steps = 40, history = nothing, target = nothing)
-        -> (s*, r*)
+    moser_targets(hp::HatProjection, s, r; steps = 40, history = nothing, target = nothing,
+        clamp_box = false) -> (s*, r*)
 
 The target points `χ_1(s_k, r_k)` of the density-interpolation flow, in scaled variables: the lumped
 marker density `g_h` is interpolated linearly in `t` to the target marker density `ḡ`, the
@@ -99,15 +99,16 @@ potential solves `Δφ = g_h − ḡ` (periodic in `s`, Neumann in `r`, by the p
 [`moser_laplacian`](@ref)), and the points follow `u_t = ∇φ / ((1 − t) g_h + t ḡ)` with `steps`
 steps of the classical Runge–Kutta method. With `target = nothing`, `ḡ` is the mean `N/2`, the
 equidistribution on the box; with `target` an `nX × nV` matrix of nodal values, `ḡ(s, r)` is its
-hat interpolation, and `target` holds the total `N` (`Σ_α target_α ∫Λ_α = N`). A vector `history`
-receives the points after each step.
+hat interpolation, and `target` holds the total `N` (`Σ_α target_α ∫Λ_α = N`). With
+`clamp_box = true`, every intermediate and final velocity coordinate `r` is clamped to `[−1, 1]`. A
+vector `history` receives the points after each step.
 
 An `ArgumentError` refuses a `target` with a negative or non-finite node, and a `target` of
 another size throws a `DimensionMismatch`. A denominator `(1 − t) g_h + t ḡ` that is not positive
 at a point where the flow evaluates its velocity throws a `DomainError` with that denominator.
 """
 function moser_targets(hp::HatProjection, s, r; steps = 40, history = nothing,
-        target = nothing)
+        target = nothing, clamp_box::Bool = false)
     target === nothing || size(target) == (hp.nX, hp.nV) ||
         throw(DimensionMismatch(
             "the target must have the size $((hp.nX, hp.nV)) of the hats, got $(size(target))"))
@@ -134,12 +135,20 @@ function moser_targets(hp::HatProjection, s, r; steps = 40, history = nothing,
     for n in 0:(steps - 1)
         t = n * dt
         for k in eachindex(S)
-            a1 = u(t, S[k], R[k])
-            a2 = u(t + dt / 2, S[k] + dt / 2 * a1[1], R[k] + dt / 2 * a1[2])
-            a3 = u(t + dt / 2, S[k] + dt / 2 * a2[1], R[k] + dt / 2 * a2[2])
-            a4 = u(t + dt, S[k] + dt * a3[1], R[k] + dt * a3[2])
+            rk = clamp_box ? clamp(R[k], -one(R[k]), one(R[k])) : R[k]
+            a1 = u(t, S[k], rk)
+            r2 = rk + dt / 2 * a1[2]
+            clamp_box && (r2 = clamp(r2, -one(r2), one(r2)))
+            a2 = u(t + dt / 2, S[k] + dt / 2 * a1[1], r2)
+            r3 = rk + dt / 2 * a2[2]
+            clamp_box && (r3 = clamp(r3, -one(r3), one(r3)))
+            a3 = u(t + dt / 2, S[k] + dt / 2 * a2[1], r3)
+            r4 = rk + dt * a3[2]
+            clamp_box && (r4 = clamp(r4, -one(r4), one(r4)))
+            a4 = u(t + dt, S[k] + dt * a3[1], r4)
             S[k] += dt / 6 * (a1[1] + 2a2[1] + 2a3[1] + a4[1])
-            R[k] += dt / 6 * (a1[2] + 2a2[2] + 2a3[2] + a4[2])
+            rn = rk + dt / 6 * (a1[2] + 2a2[2] + 2a3[2] + a4[2])
+            R[k] = clamp_box ? clamp(rn, -one(rn), one(rn)) : rn
         end
         history === nothing || push!(history, (copy(S), copy(R)))
     end
@@ -153,9 +162,16 @@ function _check_target_exponent(a)
     a
 end
 
+# The relative floor `δ` added to `f_h` in `projection_targets`: finite and non-negative.
+function _check_moser_floor(δ)
+    isfinite(δ) && δ >= 0 || throw(ArgumentError(
+        "the moser floor must be finite and non-negative, got $δ"))
+    δ
+end
+
 """
     projection_targets(hp::HatProjection, x, v, w; L, V, steps = 40, density = nothing,
-        target_exponent = 0) -> (; x, v, w)
+        target_exponent = 0, moser_floor = 0, clamp_box = false) -> (; x, v, w)
 
 The target points and target weights of the markers `(x_k, v_k, w_k)` on `[0, L) × [−V, V]`: the
 lifted target positions and the target velocities of [`moser_targets`](@ref), and the target
@@ -170,39 +186,50 @@ projection of the markers' own weights (also where `density` is given), scaled s
 weights `w*_k = c f(x*_k, v*_k)`. For `a > 0` the target vanishes at the zero nodes of `f_h`, so
 it does not tend to the equidistribution on the box as `a → 0`, and the target weights divide by
 the hat-interpolated target marker density, `w*_k = c f(x*_k, v*_k) / g*_h(x*_k / L, v*_k / V)`,
-so that the target ensemble represents `f` under `g*_h`.
+so that the target ensemble represents `f` under `g*_h`. With `moser_floor > 0`, a relative floor
+`moser_floor * maximum(f_h)` is added to `f_h` when forming `g*_h` and (for `density = nothing`)
+the target weights, keeping both the Moser denominator and target weights strictly positive even
+when cells are empty. With `clamp_box = true`, [`moser_targets`](@ref) clamps every RK4 velocity
+stage to `[−V, V]`.
 
-An `ArgumentError` refuses a `target_exponent` that is negative or not finite, and a marker with
-a non-finite position or velocity; a total `Σ_α f_{h,α}^a ∫Λ_α` that is not finite and positive,
-a denominator of the flow that is not positive ([`moser_targets`](@ref)), or a target marker
-density or weight total that is not finite and positive ([`projection_target_weights`](@ref))
-throws a `DomainError`.
+An `ArgumentError` refuses a `target_exponent` or `moser_floor` that is negative or not finite,
+and a marker with a non-finite position or velocity; a total `Σ_α f_{h,α}^a ∫Λ_α` that is not
+finite and positive, a denominator of the flow that is not positive ([`moser_targets`](@ref)), or
+a target marker density or weight total that is not finite and positive
+([`projection_target_weights`](@ref)) throws a `DomainError`.
 """
 function projection_targets(
         hp::HatProjection, x, v, w; L, V, steps = 40, density = nothing,
-        target_exponent = 0)
+        target_exponent = 0, moser_floor = 0, clamp_box::Bool = false)
     _check_target_exponent(target_exponent)
+    _check_moser_floor(moser_floor)
     all(isfinite, x) && all(isfinite, v) || throw(ArgumentError(
         "the markers must have finite positions and velocities"))
     s, r = x ./ L, v ./ V
     target = nothing
     if target_exponent != 0
-        target = lumped_projection(hp, s, r, w) .^ target_exponent
+        fh = lumped_projection(hp, s, r, w)
+        if moser_floor > 0
+            fh_max = maximum(fh)
+            isfinite(fh_max) && fh_max > 0 && (fh .+= moser_floor * fh_max)
+        end
+        target = fh .^ target_exponent
         volume = [_node_volume(hp, j) for i in 1:(hp.nX), j in 1:(hp.nV)]
         total = sum(target .* volume)
         isfinite(total) && total > 0 || throw(DomainError(total,
             "the total of the target density f_h^a must be finite and positive"))
         target .*= length(x) / total
     end
-    s_t, r_t = moser_targets(hp, s, r; steps, target)
+    s_t, r_t = moser_targets(hp, s, r; steps, target, clamp_box)
     xt, vt = L .* s_t, V .* r_t
     (; x = xt, v = vt,
-        w = projection_target_weights(hp, x, v, w, xt, vt; L, V, density, target))
+        w = projection_target_weights(hp, x, v, w, xt, vt; L, V, density, target,
+            density_floor = moser_floor))
 end
 
 """
     projection_target_weights(hp::HatProjection, x, v, w, xt, vt; L, V, density = nothing,
-        target = nothing)
+        target = nothing, density_floor = 0)
 
 The target weights at the target points `(xt, vt)` of the markers `(x, v, w)`: `f` is the lumped
 projection `f_h` of the markers (`density = nothing`, on the hats `hp`) or `density(xt, vt)`.
@@ -211,13 +238,17 @@ With `target = nothing` (the uniform target), the weights are `w*_k = c f(x*_k, 
 target marker density `g*_h` on `hp`, the weights are
 `w*_k = c f(x*_k, v*_k) / g*_h(x*_k / L, v*_k / V)` with
 `c = Σ_j w_j / Σ_j (f(x*_j, v*_j) / g*_h(x*_j / L, v*_j / V))`, so that the total weight is exact.
+When `density = nothing` and `density_floor > 0`, `density_floor * maximum(f_h)` is added to `f_h`
+before interpolation.
 
 A `target` of another size throws a `DimensionMismatch`, and one with a negative or non-finite node
 throws an `ArgumentError`. A hat-interpolated target marker density at a target point, or total of
 the unnormalised weights `f / g*_h`, that is not finite and positive throws a `DomainError`.
 """
 function projection_target_weights(
-        hp::HatProjection, x, v, w, xt, vt; L, V, density = nothing, target = nothing)
+        hp::HatProjection, x, v, w, xt, vt; L, V, density = nothing, target = nothing,
+        density_floor = 0)
+    _check_moser_floor(density_floor)
     if target !== nothing
         size(target) == (hp.nX, hp.nV) ||
             throw(DimensionMismatch(
@@ -227,6 +258,10 @@ function projection_target_weights(
     end
     if density === nothing
         fh = lumped_projection(hp, x ./ L, v ./ V, w)
+        if density_floor > 0
+            fh_max = maximum(fh)
+            isfinite(fh_max) && fh_max > 0 && (fh .+= density_floor * fh_max)
+        end
         fval = [hat_interpolate(hp, fh, xt[k] / L, vt[k] / V) / (L * V)
                 for k in eachindex(xt)]
     else

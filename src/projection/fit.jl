@@ -1,11 +1,12 @@
 # The fit of the parameters of the remap map to the target points: GeometricSolvers' Gauss–Newton
 # with a dogleg step, on the regularised least-squares objective.
 
-# The Jacobian of the residual: forward-mode for the explicit kick–drift stages, the linearised step
-# equations for the non-separable stages.
+# The Jacobian of the residual: exact stage sensitivities for both kick–drift and non-separable
+# stages.
 function _residual_jacobian(
         par::KickDriftParametrisation, residual, θ, x, p, w, wt, m, ℓx, ℓv)
-    ForwardDiff.jacobian(residual, θ)
+    s = _kick_drift_sensitivities(par, θ, x, p, w; m)
+    vcat(permutedims(s.dX) ./ ℓx, permutedims(s.dP) ./ (m .* wt .* ℓv))
 end
 
 function _residual_jacobian(

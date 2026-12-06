@@ -154,6 +154,19 @@ end
         sprint(showerror, e))
     tg = projection_targets(hp, m.x, m.v, m.w; m.L, m.V, target_exponent = 0.25)
     @test all(isfinite, tg.x) && all(isfinite, tg.v) && all(isfinite, tg.w)
+    # moser_floor > 0 regularises zero cells so target_exponent = 0.75 succeeds without DomainError,
+    # and clamp_box = true keeps all target velocities inside [-V, V]
+    tg_reg = projection_targets(hp, m.x, m.v, m.w; m.L, m.V, target_exponent = 0.75,
+        moser_floor = 1e-4, clamp_box = true)
+    @test all(isfinite, tg_reg.x) && all(isfinite, tg_reg.v) && all(isfinite, tg_reg.w)
+    @test all(>(0), tg_reg.w)
+    @test maximum(abs, tg_reg.v) <= m.V
+    @test sum(tg_reg.w) ≈ sum(m.w) rtol = 8eps() * length(m.x)
+    # Negative or non-finite moser_floor is refused
+    for bad in (-1e-4, NaN, Inf)
+        @test_throws r"^ArgumentError: the moser floor must be finite and non-negative" projection_targets(
+            hp, m.x, m.v, m.w; m.L, m.V, target_exponent = 0.25, moser_floor = bad)
+    end
 end
 
 @testset "the guards of the target exponent" begin
