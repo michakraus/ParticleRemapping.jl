@@ -98,3 +98,70 @@ end
     @test count(top) == 4
     @test sum(a.w[top]) > sum(a0.w[top])
 end
+
+@testset "ConservativeFEProjection: Q2 and Q1 moment conservation" begin
+    case = wave_case(; N = 900, T = 25)
+    mk = case.markers
+    method = ConservativeFEProjection(; L = 2π, V = 3.0, nx = 8, nv = 8, order = 2)
+    r = remap(method, mk)
+    a = r.markers
+    @test length(a) == length(mk)
+    @test a.m == mk.m
+    @test r.info.nx == 8 && r.info.nv == 8 && r.info.order == 2
+    @test r.info.projection_residual < 1e-12
+    @test isapprox(total_weight(a), total_weight(mk); rtol = 1e-13)
+    @test isapprox(total_momentum(a), total_momentum(mk);
+        atol = 1e-12 * total_weight(mk) * 3.0)
+    @test isapprox(kinetic_energy(a), kinetic_energy(mk); rtol = 1e-13)
+    @test r.info.V_eff >= 3.0
+    @test r.info.negative_weights == count(<(0.0), a.w)
+
+    # Order 1 (Q1) conserves total weight and momentum (1 and v lie in Q1)
+    m1 = ConservativeFEProjection(; L = 2π, V = 3.0, nx = 8, nv = 8, order = 1)
+    r1 = remap(m1, mk)
+    @test isapprox(total_weight(r1.markers), total_weight(mk); rtol = 1e-13)
+    @test isapprox(total_momentum(r1.markers), total_momentum(mk);
+        atol = 1e-12 * total_weight(mk) * 3.0)
+
+    # Out-of-box marker expands V_eff dynamically so all moments remain exact
+    v_out = copy(mk.v)
+    v_out[1] = 4.2
+    mk_out = Markers(mk.x, v_out, mk.w; m = mk.m)
+    ro = remap(method, mk_out)
+    @test ro.info.V_eff == 4.2
+    @test isapprox(total_weight(ro.markers), total_weight(mk_out); rtol = 1e-13)
+    @test isapprox(total_momentum(ro.markers), total_momentum(mk_out);
+        atol = 1e-12 * total_weight(mk_out) * 4.2)
+    @test isapprox(kinetic_energy(ro.markers), kinetic_energy(mk_out); rtol = 1e-13)
+
+    # Guards
+    @test occursin(r"^ArgumentError: ConservativeFEProjection needs finite L > 0",
+        shown(ArgumentError, () -> ConservativeFEProjection(; L = 0.0, V = 3.0)))
+    @test occursin(r"^ArgumentError: ConservativeFEProjection needs finite V > 0",
+        shown(ArgumentError, () -> ConservativeFEProjection(; L = 2π, V = -1.0)))
+    @test occursin(r"^ArgumentError: ConservativeFEProjection needs nx >= 1",
+        shown(ArgumentError, () -> ConservativeFEProjection(; L = 2π, V = 3.0, nx = 0)))
+    @test occursin(r"^ArgumentError: ConservativeFEProjection needs nv >= 1",
+        shown(ArgumentError, () -> ConservativeFEProjection(; L = 2π, V = 3.0, nv = 0)))
+    @test occursin(r"^ArgumentError: ConservativeFEProjection needs order 1 or 2",
+        shown(ArgumentError, () -> ConservativeFEProjection(; L = 2π, V = 3.0, order = 3)))
+    @test occursin(r"^ArgumentError: ConservativeFEProjection places an n × n lattice",
+        shown(ArgumentError, () -> remap(method, Markers(zeros(10), zeros(10), ones(10)))))
+    @test occursin(r"^ArgumentError: ConservativeFEProjection needs lattice side",
+        shown(ArgumentError, () -> remap(method, Markers(zeros(16), zeros(16), ones(16)))))
+    # Symmetric cell-centre resonance at n == order * nx is rejected (A_x is rank-deficient),
+    # while n == max(order * nx + 1, order * nv + 1) succeeds with full row rank.
+    m_asym2 = ConservativeFEProjection(; L = 2π, V = 3.0, nx = 4, nv = 2, order = 2)
+    @test occursin(r"^ArgumentError: ConservativeFEProjection needs lattice side",
+        shown(ArgumentError, () -> remap(m_asym2, wave_case(; N = 64, T = 5).markers)))
+    m_asym1 = ConservativeFEProjection(; L = 2π, V = 3.0, nx = 4, nv = 2, order = 1)
+    @test occursin(r"^ArgumentError: ConservativeFEProjection needs lattice side",
+        shown(ArgumentError, () -> remap(m_asym1, wave_case(; N = 16, T = 5).markers)))
+    mk81 = wave_case(; N = 81, T = 5).markers
+    r81 = remap(m_asym2, mk81)
+    @test r81.info.projection_residual < 1e-12
+    @test isapprox(total_weight(r81.markers), total_weight(mk81); rtol = 1e-13)
+    @test isapprox(kinetic_energy(r81.markers), kinetic_energy(mk81); rtol = 1e-13)
+    @test occursin(r"^ArgumentError: ConservativeFEProjection acts on 1D-1V markers",
+        shown(ArgumentError, () -> remap(method, Markers(zeros(2, 16), zeros(2, 16), ones(16)))))
+end

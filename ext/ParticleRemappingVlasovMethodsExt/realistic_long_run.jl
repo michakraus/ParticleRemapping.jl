@@ -44,7 +44,7 @@ function _tangent_step_scale(u::AbstractVector{Float64}, mw::AbstractVector{Floa
     @inbounds for a in 1:N
         mwa = mw[a]
         up = u[N + a]
-        if mwa > 0.0
+        if mwa != 0.0
             dva = abs(up / mwa)
             isfinite(dva) || return dva
             dva > vel_max && (vel_max = dva)
@@ -57,7 +57,7 @@ function _tangent_step_scale(u::AbstractVector{Float64}, mw::AbstractVector{Floa
         vel_sq = 0.0
         @inbounds for a in 1:N
             mwa = mw[a]
-            if mwa > 0.0
+            if mwa != 0.0
                 dv = (u[N + a] / mwa) / vel_max
                 vel_sq += dv * dv
             end

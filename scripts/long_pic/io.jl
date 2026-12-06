@@ -15,6 +15,7 @@ const LONG_PIC_METHOD_LABELS = Dict{String, String}(
     "nonseparable" => "Non-Separable Projection",
     "nonseparable_charge" => "Non-Separable + Charge",
     "grid_lumped" => "Grid Resample (Lumped)",
+    "fe_projection" => "Conservative FE Projection",
     "moment_merge_split" => "Moment Merge/Split",
     "grid_arakawa" => "Grid Arakawa (RK4)",
     "spline_galerkin" => "Spline Galerkin (Midpoint)"

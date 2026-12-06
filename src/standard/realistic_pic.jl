@@ -1,5 +1,5 @@
 # Realistic long-time 1D1V Vlasov–Poisson benchmark cases, quiet-start stratified-jittered
-# weighted loader, fixed and adaptive remap triggers, 9-method factory, open/closed-loop
+# weighted loader, fixed and adaptive remap triggers, 10-method factory, open/closed-loop
 # canonical map hooks, and extension runner stubs. All names here remain module-qualified
 # under `ParticleRemapping` (no top-level exports).
 
@@ -286,12 +286,13 @@ end
 """
     REALISTIC_PIC_METHODS
 
-The nine method keys accepted by `realistic_pic_method`: `:none`, `:gauge`, `:sliced`,
+The ten method keys accepted by `realistic_pic_method`: `:none`, `:gauge`, `:sliced`,
 `:projection`, `:projection_charge`, `:nonseparable`, `:nonseparable_charge`,
-`:grid_lumped`, and `:moment_merge_split`.
+`:grid_lumped`, `:fe_projection`, and `:moment_merge_split`.
 """
 const REALISTIC_PIC_METHODS = (:none, :gauge, :sliced, :projection, :projection_charge,
-    :nonseparable, :nonseparable_charge, :grid_lumped, :moment_merge_split)
+    :nonseparable, :nonseparable_charge, :grid_lumped, :fe_projection,
+    :moment_merge_split)
 
 """
     realistic_pic_method(key::Symbol, case::RealisticPICCase)
@@ -343,6 +344,12 @@ function realistic_pic_method(key::Symbol, case::RealisticPICCase)
             shift, L)
     elseif key === :grid_lumped
         return GridResample(; L, V, projection = hats)
+    elseif key === :fe_projection
+        n_side = isqrt(N)
+        nx_fe = min(nx, max(1, n_side ÷ 3))
+        nv_fe = min(32, max(1, (n_side - 1) ÷ 3))
+        order_fe = n_side >= 3 ? 2 : 1
+        return ConservativeFEProjection(; L, V, nx = nx_fe, nv = nv_fe, order = order_fe)
     elseif key === :moment_merge_split
         nv_mms = 16
         max_per_cell = max(2, ceil(Int, 2.5 * N / (nx * nv_mms)))

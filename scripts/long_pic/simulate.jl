@@ -22,8 +22,10 @@ const ALL_REALISTIC_CASES = (
 const VALID_TIERS = (:A, :B)
 const VALID_TRIGGERS = (:fixed, :adaptive)
 const VALID_REFERENCES = (:spline_galerkin, :grid_arakawa, :none)
-const TIER_B_METHODS = (:none, :gauge, :grid_lumped, :moment_merge_split)
-const SMOKE_TIER_A_METHODS = (:none, :gauge, :sliced, :grid_lumped, :moment_merge_split)
+const TIER_B_METHODS = (
+    :none, :gauge, :grid_lumped, :fe_projection, :moment_merge_split)
+const SMOKE_TIER_A_METHODS = (
+    :none, :gauge, :sliced, :grid_lumped, :fe_projection, :moment_merge_split)
 
 """
     default_reference_solver() -> Symbol
@@ -50,11 +52,12 @@ end
 """
     tier_default_methods(tier::Symbol, smoke::Bool = false) -> Tuple
 
-Return the default method keys for `tier`. In non-smoke mode, `:A` runs all nine
-`REALISTIC_PIC_METHODS` and `:B` runs `(:none, :gauge, :grid_lumped, :moment_merge_split)`.
-In smoke mode, `:A` runs the fast five-method subset
-`(:none, :gauge, :sliced, :grid_lumped, :moment_merge_split)` so the smoke sweep completes
-well under 120 seconds.
+Return the default method keys for `tier`. In non-smoke mode, `:A` runs all ten
+`REALISTIC_PIC_METHODS` and `:B` runs
+`(:none, :gauge, :grid_lumped, :fe_projection, :moment_merge_split)`.
+In smoke mode, `:A` runs the fast six-method subset
+`(:none, :gauge, :sliced, :grid_lumped, :fe_projection, :moment_merge_split)` so the smoke
+sweep completes well under 120 seconds.
 """
 function tier_default_methods(tier::Symbol, smoke::Bool = false)
     tier in VALID_TIERS ||

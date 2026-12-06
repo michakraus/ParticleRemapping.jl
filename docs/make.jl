@@ -66,9 +66,14 @@ const PAGES = [
         "Constructions that fail" => "sliced/failures.md",
         "Properties, limitations and higher dimensions" => "sliced/limitations.md"
     ],
-    "Comparison and open questions" => "comparison.md",
+    "Comparison and open questions" => [
+        "Previous methods" => "comparison/previous_methods.md",
+        "Comparison" => "comparison.md",
+        "Open questions" => "comparison/open_questions.md"
+    ],
     "Verification" => [
         "Overview and findings" => "verification.md",
+        "Diagnostics" => "verification/diagnostics.md",
         "Hamiltonian particle projection" => "verification/projection.md",
         "Spline-projection redistribution" => "verification/redistribution.md",
         "Gauge rezoning and canonical transport" => "verification/remapping.md",

@@ -126,6 +126,27 @@ const VERIFIED_NEW_RECORDS = (
         isbn = nothing,
         author = "Faghihi",
         title = "Moment preserving constrained resampling"
+    ),
+    "BhatiaDavis:2000" => (;
+        year = "2000",
+        doi = "10.1080/00029890.2000.12005203",
+        isbn = nothing,
+        author = "Bhatia",
+        title = "A Better Bound on the Variance"
+    ),
+    "PusztayKnepleyAdams:2022" => (;
+        year = "2022",
+        doi = "10.1137/21M1454079",
+        isbn = nothing,
+        author = "Pusztay",
+        title = "Conservative Projection Between Finite Element and Particle Bases"
+    ),
+    "AdamsFinnKnepleyPusztay:2026" => (;
+        year = "2026",
+        doi = "10.1016/j.cpc.2026.110024",
+        isbn = nothing,
+        author = "Adams",
+        title = "A projection method for particle resampling"
     )
 )
 
@@ -305,7 +326,7 @@ function make_sync_fixture(root;
     (; docs_dir, scripts_dir, notes_dir)
 end
 
-@testset "docs/src/refs.bib holds all 27 verified unique entries and fixed Moser:1965 pages" begin
+@testset "docs/src/refs.bib holds all 30 verified unique entries and fixed Moser:1965 pages" begin
     lf = replace(read(REFS_BIB, String), "\r\n" => "\n")
     crlf = replace(lf, "\n" => "\r\n")
     entries, errors = NS.parse_bib_text(lf)
@@ -313,7 +334,7 @@ end
     @test isempty(errors)
     @test isempty(errors_crlf)
     @test entries == entries_crlf
-    @test length(entries) == 27
+    @test length(entries) == 30
 
     expected_keys = union(Set(EXISTING_BIB_KEYS), Set(first.(VERIFIED_NEW_RECORDS)))
     @test Set(keys(entries)) == expected_keys

@@ -364,6 +364,26 @@
     annotations, distinct outlined open-loop circles over filled closed-loop diamonds, and
     early-termination `×` markers in overview animation diagnostic cells. Tests:
     `test/standard/pic_run.jl`.
+- Conservative finite-element particle projection reference (`ConservativeFEProjection`, key
+  `:fe_projection`) and restructured `Comparison and open questions` manual section:
+  - Added and exported `ConservativeFEProjection` (`src/standard/reference.jl`) implementing
+    weak-equality projection between particle and tensor-product continuous Lagrange `Q_p`
+    (`order = 2` default) finite-element bases with Kronecker-factored thin-QR minimum-norm
+    resampling (`w̄ = M̄_p⁺ M_p w`), following Pusztay, Knepley & Adams (2022) and Adams, Finn,
+    Knepley & Pusztay (2026); wired `:fe_projection` into `REALISTIC_PIC_METHODS`,
+    `realistic_pic_method`, `scripts/long_pic/{io.jl,simulate.jl,animate.jl,plot_summary.jl}`,
+    and signed-weight-safe tangent scaling in `src/common/symplectic.jl` and
+    `ext/ParticleRemappingVlasovMethodsExt/realistic_long_run.jl`.
+  - Restructured `"Comparison and open questions"` in `docs/make.jl` into a three-page section:
+    *Previous methods* (`docs/src/comparison/previous_methods.md`, detailing `GridResample`,
+    `ConservativeFEProjection`, and `MomentMergeSplit` with verified references in
+    `docs/src/refs.bib`), *Comparison* (`docs/src/comparison.md`), and *Open questions*
+    (`docs/src/comparison/open_questions.md`), added *Diagnostics*
+    (`docs/src/verification/diagnostics.md`, placed after *Overview and findings* under
+    `"Verification"`, detailing all symplecticity, conservation, sampling, and physics
+    diagnostics), and documented `ConservativeFEProjection` in `docs/src/library.md`. Tests:
+    `test/standard/reference.jl`, `test/standard/pic.jl`, `test/standard/pic_run.jl`,
+    `test/verification/closing_docs.jl`, `test/verification/notes_sync.jl`.
 
 ### Fixed
 

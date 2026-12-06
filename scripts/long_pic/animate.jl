@@ -26,7 +26,8 @@ const VALID_TRIGGERS = ("fixed", "adaptive")
 const VALID_ANIMATE_MODES = ("projection", "particles", "both")
 const DEFAULT_PIC_METHOD_ORDER = (
     "none", "gauge", "sliced", "projection", "projection_charge",
-    "nonseparable", "nonseparable_charge", "grid_lumped", "moment_merge_split")
+    "nonseparable", "nonseparable_charge", "grid_lumped", "fe_projection",
+    "moment_merge_split")
 const REFERENCE_SOLVERS = ("spline_galerkin", "grid_arakawa")
 const VALID_ANIMATE_METHODS = (
     DEFAULT_PIC_METHOD_ORDER..., "reference_spline_galerkin", "reference_grid_arakawa")

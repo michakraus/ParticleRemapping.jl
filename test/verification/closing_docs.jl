@@ -17,7 +17,10 @@ const CLOSING_DOCS = joinpath(CLOSING_REPO, "docs", "src")
 const STANDARD_MD = joinpath(CLOSING_DOCS, "standard.md")
 const BASIC_MD = joinpath(CLOSING_DOCS, "basic.md")
 const COMPARISON_MD = joinpath(CLOSING_DOCS, "comparison.md")
+const PREVIOUS_METHODS_MD = joinpath(CLOSING_DOCS, "comparison", "previous_methods.md")
+const OPEN_QUESTIONS_MD = joinpath(CLOSING_DOCS, "comparison", "open_questions.md")
 const VERIFICATION_MD = joinpath(CLOSING_DOCS, "verification.md")
+const DIAGNOSTICS_MD = joinpath(CLOSING_DOCS, "verification", "diagnostics.md")
 const FIGURES_MD = joinpath(CLOSING_DOCS, "figures.md")
 const BACKGROUND_MD = joinpath(CLOSING_DOCS, "background.md")
 const MAKE_JL = joinpath(CLOSING_REPO, "docs", "make.jl")
@@ -311,7 +314,10 @@ end
     standard_txt = read_lf(STANDARD_MD)
     basic_txt = read_lf(BASIC_MD)
     comparison_txt = read_lf(COMPARISON_MD)
+    previous_methods_txt = read_lf(PREVIOUS_METHODS_MD)
+    open_questions_txt = read_lf(OPEN_QUESTIONS_MD)
     verification_txt = read_lf(VERIFICATION_MD)
+    diagnostics_txt = read_lf(DIAGNOSTICS_MD)
     figures_txt = read_lf(FIGURES_MD)
     make_txt = read_lf(MAKE_JL)
     known_root = read_lf(KNOWN_ISSUES_ROOT)
@@ -704,27 +710,34 @@ end
         @test occursin("seed 4 on `:outside` and `:fit`", meas_post)
     end
 
-    @testset "docs/src/comparison.md: fold-shift derivation, timing attribution, hole-fill range, and long-time PIC" begin
-        for anchor in (
-            "comparison",
-            "comparison-standard",
-            "comparison-higher-dimensions",
-            "open-questions"
-        )
+    @testset "docs/src/comparison/*: previous methods, comparison, and open questions" begin
+        for anchor in ("comparison", "comparison-standard", "comparison-higher-dimensions")
             @test occursin("(@id $anchor)", comparison_txt)
+        end
+        for anchor in ("comparison-previous-methods", "prev-grid-resample",
+            "prev-fe-projection", "prev-merge-split")
+            @test occursin("(@id $anchor)", previous_methods_txt)
+        end
+        @test occursin("(@id open-questions)", open_questions_txt)
+        for key in ("PusztayKnepleyAdams:2022", "AdamsFinnKnepleyPusztay:2026",
+            "WangMillerColella:2011", "Faghihi:2020", "Lapenta:2002", "BhatiaDavis:2000")
+            @test occursin(key, previous_methods_txt)
         end
 
         cmp_flat = replace(comparison_txt, r"\s+" => " ")
+        oq_flat = replace(open_questions_txt, r"\s+" => " ")
 
         # Absence of outdated bump-on-tail open question
-        @test !occursin("A test on holes that a simulation produces", comparison_txt)
-        @test !occursin("for example in a bump-on-tail instability, is open", comparison_txt)
+        @test !occursin("A test on holes that a simulation produces", open_questions_txt)
+        @test !occursin("for example in a bump-on-tail instability, is open",
+            open_questions_txt)
 
         # Maxwellian fold-shift derivation verified mathematically and in prose
         @test occursin(
             r"v_\{\\mathrm\{th\}\}\s*/\s*\\sqrt\{1\s*-\s*a\}|\\frac\{v_\{\\mathrm\{th\}\}\}\{\\sqrt\{1\s*-\s*a\}\}",
-            comparison_txt)
-        @test occursin(r"f\(v\)\^\{1\s*-\s*a\}|f\(x,\s*v\)\^\{1\s*-\s*a\}", comparison_txt)
+            open_questions_txt)
+        @test occursin(r"f\(v\)\^\{1\s*-\s*a\}|f\(x,\s*v\)\^\{1\s*-\s*a\}",
+            open_questions_txt)
         for vth in (0.8, 1.5), a in (0.0, 0.25, 0.5, 0.75)
             # P(v) = m * w*(v) * v with w*(v) ∝ f(v) / g*(v) ∝ f(v)^(1 - a)
             P_fold(v) = v * exp(-(1 - a) * v^2 / (2 * vth^2))
@@ -736,22 +749,23 @@ end
         end
 
         # Full-experiment charge-conservation hole-fill range (both maps, both hole locations)
-        @test occursin("reducing the fill from ``0.90``–``1.06`` to ``0.70``–``0.82``", cmp_flat)
-        @test !occursin("reducing the fill from ``0.93``–``0.94`` to ``0.70``", cmp_flat)
+        @test occursin("reducing the fill from ``0.90``–``1.06`` to ``0.70``–``0.82``",
+            oq_flat)
+        @test !occursin("reducing the fill from ``0.93``–``0.94`` to ``0.70``", oq_flat)
 
         # Timing quote attribution to scripts/projection/hole_filling.jl matches hole_filling_problem()
         prob_hf = ParticleRemapping.Projection.hole_filling_problem()
         @test prob_hf.N == 2280
-        @test occursin("scripts/projection/hole_filling.jl", comparison_txt)
+        @test occursin("scripts/projection/hole_filling.jl", open_questions_txt)
         @test check_int_captures(
-            comparison_txt,
+            open_questions_txt,
             r"scripts/projection/hole_filling\.jl`,\s*``N\s*=\s*(\d+)``",
             prob_hf.N)
-        @test occursin("`nL = 48`", comparison_txt)
-        @test !occursin("N = 244", comparison_txt)
-        @test occursin(r"50-iteration|50\s+iterations"i, comparison_txt)
-        @test occursin("0.20", comparison_txt) && occursin("0.34", comparison_txt)
-        @test occursin("0.004", comparison_txt) && occursin("0.007", comparison_txt)
+        @test occursin("`nL = 48`", open_questions_txt)
+        @test !occursin("N = 244", open_questions_txt)
+        @test occursin(r"50-iteration|50\s+iterations"i, open_questions_txt)
+        @test occursin("0.20", open_questions_txt) && occursin("0.34", open_questions_txt)
+        @test occursin("0.004", open_questions_txt) && occursin("0.007", open_questions_txt)
 
         # Long-time PIC comparison integrated without triggering 2026-12-04 regex
         @test !occursin(r"the\s+run\s+of\s+2026-12-05"i, comparison_txt)
@@ -886,6 +900,7 @@ end
         verif_refs = [m.captures[1]
                       for m in eachmatch(r"@ref\s+([a-z0-9-]+)\)", bullet_lines)]
         @test verif_refs == [
+            "verification-diagnostics",
             "projection-verification",
             "rd-verification",
             "remap-verification",
@@ -1064,6 +1079,9 @@ end
             ("standard.md", standard_txt),
             ("basic.md", basic_txt),
             ("comparison.md", comparison_txt),
+            ("comparison/previous_methods.md", previous_methods_txt),
+            ("comparison/open_questions.md", open_questions_txt),
+            ("verification/diagnostics.md", diagnostics_txt),
             ("figures.md", figures_txt)
         )
         all_pages = (pedagogical_pages..., ("verification.md", verification_txt))

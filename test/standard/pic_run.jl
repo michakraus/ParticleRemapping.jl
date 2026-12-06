@@ -1152,4 +1152,14 @@ end
           isnan(r_drop.particles_x[100, 2])
     @test all(isfinite, view(r_drop.particles_x, 1:98, 3)) &&
           all(isnan, view(r_drop.particles_x, 99:100, 3))
+
+    # ConservativeFEProjection runs cleanly in run_realistic_pic with save_particles = true
+    r_fe = ParticleRemapping.run_realistic_pic(case, :fe_projection; trigger = trig,
+        save_dt = 0.25, n_hist_x = 8, n_hist_v = 16, symp_pairs = 2,
+        save_particles = true)
+    @test r_fe.status === :success
+    @test length(r_fe.remaps) == 2
+    @test maximum(r_fe.rel_mass) < 1e-12
+    @test all(isfinite, r_fe.symp_cumulative)
+    @test size(r_fe.particles_w) == (100, length(r_fe.t))
 end
