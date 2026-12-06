@@ -887,6 +887,13 @@
     `src/standard/reference.jl`) implementing Monaghan (1985) / Cottet–Koumoutsakos (2000)
     4th-order moment-preserving grid remeshing, and synced `scripts/long_pic/io.jl` `P_scale`
     threshold to `1e-2`.
+  - Updated Tier B long-time PIC benchmarks (`scripts/long_pic/{simulate,animate,plot_summary}.jl`):
+    `TIER_B_METHODS` runs `(:none, :gauge, :sliced, :projection, :grid_m4prime, :fe_projection,
+    :moment_merge_split)` with a `600 s` default per-run solver timeout (`300 s` for Tier A),
+    Tier B overview animations (`overview.mp4` and `overview_particles.mp4`) render as a 2-row
+    by 4-column grid (row 1: `none`, `gauge`, `sliced`, `projection`; row 2: Galerkin reference,
+    `grid_m4prime`, `fe_projection`, `moment_merge_split`), and `plot_summary.jl` registers
+    `"grid_m4prime"`.
 
 ### Removed
 
