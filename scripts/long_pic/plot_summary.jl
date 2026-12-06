@@ -108,10 +108,10 @@ floor10(x::Real) = floor(log10(x))
 
 Compute positive `log10`-safe y-axis limits across `series_list` with 0.5 decades of lower
 padding below the lowest finite value so floor-clamped traces sit clearly above the bottom
-axis spine, and cap the upper limit at `ceiling` so CairoMakie `Float32` transforms cannot
-overflow. Returns `fallback` when every entry across all series is non-finite or
-non-positive. Pass `floor = nothing` to let the lower limit track the minimum positive data
-value (down to `TRACE_FLOOR`).
+axis spine, and cap the data extent at `ceiling` (with 0.5 decades of upper padding) so
+CairoMakie `Float32` transforms cannot overflow. Returns `fallback` when every entry across
+all series is non-finite or non-positive. Pass `floor = nothing` to let the lower limit
+track the minimum positive data value (down to `TRACE_FLOOR`).
 """
 function log_ylimits(series_list;
         floor::Union{Nothing, Float64} = TRACE_FLOOR,
@@ -135,7 +135,7 @@ function log_ylimits(series_list;
         end
     end
     has_finite || return fallback
-    lo_val = floor === nothing ? max(ymin, TRACE_FLOOR) : min(floor, ymin)
+    lo_val = min(floor === nothing ? max(ymin, TRACE_FLOOR) : min(floor, ymin), ceiling)
     base_exp = floor10(lo_val)
     lo_exp = base_exp - 0.5
     hi_val = min(max(ymax, 10.0^(base_exp + 2.0)), ceiling)
