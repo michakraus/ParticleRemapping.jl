@@ -1,4 +1,5 @@
 using ParticleRemapping
+using Random: Xoshiro
 using Test
 
 # The message that `f()` throws as an exception of type `T`, as `showerror` prints it.

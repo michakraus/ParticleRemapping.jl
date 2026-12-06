@@ -221,7 +221,7 @@ function _equilibrated_pinv(Seq::AbstractMatrix{T}; rtol::Real = 1e-10) where {T
         return pinv(Seq; rtol)
     catch e
         e isa LAPACKException || rethrow()
-        F = svd(Seq; alg = QRIteration())
+        F = svd(Seq; alg = LinearAlgebra.QRIteration())
         smax = maximum(F.S; init = zero(real(T)))
         thresh = rtol * smax
         invS = [si > thresh ? inv(si) : zero(real(T)) for si in F.S]
@@ -504,6 +504,7 @@ function _boxed_gauge_newton(prob::GaugeRezoningProblem{T}, τ::T, μ0::Abstract
     end
     N = length(prob.w)
     μ, α = collect(T, μ0), collect(T, α0)
+    μtry = similar(μ)
     ν = zero(T)
     iterations = _NewtonRecord[]
     record!(it, res, step, minHw, t, δ) = push!(iterations,
@@ -512,8 +513,8 @@ function _boxed_gauge_newton(prob::GaugeRezoningProblem{T}, τ::T, μ0::Abstract
     for it in 0:(maxit - 1)
         c, G = gauge_constraints(prob, μ)
         J0, gJ, H = _boxed_gauge_eval(prob, μ, α, τ, μ_min, μ_max, barrier)
-        res = maximum(abs.(c) ./ prob.scale)
-        minHw = isfinite(J0) ? minimum(H ./ prob.w) : T(-Inf)
+        res = mapreduce((ci, si) -> abs(ci) / si, max, c, prob.scale; init = zero(T))
+        minHw = isfinite(J0) ? mapreduce(/, min, H, prob.w) : T(-Inf)
         if !(minHw > zero(T))
             record!(it, res, NaN, minHw, NaN, NaN)
             return (; converged = false, μ, α, iterations)
@@ -523,14 +524,17 @@ function _boxed_gauge_newton(prob::GaugeRezoningProblem{T}, τ::T, μ0::Abstract
         if compare_solvers
             Δμ2, αn2 = gauge_newton_step(
                 H, G, gJ, c; solver = solver === :schur ? :kkt : :schur)
-            δsolve = max(maximum(abs.(Δμ .- Δμ2)), maximum(abs.(αn .- αn2)))
+            δsolve = max(
+                mapreduce((a, b) -> abs(a - b), max, Δμ, Δμ2; init = zero(T)),
+                mapreduce((a, b) -> abs(a - b), max, αn, αn2; init = zero(T)))
         end
         step = maximum(abs, Δμ)
         if res < tol && step < steptol
             record!(it, res, step, minHw, 0.0, δsolve)
             return (; converged = true, μ, α, iterations)
         end
-        ν = max(ν, T(2) * maximum(abs.(αn .* prob.scale)))
+        ν = max(ν, T(2) * mapreduce((a, s) -> abs(a * s), max, αn, prob.scale;
+            init = zero(T)))
         tmax = one(T)
         @inbounds for a in 1:N
             dμa = Δμ[a]
@@ -541,14 +545,15 @@ function _boxed_gauge_newton(prob::GaugeRezoningProblem{T}, τ::T, μ0::Abstract
             end
         end
         t = tmax
-        m0 = J0 + ν * sum(abs.(c) ./ prob.scale)
-        μtry = similar(μ)
+        m0 = J0 + ν * mapreduce((ci, si) -> abs(ci) / si, +, c, prob.scale; init = zero(T))
         while t > T(1e-10)
             @. μtry = μ + t * Δμ
             Jt = _boxed_gauge_eval(prob, μtry, α, τ, μ_min, μ_max, barrier)[1]
             if isfinite(Jt)
                 ct = gauge_constraints(prob, μtry)[1]
-                if Jt + ν * sum(abs.(ct) ./ prob.scale) <= m0
+                if Jt +
+                   ν * mapreduce((ci, si) -> abs(ci) / si, +, ct, prob.scale;
+                    init = zero(T)) <= m0
                     break
                 end
             end
@@ -645,10 +650,11 @@ function remap(method::GaugeRezoning, mk::Markers;
         if av < T(0.99) * V_box
             μ_max[a] = min(μ_up, log(V_box / max(av, T(1e-12))))
         else
-            μ_max[a] = T(0.02)
+            μ_max[a] = min(μ_up, T(0.02))
         end
         if av > T(0.98) * V_box
-            μstar[a] = max(-μ_dn + T(0.5), log(T(0.95) * V_box / av))
+            μstar[a] = clamp(log(T(0.95) * V_box / av), T(0.8) * μ_min[a], T(0.8) *
+                                                                           μ_max[a])
         else
             μstar[a] = clamp(μstar[a], T(0.8) * μ_min[a], T(0.8) * μ_max[a])
         end
@@ -758,7 +764,10 @@ function gauge_moment_project(mk_in::Markers, mk_ref::Markers, grid::PeriodicGri
     mk_in.x isa AbstractVector && mk_ref.x isa AbstractVector ||
         throw(ArgumentError("gauge_moment_project acts on 1D-1V markers"))
     Base.require_one_based_indexing(mk_in.x, mk_in.v, mk_in.w, mk_ref.x, mk_ref.v, mk_ref.w)
-    all(isfinite, mk_in.x) && all(isfinite, mk_in.v) && all(isfinite, mk_in.w) ||
+    !isempty(mk_in.w) && !isempty(mk_ref.w) ||
+        throw(ArgumentError("gauge_moment_project needs non-empty markers"))
+    all(isfinite, mk_in.x) && all(isfinite, mk_in.v) && all(isfinite, mk_in.w) &&
+    all(isfinite, mk_ref.x) && all(isfinite, mk_ref.v) && all(isfinite, mk_ref.w) ||
         throw(ArgumentError("gauge_moment_project needs finite input markers"))
     all(>(0), mk_in.w) && all(>(0), mk_ref.w) ||
         throw(ArgumentError("gauge_moment_project needs strictly positive weights"))
@@ -823,7 +832,7 @@ function gauge_moment_project(mk_in::Markers, mk_ref::Markers, grid::PeriodicGri
             c, G = _gauge_proj_cg(Wt, nodes, S, P2_2m, M0_in, M0_ref, K_in, K_ref, τn, Ng)
             J0, gJ, H = _gauge_proj_J_g_H(Wt, w0, W_min, P2_2m, αt[nc], bar_T, has_box)
             isfinite(J0) || break
-            res = maximum(abs.(c) ./ scale)
+            res = mapreduce((ci, si) -> abs(ci) / si, max, c, scale; init = zero(T))
             @inbounds for a in 1:N
                 hfloor = T(1e-4) / Wt[a]
                 H[a] < hfloor && (H[a] = hfloor)
@@ -838,12 +847,13 @@ function gauge_moment_project(mk_in::Markers, mk_ref::Markers, grid::PeriodicGri
             αn = (_equilibrated_pinv(Smat ./ d ./ d'; rtol = 1e-10) *
                   ((c .- G * (gJ ./ H)) ./ d)) ./ d
             ΔW = -(gJ .+ G' * αn) ./ H
-            step = maximum(abs.(ΔW) ./ Wt)
+            step = mapreduce((dw, w) -> abs(dw) / w, max, ΔW, Wt; init = zero(T))
             if res < tol && step < steptol
                 ok = true
                 break
             end
-            ν = max(ν, T(2) * maximum(abs.(αn .* scale)))
+            ν = max(ν, T(2) * mapreduce((a, s) -> abs(a * s), max, αn, scale;
+                init = zero(T)))
             tmax = one(T)
             @inbounds for a in 1:N
                 dWa = ΔW[a]
@@ -852,14 +862,16 @@ function gauge_moment_project(mk_in::Markers, mk_ref::Markers, grid::PeriodicGri
                 end
             end
             t = tmax
-            m0 = J0 + ν * sum(abs.(c) ./ scale)
+            m0 = J0 + ν * mapreduce((ci, si) -> abs(ci) / si, +, c, scale; init = zero(T))
             while t > T(1e-10)
                 @. Wtry = Wt + t * ΔW
                 Jt = _gauge_proj_J_g_H(Wtry, w0, W_min, P2_2m, αt[nc], bar_T, has_box)[1]
                 if isfinite(Jt)
                     ct = _gauge_proj_cg(
                         Wtry, nodes, S, P2_2m, M0_in, M0_ref, K_in, K_ref, τn, Ng)[1]
-                    if Jt + ν * sum(abs.(ct) ./ scale) <= m0
+                    if Jt +
+                       ν * mapreduce((ci, si) -> abs(ci) / si, +, ct, scale;
+                        init = zero(T)) <= m0
                         break
                     end
                 end

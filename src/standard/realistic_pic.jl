@@ -604,6 +604,7 @@ function _open_loop_canonical_map(
 end
 
 function _open_loop_canonical_map(gp::GaugeProjectedRemap, before::Markers, result)
+    iszero(result.info.scale_θ) && return z -> copy(z)
     _open_loop_canonical_map(gp.method, before,
         RemapResult(result.markers, result.info.inner))
 end

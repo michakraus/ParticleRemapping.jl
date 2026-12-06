@@ -6,7 +6,7 @@
     KickDriftRemap(; variant = :weight_dependent, L = 2π, V = 4, nξ = 32, nv = 40, nw = 16,
         stages = 2, projection = HatProjection(32, 33), moser_steps = 40, β = 1e-3, maxit = 40,
         density = nothing, charge = nothing, solver = :gauss_newton, seed = nothing,
-        target_exponent = 0, moser_floor = 0, clamp_box = false)
+        target_exponent = 0, moser_floor = 0, clamp_box = false, energy_weight = 0)
 
 The Hamiltonian particle projection with the kick–drift map of [`KickDriftParametrisation`](@ref)
 (`variant`, `nξ`, `nv`, `nw`, `stages`). The target points come from the density-interpolation
@@ -14,8 +14,9 @@ flow on the hats `projection` with `moser_steps` Runge–Kutta steps, to the tar
 `g ∝ f_h^a` with `a = target_exponent` of [`projection_targets`](@ref): `a = 0`, the default, is
 the equidistribution on the box. `target_exponent` is stored in the float type of `L`; a value
 that is negative or not finite, before or after that conversion, or positive and rounded to 0 by
-it, throws an `ArgumentError`. `moser_floor` (finite and non-negative, stored in the float type of
-`L`) and `clamp_box` are forwarded to [`projection_targets`](@ref). The target weights come from the
+it, throws an `ArgumentError`. `moser_floor` (finite and non-negative, stored in the float type of `L`), `clamp_box`, and the
+kinetic-energy penalty weight `energy_weight` (finite and non-negative, forwarded to
+[`fit_remap_parameters`](@ref)) control target construction and energy conservation. The target weights come from the
 lumped projection `f_h` (`density = nothing`) or from `density(xs, vs)`; the fit is
 [`fit_remap_parameters`](@ref) with the regularisation `β`, at most `maxit` iterations and the
 `solver` (`:gauss_newton`, the one solver). It starts at `θ = 0` for `seed = nothing`,
@@ -110,7 +111,8 @@ end
     NonSeparableRemap(; L = 2π, V = 4, nξ = 16, nv = 17, nℓ = 6, stages = 2, weighted = true,
         iteration_limit = 50, projection = HatProjection(32, 33), moser_steps = 40, β = 1e-3,
         maxit = 40, density = nothing, charge = nothing, solver = :gauss_newton,
-        seed = nothing, target_exponent = 0, moser_floor = 0, clamp_box = false)
+        seed = nothing, target_exponent = 0, moser_floor = 0, clamp_box = false,
+        energy_weight = 0)
 
 The Hamiltonian particle projection with the non-separable implicit-midpoint stages of
 [`NonSeparableParametrisation`](@ref) (`nξ`, `nv`, `nℓ`, `stages`, `weighted`,

@@ -95,14 +95,15 @@ function fit_remap_parameters(
         all(isfinite, θ0) || throw(ArgumentError("θ0 must be finite"))
     end
     use_K = energy_weight > 0
-    K0 = max(sum(abs2.(p) ./ (2 * m .* w)), float(eltype(p))(1e-16))
+    K0 = max(mapreduce((pk, wk) -> abs2(pk) / (2 * m * wk), +, p, w),
+        float(eltype(p))(1e-16))
     sK = sqrt(float(energy_weight))
     function residual(θ)
         X, P = remap_stages(par, θ, x, p, w; m)
         r0 = vcat((X .- xt) ./ ℓx, (P ./ (m .* wt) .- vt) ./ ℓv)
         use_K || return r0
-        Kθ = sum(abs2.(P) ./ (2 * m .* wt))
-        vcat(r0, [sK * (Kθ - K0) / K0])
+        Kθ = mapreduce((Pk, wk) -> abs2(Pk) / (2 * m * wk), +, P, wt)
+        vcat(r0, sK * (Kθ - K0) / K0)
     end
     θ = zeros(n)
     obj(θ, r) = 0.5 * dot(r, r) + 0.5β * dot(θ, θ)

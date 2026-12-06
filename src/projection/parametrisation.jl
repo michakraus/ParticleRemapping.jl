@@ -330,10 +330,11 @@ remap_parameter_count(par::NonSeparableParametrisation) = par.stages * _stage_co
 
 # (∂_v φ, ∂_ξ φ) for the coefficients λ of one stage, without heap allocations.
 function _φslopes(par::NonSeparableParametrisation, λ, ξ, v, ℓ, m)
-    T = promote_type(eltype(λ), typeof(ξ), typeof(v), typeof(ℓ), typeof(m))
+    Bξ, Bv, Bℓ = par.Bξ, par.Bv, par.Bℓ
+    T = promote_type(eltype(λ), typeof(ξ), typeof(v), typeof(ℓ), typeof(m),
+        typeof(Bξ.h), typeof(Bv.h), typeof(Bℓ.h))
     a = zero(T)
     b = zero(T)
-    Bξ, Bv, Bℓ = par.Bξ, par.Bv, par.Bℓ
     nξ, nv, nℓ = Bξ.n, Bv.n, Bℓ.n
     Base.require_one_based_indexing(λ)
     length(λ) >= nξ * nv * nℓ || throw(DimensionMismatch(
@@ -386,11 +387,12 @@ end
 
 # Analytic 2×2 Jacobian of (∂_v φ, ∂_ξ φ) with respect to (ξ, v) at (ξ, v, ℓ), zero allocations.
 function _φhessian(par::NonSeparableParametrisation, λ, ξ, v, ℓ, m)
-    T = promote_type(eltype(λ), typeof(ξ), typeof(v), typeof(ℓ), typeof(m))
+    Bξ, Bv, Bℓ = par.Bξ, par.Bv, par.Bℓ
+    T = promote_type(eltype(λ), typeof(ξ), typeof(v), typeof(ℓ), typeof(m),
+        typeof(Bξ.h), typeof(Bv.h), typeof(Bℓ.h))
     H11 = zero(T)
     H12 = zero(T)
     H21 = zero(T)
-    Bξ, Bv, Bℓ = par.Bξ, par.Bv, par.Bℓ
     nξ, nv, nℓ = Bξ.n, Bv.n, Bℓ.n
     Base.require_one_based_indexing(λ)
     length(λ) >= nξ * nv * nℓ || throw(DimensionMismatch(
@@ -499,7 +501,7 @@ function nonseparable_map(par::NonSeparableParametrisation, θ, x, p, w; m = 1,
             v0, v1 = vec(P) ./ (m .* w), vec(P1) ./ (m .* w)
             dξn, dvn = similar(dξ), similar(dv)
             rhsξ, rhsv = zeros(nθ), zeros(nθ)
-            T11 = T12 = T21 = T22 = 0.0
+            T11 = T12 = T21 = T22 = zero(eltype(dξ))
             AiS11 = Vector{Float64}(undef, Nm)
             AiS12 = Vector{Float64}(undef, Nm)
             AiS21 = Vector{Float64}(undef, Nm)

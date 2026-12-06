@@ -29,7 +29,9 @@ end
 
 """
     sliced_lift_plan(x, v, p; m, w_ref, Lx, Vmax, B_v, B_x, β_mean_q = 0.60, β_intra_q = 0.72,
-                     ε_q = 0.4, β_mean_p = 0.60, β_intra_p = 0.72, ε_p) -> SlicedLiftPlan
+                     ε_q = 0.4, β_mean_p = 0.60, β_intra_p = 0.72, ε_p,
+                     state_anchors = false, quantile_momentum_targets = false,
+                     ε_p_spacings = 2.0) -> SlicedLiftPlan
 
 The plan of the sliced lifts for markers with positions `x`, velocities `v` and momenta `p`:
 
@@ -43,6 +45,9 @@ The plan of the sliced lifts for markers with positions `x`, velocities `v` and 
 
 The slices and anchors are piecewise constant functions of the state: the composed map is smooth
 and symplectic where they do not change, and they change where two markers swap their order.
+With `state_anchors = true`, each marker's own input momentum `p` and lifted position `q̃` serve as
+its anchors instead of slice centres. With `quantile_momentum_targets = true`, `taus_p` uses
+empirical quantiles of `p̃` and sets the mollifier width to `ε_p_spacings` empirical spacings.
 """
 function sliced_lift_plan(x::AbstractVector, v::AbstractVector, p::AbstractVector; m::Real,
         w_ref::Real, Lx::Real, Vmax::Real, B_v::Integer, B_x::Integer, β_mean_q::Real = 0.60,
@@ -105,14 +110,16 @@ end
     SlicedQuantileRemap(; Lx = π, Vmax = 2.25, B_v = 15, B_x = 90, β_mean_q = 0.75,
                         β_intra_q = 0.78, ε_q_spacings = 2.0, β_mean_p = 0.78, β_intra_p = 0.80,
                         ε_p_spacings = 2.0, hx = 0.45, hv = 0.35, ratio_floor = 0.08,
-                        iterations = 3)
+                        iterations = 3, state_anchors = false,
+                        quantile_momentum_targets = false)
 
 The sliced symplectic redistribution `R = F ∘ T_μ ∘ Ψ_p ∘ Ψ_q` on the box
 `[−Lx, Lx) × [−Vmax, Vmax]` (periodic in `x`), with the parameters of the long-time experiment:
 
 - `Ψ_q`, `Ψ_p`: the lifts of [`sliced_lift_plan`](@ref) with `B_v` velocity and `B_x` position
   slices; the mollifier widths are `ε_q_spacings` target spacings `2Lx / n_v` and `ε_p_spacings`
-  spacings `2Lp / n_x`, with `Lp` the largest momentum target;
+  spacings `2Lp / n_x`, with `Lp` the largest momentum target (`state_anchors` and
+  `quantile_momentum_targets` are forwarded to [`sliced_lift_plan`](@ref));
 - `T_μ`: the [`canonical_weight_squeeze`](@ref) with the [`squeeze_multipliers`](@ref) (kernel
   widths `hx`, `hv`, floor `ratio_floor`, `iterations` predictor–corrector passes);
 - `F`: the weights `w̄ = w_ref μ` and velocities `v̄ = p̄ / (m w̄)`.

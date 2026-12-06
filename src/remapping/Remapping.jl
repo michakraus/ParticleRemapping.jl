@@ -13,7 +13,7 @@ using ..ParticleRemapping: ParticleRemapping, AbstractRemap, Markers, PeriodicGr
                            interpolate_stages, kinetic_energy, momentum, pullback_residual,
                            shape
 import ..ParticleRemapping: remap, remap_frames, remap_states
-using LinearAlgebra: Diagonal, LAPACKException, QRIteration, norm, pinv, svd
+using LinearAlgebra: LinearAlgebra, Diagonal, LAPACKException, norm, pinv, svd
 using Random: Xoshiro
 using SparseArrays: dropzeros!, sparse, spdiagm, spzeros
 
