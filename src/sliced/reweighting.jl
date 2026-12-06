@@ -48,7 +48,44 @@ function kernel_density_ratio(
     inv_hx2 = 1.0 / hx^2
     inv_hv2 = 1.0 / hv^2
     T = promote_type(eltype(xe), eltype(ve), eltype(x), eltype(v), eltype(w), Float64)
-    r = Vector{T}(undef, size(Xe, 2))
+    Ne = size(Xe, 2)
+    N = size(X, 2)
+    r = Vector{T}(undef, Ne)
+    if size(Xe, 1) == 1 && size(Ve, 1) == 1
+        # 1D fast path: cos((a - b) / s) = cos(a/s)*cos(b/s) + sin(a/s)*sin(b/s) avoids O(N^2) cos calls.
+        inv_s = one(T) / T(s)
+        cx_fac = T(s)^2 * T(inv_hx2)
+        half_iv = T(0.5) * T(inv_hv2)
+        ce = Vector{T}(undef, Ne)
+        se = Vector{T}(undef, Ne)
+        @inbounds for a in 1:Ne
+            se[a], ce[a] = sincos(T(Xe[1, a]) * inv_s)
+        end
+        cx = Vector{T}(undef, N)
+        sx = Vector{T}(undef, N)
+        @inbounds for c in 1:N
+            sx[c], cx[c] = sincos(T(X[1, c]) * inv_s)
+        end
+        @inbounds for a in 1:Ne
+            cea = ce[a]
+            sea = se[a]
+            vea = T(Ve[1, a])
+            fn = zero(T)
+            for c in 1:N
+                dv = vea - T(V[1, c])
+                d2x = max(zero(T), one(T) - (cea * cx[c] + sea * sx[c]))
+                fn += T(w[c]) * exp(-(cx_fac * d2x + half_iv * dv * dv))
+            end
+            rd = zero(T)
+            for c in 1:Ne
+                dv = vea - T(Ve[1, c])
+                d2x = max(zero(T), one(T) - (cea * ce[c] + sea * se[c]))
+                rd += exp(-(cx_fac * d2x + half_iv * dv * dv))
+            end
+            r[a] = fn / rd
+        end
+        return r
+    end
     for a in axes(Xe, 2)
         fn = zero(T)
         rd = zero(T)

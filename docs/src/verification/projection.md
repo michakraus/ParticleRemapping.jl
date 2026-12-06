@@ -215,7 +215,6 @@ indexes the chapter-level audit IDs `K10`–`K45` (and later implementation/fram
 | `K17` | `upstream` | `scripts/projection/hole_filling.jl` | Mirror-symmetric saddle at ``x_h = \pi`` either escapes (`MAXITERS`) or terminates stationary (`SUCCESS` / `LINESEARCH_FAILED`) depending on rounding across runs and builds. |
 | `K18` | `defect` | `src/projection/remap.jl:148` | Near-underflow positive target weights pass positivity check, overflow fit residuals to `Inf`, and produce `NaN` weights on the next remap. |
 | `K19` | `missing test` | `scripts/standard/standard_experiments.jl` | Positive-density standard remap histories are checked in the 15-minute script rather than `test/standard.jl`. |
-| `K20` | `defect` | `src/projection/parametrisation.jl:107` | `kick_drift_map` infers `Tuple{Any, Any}` due to runtime `variant::Symbol` dispatch in `_stage_functions`. |
 | `K21` | `defect` | `src/projection/remap.jl:161` | Uniform-target remap of `clustered_example` amplifies tail momentum residuals via ``w^* \sim 3 \cdot 10^{-6}``, sending ~1/3 of markers outside ``[-V, V]``. |
 | `K39` | `found late` | `src/projection/targets.jl` | Very large `target_exponent` values (e.g. `10`) push targets far outside ``[-V, V]`` with zero weight. |
 | `K40` | `found late` | `src/projection/targets.jl` | Negative marker weights with `target_exponent > 0` throw raw `^` `DomainError` or target-node `ArgumentError` without naming marker weights. |

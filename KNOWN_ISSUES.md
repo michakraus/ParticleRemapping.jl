@@ -365,26 +365,6 @@
 - **kind:** missing test
 - **found:** 2026-11-26
 
-### K20 · The kick–drift map does not infer its return type
-
-- **location:** `src/projection/parametrisation.jl:107`
-- **problem:** `kick_drift_map`, and so `remap_stages` of a `KickDriftParametrisation`, infers
-  `Tuple{Any, Any}`, so the fields `F0` and `F` of `fit_remap_parameters` with a
-  `KickDriftParametrisation` infer `Any`; with a `NonSeparableParametrisation` every field is
-  concrete. No test measures what this costs.
-- **evidence:** `Base.return_types` with `Vector{Float64}` arguments, Julia 1.13.4:
-  ```
-  KickDriftParametrisation remap_stages: Any[Tuple{Any, Any}]
-  KickDriftParametrisation fit_remap_parameters: Any[NamedTuple{(:θ, :F0, :F, :iterations, :status), <:Tuple{Vector{Float64}, Any, Any, Int64, GeometricSolvers.SolverStatus{Float64}}}]
-  NonSeparableParametrisation remap_stages: Any[Tuple{Vector{Float64}, Vector{Float64}}]
-  NonSeparableParametrisation fit_remap_parameters: Any[@NamedTuple{θ::Vector{Float64}, F0::Float64, F::Float64, iterations::Int64, status::GeometricSolvers.SolverStatus{Float64}}]
-  ```
-  The cause is `_stage_functions` (`src/projection/parametrisation.jl:84`): it picks the closures
-  `gκ` and `gη` by the runtime field `variant::Symbol` (`:40`), so `Base.return_types` gives each
-  of them as a `Union` of three closure types.
-- **kind:** defect
-- **found:** 2026-11-26
-
 ### K21 · The remap of the clustered example sends its velocity tails far outside the box
 
 - **location:** `src/projection/remap.jl:161`
@@ -577,16 +557,6 @@
   from their anchors.
 - **evidence:** `test/sliced/experiments_long_time.jl`; the variants table of the sliced
   experiments in the manual.
-- **kind:** found late
-- **found:** 2026-11-20
-
-### K7 · Each sliced lift solves a dense `N × N` system
-
-- **location:** `src/sliced/lift.jl`
-- **problem:** Each lift assembles the dense Hessian and solves with an LU factorisation,
-  `O(N³)`; the Hessian is block diagonal plus a rank-one term, so a block solve with the
-  Sherman–Morrison formula would cost `O(Σ n_b³)`.
-- **evidence:** the section *Cost* of the sliced algorithm in the manual.
 - **kind:** found late
 - **found:** 2026-11-20
 

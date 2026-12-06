@@ -142,6 +142,9 @@ function parse_simulate_args(args)
     nx_arg = nothing
     nv_ref_arg = nothing
     R_arg = nothing
+    symp_pairs_arg = nothing
+    symp_every_arg = nothing
+    track_cumulative_symp = true
     smoke = false
     save_particles = true
 
@@ -161,10 +164,14 @@ function parse_simulate_args(args)
             save_particles = false
             i += 1
             continue
+        elseif flag == "--no-cum-symp"
+            track_cumulative_symp = false
+            i += 1
+            continue
         end
         if flag in ("--case", "--tier", "--trigger", "--methods", "--reference",
             "--runs-dir", "--wall-limit", "--tfinal", "--dt", "--save-dt",
-            "--nx", "--nv-ref", "--R")
+            "--nx", "--nv-ref", "--R", "--symp-pairs", "--symp-every")
             i < nargs || throw(ArgumentError("$flag requires a value"))
             val = String(args[i + 1])
             if flag == "--case"
@@ -198,6 +205,10 @@ function parse_simulate_args(args)
                 nv_ref_arg = _parse_min_int(flag, val, 8)
             elseif flag == "--R"
                 R_arg = _parse_min_int(flag, val, 1)
+            elseif flag == "--symp-pairs"
+                symp_pairs_arg = _parse_min_int(flag, val, 1)
+            elseif flag == "--symp-every"
+                symp_every_arg = _parse_min_int(flag, val, 0)
             end
             i += 2
         else
@@ -241,12 +252,14 @@ function parse_simulate_args(args)
     nx = nx_arg === nothing ? (smoke ? 8 : 64) : nx_arg
     nv_ref = nv_ref_arg === nothing ? (smoke ? 32 : 256) : nv_ref_arg
     R = R_arg === nothing ? (smoke ? 10 : 20) : R_arg
+    symp_pairs = symp_pairs_arg === nothing ? 2 : symp_pairs_arg
+    symp_every = symp_every_arg === nothing ? 1 : symp_every_arg
     n_hist_x = smoke ? 16 : 64
     n_hist_v = smoke ? 32 : 128
 
     (; cases, tiers, triggers, methods = methods_override, reference, runs_dir,
-        wall_limit, tfinal, dt, save_dt, nx, nv_ref, R, n_hist_x, n_hist_v, smoke,
-        save_particles)
+        wall_limit, tfinal, dt, save_dt, nx, nv_ref, R, symp_pairs, symp_every,
+        track_cumulative_symp, n_hist_x, n_hist_v, smoke, save_particles)
 end
 
 function _exception_failure_result(case::ParticleRemapping.RealisticPICCase,
@@ -344,6 +357,8 @@ function run_simulation_plan(opts; io::IO = stdout)
                             trigger, save_dt = opts.save_dt,
                             wall_time_limit = opts.wall_limit,
                             n_hist_x = opts.n_hist_x, n_hist_v = opts.n_hist_v,
+                            symp_pairs = opts.symp_pairs, symp_every = opts.symp_every,
+                            track_cumulative_symp = opts.track_cumulative_symp,
                             save_particles = opts.save_particles)
                     catch e
                         e isa InterruptException && rethrow()

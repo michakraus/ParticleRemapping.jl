@@ -86,6 +86,25 @@ end
         @test history[end] == (X, P)
     end
 
+    @testset "kick–drift concrete inference (K20) and analytic sensitivities" begin
+        for variant in (:weight_dependent, :control_A, :control_B)
+            par = kd[variant]
+            θ = 0.03 .* randn(Xoshiro(101), remap_parameter_count(par))
+            @inferred kick_drift_map(par, θ, x, p, w; m)
+            @inferred remap_stages(par, θ, x, p, w; m)
+            wt = w .* (0.8 .+ 0.4 .* rand(Xoshiro(102), N))
+            ℓx, ℓv = prob.L / 12, 2prob.V / 12
+            res(θv) = begin
+                X, P = remap_stages(par, θv, x, p, w; m)
+                vcat((X .- x) ./ ℓx, (P ./ (m .* wt) .- prob.v0) ./ ℓv)
+            end
+            J_fd = ForwardDiff.jacobian(res, θ)
+            J_an = ParticleRemapping.Projection._residual_jacobian(
+                par, res, θ, x, p, w, wt, m, ℓx, ℓv)
+            @test isapprox(J_an, J_fd; atol = 1e-11, rtol = 1e-11)
+        end
+    end
+
     @testset "non-separable sensitivities" begin
         θ = 0.02 .* randn(remap_parameter_count(ns))
         r = nonseparable_map(ns, θ, x, p, w; m, sensitivities = true)

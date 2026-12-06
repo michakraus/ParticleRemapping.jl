@@ -25,6 +25,18 @@ function dbspline3(t)
 end
 
 """
+    d2bspline3(t)
+
+The second derivative of [`bspline3`](@ref).
+"""
+function d2bspline3(t)
+    a = abs(t)
+    a < 1 && return -2 + 3a
+    a < 2 && return 2 - a
+    zero(t)
+end
+
+"""
     UniformBasis(s0, h, n, periodic)
 
 `n` cubic B-splines `B_j(s) = bspline3((s − s0)/h − (j − 1))`, centred at `s0 + (j − 1) h`,
@@ -62,6 +74,24 @@ function eachnonzero(f, b::UniformBasis, s)
             jj = j + 1
         end
         f(jj, bspline3(τ), dbspline3(τ) / b.h)
+    end
+    nothing
+end
+
+function _eachnonzero2(f, b::UniformBasis, s)
+    t = (s - b.s0) / b.h
+    j0 = floor(Int, ForwardDiff.value(t))
+    invh = inv(b.h)
+    invh2 = invh * invh
+    for j in (j0 - 1):(j0 + 2)
+        τ = t - j
+        if b.periodic
+            jj = mod(j, b.n) + 1
+        else
+            (0 <= j < b.n) || continue
+            jj = j + 1
+        end
+        f(jj, bspline3(τ), dbspline3(τ) * invh, d2bspline3(τ) * invh2)
     end
     nothing
 end

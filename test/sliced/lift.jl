@@ -92,3 +92,23 @@ end
     end
     @test maximum(abs, ũ - mutant) > 1e-3
 end
+
+@testset "block-diagonal Sherman–Morrison lift matches dense Hessian (Float64 and Float32)" begin
+    for T in (Float64, Float32)
+        uT = T.(u)
+        vT = T.(v)
+        ancT = T.(anchors)
+        tausT = [T.(t) for t in taus]
+        for (βm, βi) in ((0.55, 0.72), (0.8, 0.6))
+            ũ_fast, ṽ_fast = split_quantile_ot_lift(uT, vT, bins, tausT;
+                anchors = ancT, β_mean = T(βm), β_intra = T(βi), ε = T(0.4))
+            ũ_ref, H_ref = ParticleRemapping.SlicedRedistribution._gradient_hessian(
+                T, uT, bins, tausT, T(βm), T(βi), T(0.4))
+            ṽ_ref = (H_ref \ (vT .- ancT)) .+ ancT
+            tol = T === Float64 ? 1e-13 : 1e-5
+            @test eltype(ũ_fast) === T && eltype(ṽ_fast) === T
+            @test isapprox(ũ_fast, ũ_ref; atol = tol, rtol = tol)
+            @test isapprox(ṽ_fast, ṽ_ref; atol = tol, rtol = tol)
+        end
+    end
+end
