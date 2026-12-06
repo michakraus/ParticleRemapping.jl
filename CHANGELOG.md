@@ -384,6 +384,10 @@
     diagnostics), and documented `ConservativeFEProjection` in `docs/src/library.md`. Tests:
     `test/standard/reference.jl`, `test/standard/pic.jl`, `test/standard/pic_run.jl`,
     `test/verification/closing_docs.jl`, `test/verification/notes_sync.jl`.
+- Overview animations (`scripts/long_pic/animate.jl`) now plot relative mass error
+  (`|ΔM / M₀|`) and relative momentum error (`|ΔP / P_scale|`) alongside relative energy error
+  and cumulative symplectic defect in every diagnostic cell, with matching horizontal legend
+  entries, shared log-axis limits, and early-termination markers.
 
 ### Fixed
 
