@@ -4,7 +4,8 @@
 #     julia --startup-file=no --project=scripts scripts/long_pic/animate.jl \
 #         --case two_stream [--tier A|B|all] [--trigger fixed|adaptive|both] \
 #         [--runs-dir DIR] [--results-dir DIR] [--fps 12] \
-#         [--methods csv] [--no-single] [--no-overview]
+#         [--mode projection|particles|both] [--methods csv] \
+#         [--no-single] [--no-overview]
 
 using CairoMakie
 using CairoMakie: RGBf
@@ -22,6 +23,7 @@ const ALL_REALISTIC_CASES = (
     "two_stream", "bump_on_tail", "linear_landau", "nonlinear_landau")
 const VALID_TIERS = ("A", "B")
 const VALID_TRIGGERS = ("fixed", "adaptive")
+const VALID_ANIMATE_MODES = ("projection", "particles", "both")
 const DEFAULT_PIC_METHOD_ORDER = (
     "none", "gauge", "sliced", "projection", "projection_charge",
     "nonseparable", "nonseparable_charge", "grid_lumped", "moment_merge_split")
@@ -78,14 +80,18 @@ function clamp_error_trace(vals::AbstractVector{<:Real}; floor::Float64 = TRACE_
     out
 end
 
-"""
-    log_ylimits(series_list; floor = TRACE_FLOOR, fallback = (TRACE_FLOOR, 1.0)) -> Tuple{Float64, Float64}
+floor10(x::Real) = floor(log10(x))
 
-Compute positive `log10`-safe y-axis limits across `series_list`. Returns `fallback` when
-every entry across all series is non-finite or non-positive.
+"""
+    log_ylimits(series_list; floor = TRACE_FLOOR, fallback = (10.0^(floor10(TRACE_FLOOR) - 0.5), 1.0)) -> Tuple{Float64, Float64}
+
+Compute positive `log10`-safe y-axis limits across `series_list` with 0.5 decades of lower
+padding below the lowest finite value so floor-clamped traces sit clearly above the bottom
+axis spine. Returns `fallback` when every entry across all series is non-finite or
+non-positive.
 """
 function log_ylimits(series_list; floor::Float64 = TRACE_FLOOR,
-        fallback::Tuple{Float64, Float64} = (TRACE_FLOOR, 1.0))
+        fallback::Tuple{Float64, Float64} = (10.0^(floor10(TRACE_FLOOR) - 0.5), 1.0))
     has_finite = false
     ymin = Inf
     ymax = -Inf
@@ -104,12 +110,12 @@ function log_ylimits(series_list; floor::Float64 = TRACE_FLOOR,
         end
     end
     has_finite || return fallback
-    lo_exp = floor10(min(floor, ymin))
-    hi_exp = ceil(log10(max(ymax, 10.0^(lo_exp + 2.0)))) + 0.5
+    lo_val = min(floor, ymin)
+    base_exp = floor10(lo_val)
+    lo_exp = base_exp - 0.5
+    hi_exp = ceil(log10(max(ymax, 10.0^(base_exp + 2.0)))) + 0.5
     (10.0^lo_exp, 10.0^hi_exp)
 end
-
-floor10(x::Real) = floor(log10(x))
 
 function _format_pow10(e::Int)
     rich("10", superscript(replace(string(e), "-" => "−")))
@@ -165,6 +171,75 @@ function phase_space_slice(run, k::Int)
         Fp = vcat(F, F[1:1, :])
         return xs, v_base, Fp
     end
+end
+
+"""
+    has_particle_data(run) -> Bool
+
+Return `true` when `run` carries non-empty per-frame particle trajectories
+`(particles_x, particles_v, particles_w)`.
+"""
+function has_particle_data(run)
+    if hasproperty(run, :has_particles) && !Bool(run.has_particles)
+        return false
+    end
+    hasproperty(run, :particles_x) && hasproperty(run, :particles_v) &&
+        hasproperty(run, :particles_w) &&
+        run.particles_x !== nothing && !isempty(run.particles_x) &&
+        run.particles_v !== nothing && !isempty(run.particles_v) &&
+        run.particles_w !== nothing && !isempty(run.particles_w)
+end
+
+"""
+    particle_density_color(run, k::Int) -> Tuple{Vector{Float32}, Vector{Float32}, Vector{Float32}}
+
+Extract finite `(x, v, f)` vectors for frame `k` of a PIC run with stored particle
+trajectories, where `f_a = w_a * N / (2 * L * V)` shares phase-space density units `[0, fmax]`
+with `f(x, v)`.
+"""
+function particle_density_color(run, k::Int)
+    n_part, nf = size(run.particles_x)
+    if n_part == 0 || nf == 0
+        return (Float32[], Float32[], Float32[])
+    end
+    idx = clamp(k, 1, nf)
+    n_active = 0
+    @inbounds for a in 1:n_part
+        if isfinite(run.particles_x[a, idx]) && isfinite(run.particles_v[a, idx]) &&
+           isfinite(run.particles_w[a, idx])
+            n_active += 1
+        end
+    end
+    n_active == 0 && return (Float32[], Float32[], Float32[])
+    scale = Float32(n_active) / Float32(2.0 * run.L * run.V)
+    xs = Float32[]
+    vs = Float32[]
+    fs = Float32[]
+    sizehint!(xs, n_active)
+    sizehint!(vs, n_active)
+    sizehint!(fs, n_active)
+    @inbounds for a in 1:n_part
+        xa = run.particles_x[a, idx]
+        va = run.particles_v[a, idx]
+        wa = run.particles_w[a, idx]
+        fa = wa * scale
+        if isfinite(xa) && isfinite(va) && isfinite(fa)
+            push!(xs, xa)
+            push!(vs, va)
+            push!(fs, fa)
+        end
+    end
+    (xs, vs, fs)
+end
+
+function _last_finite_point(t::AbstractVector{<:Real}, y::AbstractVector{<:Real})
+    n = min(length(t), length(y))
+    for i in n:-1:1
+        if isfinite(t[i]) && isfinite(y[i])
+            return (Float64(t[i]), Float64(y[i]))
+        end
+    end
+    nothing
 end
 
 function compute_shared_fmax(runs)
@@ -226,27 +301,7 @@ function _format_single_title(run, k::Int)
     end
 end
 
-"""
-    render_single_animation(run, outpath; fmax, fps = 12) -> String
-
-Render a three-panel MP4 animation for a single PIC or continuum run:
-- Top row: phase-space heatmap `f(x, v, t)` on `[NEGATIVE_CLIP_EPS, fmax]` (`:viridis` with
-  crimson `lowclip`).
-- Bottom-left: `log10` relative mass, momentum, and energy errors with remap ticks and a
-  moving time cursor.
-- Bottom-right: `log10` cumulative composite symplecticity defect and per-remap open-loop
-  and closed-loop markers with a moving time cursor.
-"""
-function render_single_animation(run, outpath::AbstractString;
-        fmax::Float64, fps::Int = 12)
-    fps >= 1 || throw(ArgumentError("fps must be >= 1, got $fps"))
-    mkpath(dirname(abspath(outpath)))
-
-    nf = length(run.t)
-    nframes_rec = max(1, nf)
-    t_vals = nf == 0 ? [0.0] : run.t
-    t_end = max(isempty(run.t) ? run.tfinal : run.t[end], 1e-6)
-
+function _populate_single_diagnostics!(gl, run, t_end::Float64, t_obs)
     rel_M = clamp_error_trace(run.rel_mass)
     rel_P = clamp_error_trace(run.rel_momentum)
     rel_E = clamp_error_trace(run.rel_energy)
@@ -256,38 +311,6 @@ function render_single_animation(run, outpath::AbstractString;
     symp_open = clamp_error_trace(run.symp_open_loop)
     symp_closed = clamp_error_trace(run.symp_closed_loop)
     yl_symp = log_ylimits((symp_cum, symp_open, symp_closed))
-
-    xs_plot, vs_plot, _ = phase_space_slice(run, 1)
-    frame_idx = Observable(1)
-    f_obs = @lift(phase_space_slice(run, $frame_idx)[3])
-    t_obs = @lift(t_vals[clamp($frame_idx, 1, length(t_vals))])
-    title_obs = @lift(_format_single_title(run, $frame_idx))
-
-    fig = Figure(size = (1160, 840), fontsize = 13)
-    gl = fig[1, 1] = GridLayout()
-
-    ax_ps = Axis(gl[1, 1:2];
-        xlabel = "x",
-        ylabel = "v",
-        title = title_obs,
-        limits = ((0.0, run.L), (-run.V, run.V)))
-    hm = heatmap!(ax_ps, xs_plot, vs_plot, f_obs;
-        colorrange = (NEGATIVE_CLIP_EPS, fmax),
-        colormap = :viridis,
-        lowclip = NEGATIVE_CLIP_COLOR)
-    Colorbar(gl[1, 3], hm; label = "f(x, v)   [red: f < 0]")
-
-    badge = status_badge(run)
-    if !isempty(badge)
-        badge_visible = @lift(nf == 0 || $frame_idx >= nf)
-        text!(ax_ps, 0.98 * run.L, 0.88 * run.V;
-            text = badge,
-            align = (:right, :top),
-            color = :crimson,
-            font = :bold,
-            fontsize = 14,
-            visible = badge_visible)
-    end
 
     ax_mpe = Axis(gl[2, 1];
         xlabel = "t",
@@ -323,23 +346,172 @@ function render_single_animation(run, outpath::AbstractString;
         yscale = log10,
         limits = ((0.0, t_end), yl_symp),
         yticks = safe_ticks_log(yl_symp[1], yl_symp[2]))
+    hlines!(ax_symp, [TRACE_FLOOR];
+        color = (:gray65, 0.55), linestyle = :dot, linewidth = 0.9)
     p_sc = _plot_safe_trace!(ax_symp, run.t, symp_cum;
         label = "Cumulative composite", color = :teal, linewidth = 2)
     p_so = _plot_safe_scatter!(ax_symp, run.remap_times, symp_open;
-        label = "Open-loop (per remap)", color = :darkorange,
-        marker = :circle, markersize = 7)
+        label = "Open-loop (per remap)", color = (:white, 0.0),
+        strokecolor = :darkorange, strokewidth = 1.8,
+        marker = :circle, markersize = 9)
     p_scl = _plot_safe_scatter!(ax_symp, run.remap_times, symp_closed;
         label = "Closed-loop (per remap)", color = :purple,
-        marker = :diamond, markersize = 7)
+        marker = :diamond, markersize = 6)
     vlines!(ax_symp, t_obs; color = (:black, 0.65), linestyle = :dot, linewidth = 1.5)
-    if any(!isnothing, (p_sc, p_so, p_scl))
-        axislegend(ax_symp; position = :rb, framevisible = true,
-            backgroundcolor = (:white, 0.82), labelsize = 11)
-    else
+    if is_continuum_run(run)
+        text!(ax_symp, 0.5 * t_end, sqrt(yl_symp[1] * yl_symp[2]);
+            text = "Symplecticity: N/A (continuum solver)", align = (:center, :center),
+            color = :gray40, fontsize = 12)
+    elseif !any(!isnothing, (p_sc, p_so, p_scl))
         text!(ax_symp, 0.5 * t_end, sqrt(yl_symp[1] * yl_symp[2]);
             text = "No symplecticity defect data", align = (:center, :center),
             color = :gray40, fontsize = 12)
+    else
+        if isempty(run.remap_times)
+            text!(ax_symp, 0.5 * t_end, sqrt(yl_symp[1] * yl_symp[2]);
+                text = "No remap events (defect = 0, plotted at 10⁻¹⁶ floor)",
+                align = (:center, :center), color = :gray40, fontsize = 11)
+            axislegend(ax_symp; position = :rt, framevisible = true,
+                backgroundcolor = (:white, 0.82), labelsize = 11)
+        else
+            axislegend(ax_symp; position = :rb, framevisible = true,
+                backgroundcolor = (:white, 0.82), labelsize = 11)
+        end
     end
+    nothing
+end
+
+"""
+    render_single_animation(run, outpath; fmax, fps = 12) -> String
+
+Render a three-panel MP4 animation for a single PIC or continuum run:
+- Top row: phase-space heatmap `f(x, v, t)` on `[NEGATIVE_CLIP_EPS, fmax]` (`:viridis` with
+  crimson `lowclip`).
+- Bottom-left: `log10` relative mass, momentum, and energy errors with remap ticks and a
+  moving time cursor.
+- Bottom-right: `log10` cumulative composite symplecticity defect and per-remap open-loop
+  and closed-loop markers with a moving time cursor.
+"""
+function render_single_animation(run, outpath::AbstractString;
+        fmax::Float64, fps::Int = 12)
+    fps >= 1 || throw(ArgumentError("fps must be >= 1, got $fps"))
+    mkpath(dirname(abspath(outpath)))
+
+    nf = length(run.t)
+    nframes_rec = max(1, nf)
+    t_vals = nf == 0 ? [0.0] : run.t
+    t_end = max(isempty(run.t) ? run.tfinal : run.t[end], 1e-6)
+
+    xs_plot, vs_plot, _ = phase_space_slice(run, 1)
+    frame_idx = Observable(1)
+    f_obs = @lift(phase_space_slice(run, $frame_idx)[3])
+    t_obs = @lift(t_vals[clamp($frame_idx, 1, length(t_vals))])
+    title_obs = @lift(_format_single_title(run, $frame_idx))
+
+    fig = Figure(size = (1160, 840), fontsize = 13)
+    gl = fig[1, 1] = GridLayout()
+
+    ax_ps = Axis(gl[1, 1:2];
+        xlabel = "x",
+        ylabel = "v",
+        title = title_obs,
+        limits = ((0.0, run.L), (-run.V, run.V)))
+    hm = heatmap!(ax_ps, xs_plot, vs_plot, f_obs;
+        colorrange = (NEGATIVE_CLIP_EPS, fmax),
+        colormap = :viridis,
+        lowclip = NEGATIVE_CLIP_COLOR)
+    Colorbar(gl[1, 3], hm; label = "f(x, v)   [red: f < 0]")
+
+    badge = status_badge(run)
+    if !isempty(badge)
+        badge_visible = @lift(nf == 0 || $frame_idx >= nf)
+        text!(ax_ps, 0.98 * run.L, 0.88 * run.V;
+            text = badge,
+            align = (:right, :top),
+            color = :crimson,
+            font = :bold,
+            fontsize = 14,
+            visible = badge_visible)
+    end
+
+    _populate_single_diagnostics!(gl, run, t_end, t_obs)
+
+    rowsize!(gl, 1, Relative(0.56))
+    rowsize!(gl, 2, Relative(0.44))
+    colsize!(gl, 1, Relative(0.46))
+    colsize!(gl, 2, Relative(0.46))
+    colgap!(gl, 18)
+    rowgap!(gl, 16)
+
+    record(fig, outpath, 1:nframes_rec; framerate = fps) do k
+        frame_idx[] = k
+    end
+    String(outpath)
+end
+
+"""
+    render_single_particle_animation(run, outpath; fmax, fps = 12) -> String
+
+Render a three-panel MP4 animation for a single PIC run showing the actual PIC markers
+`(x, v)` colored by phase-space density `f_a = w_a * N / (2 * L * V)` on the shared
+`[NEGATIVE_CLIP_EPS, fmax]` `:viridis` scale (with crimson `lowclip` and dark purple
+background matching `:viridis` zero), paired with conservation and symplecticity panels.
+"""
+function render_single_particle_animation(run, outpath::AbstractString;
+        fmax::Float64, fps::Int = 12)
+    fps >= 1 || throw(ArgumentError("fps must be >= 1, got $fps"))
+    has_particle_data(run) || throw(ArgumentError(
+        "render_single_particle_animation requires non-empty particle trajectories"))
+    mkpath(dirname(abspath(outpath)))
+
+    nf = length(run.t)
+    nframes_rec = max(1, nf)
+    t_vals = nf == 0 ? [0.0] : run.t
+    t_end = max(isempty(run.t) ? run.tfinal : run.t[end], 1e-6)
+
+    N_part = size(run.particles_x, 1)
+    ms = clamp(220.0 / sqrt(max(N_part, 1)), 1.6, 5.5)
+    bg_zero = Makie.to_colormap(:viridis)[1]
+
+    frame_idx = Observable(1)
+    pts_obs = @lift(particle_density_color(run, $frame_idx))
+    px_obs = @lift($pts_obs[1])
+    pv_obs = @lift($pts_obs[2])
+    pf_obs = @lift($pts_obs[3])
+    t_obs = @lift(t_vals[clamp($frame_idx, 1, length(t_vals))])
+    title_obs = @lift(_format_single_title(run, $frame_idx) * "   |   particles")
+
+    fig = Figure(size = (1160, 840), fontsize = 13)
+    gl = fig[1, 1] = GridLayout()
+
+    ax_ps = Axis(gl[1, 1:2];
+        xlabel = "x",
+        ylabel = "v",
+        title = title_obs,
+        backgroundcolor = bg_zero,
+        limits = ((0.0, run.L), (-run.V, run.V)))
+    sc = scatter!(ax_ps, px_obs, pv_obs;
+        color = pf_obs,
+        colorrange = (NEGATIVE_CLIP_EPS, fmax),
+        colormap = :viridis,
+        lowclip = NEGATIVE_CLIP_COLOR,
+        markersize = ms,
+        strokewidth = 0)
+    Colorbar(gl[1, 3], sc; label = "fₐ = wₐ N / (2LV)   [red: fₐ < 0]")
+
+    badge = status_badge(run)
+    if !isempty(badge)
+        badge_visible = @lift(nf == 0 || $frame_idx >= nf)
+        text!(ax_ps, 0.98 * run.L, 0.88 * run.V;
+            text = badge,
+            align = (:right, :top),
+            color = :crimson,
+            font = :bold,
+            fontsize = 14,
+            visible = badge_visible)
+    end
+
+    _populate_single_diagnostics!(gl, run, t_end, t_obs)
 
     rowsize!(gl, 1, Relative(0.56))
     rowsize!(gl, 2, Relative(0.44))
@@ -369,16 +541,50 @@ function _select_master_run_index(runs::AbstractVector)
     argmax(i -> _master_run_key(runs[i]), eachindex(runs))
 end
 
-"""
-    render_overview_animation(runs, outpath; fmax, fps = 12) -> String
+function _populate_overview_diag!(cell, run, rel_E, symp_cum, t_end::Float64,
+        yl_shared::Tuple{Float64, Float64}, yt_shared, t_obs, r::Int, nrows::Int, c::Int)
+    ax_diag = Axis(cell[2, 1];
+        xlabel = r == nrows ? "t" : "",
+        ylabel = c == 1 ? "Error / defect" : "",
+        yscale = log10,
+        limits = ((0.0, t_end), yl_shared),
+        yticks = yt_shared,
+        xticklabelsvisible = (r == nrows),
+        yticklabelsvisible = (c == 1))
+    hlines!(ax_diag, [TRACE_FLOOR];
+        color = (:gray65, 0.55), linestyle = :dot, linewidth = 0.9)
+    _plot_safe_trace!(ax_diag, run.t, rel_E; color = :crimson, linewidth = 1.8)
+    p_s = _plot_safe_trace!(ax_diag, run.t, symp_cum;
+        color = :teal, linewidth = 1.6, linestyle = :dash)
+    if run.status != "success"
+        pt_e = _last_finite_point(run.t, rel_E)
+        if pt_e !== nothing
+            scatter!(ax_diag, [pt_e[1]], [pt_e[2]];
+                color = :crimson, marker = :xcross, markersize = 9, strokewidth = 1.4)
+        end
+        pt_s = _last_finite_point(run.t, symp_cum)
+        if pt_s !== nothing
+            scatter!(ax_diag, [pt_s[1]], [pt_s[2]];
+                color = :teal, marker = :xcross, markersize = 9, strokewidth = 1.4)
+        end
+    end
+    y_note = 10.0^(log10(yl_shared[1]) +
+                   0.92 * (log10(yl_shared[2]) - log10(yl_shared[1])))
+    if is_continuum_run(run)
+        text!(ax_diag, 0.97 * t_end, y_note;
+            text = "Symplecticity: N/A (continuum solver)",
+            align = (:right, :top), color = :gray40, fontsize = 9.5)
+    elseif isempty(run.remap_times) && p_s !== nothing
+        text!(ax_diag, 0.97 * t_end, y_note;
+            text = "No remaps (defect = 0)",
+            align = (:right, :top), color = :gray40, fontsize = 9.5)
+    end
+    vlines!(ax_diag, t_obs; color = (:black, 0.6), linestyle = :dot, linewidth = 1.3)
+    nothing
+end
 
-Render a multi-panel overview MP4 comparing all loaded `runs` (remapping methods, `none`,
-and continuum reference when present). Selects the master timeline from the run reaching
-the latest finite timestamp (breaking ties by frame count) and holds the final frame with
-a failure/timeout annotation for runs that terminated early.
-"""
-function render_overview_animation(runs::AbstractVector, outpath::AbstractString;
-        fmax::Float64, fps::Int = 12)
+function _render_overview_grid(runs::AbstractVector, outpath::AbstractString;
+        fmax::Float64, fps::Int = 12, use_particles::Bool = false)
     isempty(runs) && throw(ArgumentError("no runs available for overview animation"))
     fps >= 1 || throw(ArgumentError("fps must be >= 1, got $fps"))
     mkpath(dirname(abspath(outpath)))
@@ -399,10 +605,13 @@ function render_overview_animation(runs::AbstractVector, outpath::AbstractString
     yl_shared = log_ylimits(vcat(rel_Es, symp_cums))
     yt_shared = safe_ticks_log(yl_shared[1], yl_shared[2])
 
+    bg_zero = Makie.to_colormap(:viridis)[1]
     frame_idx = Observable(1)
     t_obs = @lift(t_master[$frame_idx])
-    super_title = @lift(@sprintf("%s — Method Comparison Overview   |   t = %.2f",
-        master_run.case_title, t_master[$frame_idx]))
+    title_kind = use_particles ? "Particle Phase-Space Overview" :
+                 "Method Comparison Overview"
+    super_title = @lift(@sprintf("%s — %s   |   t = %.2f",
+        master_run.case_title, title_kind, t_master[$frame_idx]))
 
     fig = Figure(size = (460 * ncols + 110, 400 * nrows + 110), fontsize = 12)
     Label(fig[0, 1:ncols], super_title; fontsize = 17, font = :bold)
@@ -419,23 +628,51 @@ function render_overview_animation(runs::AbstractVector, outpath::AbstractString
         c = mod(idx - 1, ncols) + 1
         cell = fig[r + 1, c] = GridLayout()
 
-        xs_plot, vs_plot, _ = phase_space_slice(run, 1)
         run_k_obs = @lift(frame_index_for_time(run.t, t_master[$frame_idx]))
-        f_obs = @lift(phase_space_slice(run, $run_k_obs)[3])
-
         badge = status_badge(run)
         panel_title = isempty(badge) ? run.label : "$(run.label)  $badge"
-        ax_ps = Axis(cell[1, 1];
-            title = panel_title,
-            ylabel = c == 1 ? "v" : "",
-            limits = ((0.0, run.L), (-run.V, run.V)),
-            xticklabelsvisible = false,
-            yticklabelsvisible = (c == 1))
-        hm = heatmap!(ax_ps, xs_plot, vs_plot, f_obs;
-            colorrange = (NEGATIVE_CLIP_EPS, fmax),
-            colormap = :viridis,
-            lowclip = NEGATIVE_CLIP_COLOR)
-        idx == 1 && (hm_ref = hm)
+        scatter_cell = use_particles && !is_continuum_run(run) && has_particle_data(run)
+
+        ax_ps = if scatter_cell
+            Axis(cell[1, 1];
+                title = panel_title,
+                ylabel = c == 1 ? "v" : "",
+                backgroundcolor = bg_zero,
+                limits = ((0.0, run.L), (-run.V, run.V)),
+                xticklabelsvisible = false,
+                yticklabelsvisible = (c == 1))
+        else
+            Axis(cell[1, 1];
+                title = panel_title,
+                ylabel = c == 1 ? "v" : "",
+                limits = ((0.0, run.L), (-run.V, run.V)),
+                xticklabelsvisible = false,
+                yticklabelsvisible = (c == 1))
+        end
+
+        pl = if scatter_cell
+            N_part = size(run.particles_x, 1)
+            ms = clamp(140.0 / sqrt(max(N_part, 1)), 1.2, 3.8)
+            pts_obs = @lift(particle_density_color(run, $run_k_obs))
+            px_obs = @lift($pts_obs[1])
+            pv_obs = @lift($pts_obs[2])
+            pf_obs = @lift($pts_obs[3])
+            scatter!(ax_ps, px_obs, pv_obs;
+                color = pf_obs,
+                colorrange = (NEGATIVE_CLIP_EPS, fmax),
+                colormap = :viridis,
+                lowclip = NEGATIVE_CLIP_COLOR,
+                markersize = ms,
+                strokewidth = 0)
+        else
+            xs_plot, vs_plot, _ = phase_space_slice(run, 1)
+            f_obs = @lift(phase_space_slice(run, $run_k_obs)[3])
+            heatmap!(ax_ps, xs_plot, vs_plot, f_obs;
+                colorrange = (NEGATIVE_CLIP_EPS, fmax),
+                colormap = :viridis,
+                lowclip = NEGATIVE_CLIP_COLOR)
+        end
+        idx == 1 && (hm_ref = pl)
 
         if !isempty(badge)
             last_t = isempty(run.t) ? -Inf : run.t[end]
@@ -449,18 +686,8 @@ function render_overview_animation(runs::AbstractVector, outpath::AbstractString
                 visible = held_obs)
         end
 
-        ax_diag = Axis(cell[2, 1];
-            xlabel = r == nrows ? "t" : "",
-            ylabel = c == 1 ? "Error / defect" : "",
-            yscale = log10,
-            limits = ((0.0, t_end), yl_shared),
-            yticks = yt_shared,
-            xticklabelsvisible = (r == nrows),
-            yticklabelsvisible = (c == 1))
-        _plot_safe_trace!(ax_diag, run.t, rel_Es[idx]; color = :crimson, linewidth = 1.8)
-        _plot_safe_trace!(ax_diag, run.t, symp_cums[idx];
-            color = :teal, linewidth = 1.6, linestyle = :dash)
-        vlines!(ax_diag, t_obs; color = (:black, 0.6), linestyle = :dot, linewidth = 1.3)
+        _populate_overview_diag!(cell, run, rel_Es[idx], symp_cums[idx], t_end,
+            yl_shared, yt_shared, t_obs, r, nrows, c)
 
         rowsize!(cell, 1, Relative(0.62))
         rowsize!(cell, 2, Relative(0.38))
@@ -475,6 +702,31 @@ function render_overview_animation(runs::AbstractVector, outpath::AbstractString
         frame_idx[] = k
     end
     String(outpath)
+end
+
+"""
+    render_overview_animation(runs, outpath; fmax, fps = 12) -> String
+
+Render a multi-panel overview MP4 comparing all loaded `runs` (remapping methods, `none`,
+and continuum reference when present) via phase-space heatmaps. Selects the master timeline
+from the run reaching the latest finite timestamp (breaking ties by frame count) and holds
+the final frame with a failure/timeout annotation for runs that terminated early.
+"""
+function render_overview_animation(runs::AbstractVector, outpath::AbstractString;
+        fmax::Float64, fps::Int = 12)
+    _render_overview_grid(runs, outpath; fmax, fps, use_particles = false)
+end
+
+"""
+    render_overview_particle_animation(runs, outpath; fmax, fps = 12) -> String
+
+Render a multi-panel overview MP4 comparing all loaded `runs` where PIC runs with stored
+particle trajectories render as density-colored particle scatter plots and continuum
+reference runs (or runs without particle datasets) render as phase-space heatmaps.
+"""
+function render_overview_particle_animation(runs::AbstractVector, outpath::AbstractString;
+        fmax::Float64, fps::Int = 12)
+    _render_overview_grid(runs, outpath; fmax, fps, use_particles = true)
 end
 
 function _parse_animate_methods(raw::AbstractString)
@@ -505,6 +757,7 @@ function parse_animate_args(args)
     runs_dir = joinpath(dirname(dirname(@__DIR__)), "runs", "long_pic")
     results_dir = joinpath(dirname(dirname(@__DIR__)), "results", "long_pic")
     fps = 12
+    mode = "both"
     methods_override = nothing
     no_single = false
     no_overview = false
@@ -522,7 +775,7 @@ function parse_animate_args(args)
             i += 1
             continue
         elseif flag in ("--case", "--tier", "--trigger", "--runs-dir",
-            "--results-dir", "--fps", "--methods")
+            "--results-dir", "--fps", "--mode", "--methods")
             i < nargs || throw(ArgumentError("$flag requires a value"))
             val = String(args[i + 1])
             if flag == "--case"
@@ -544,6 +797,10 @@ function parse_animate_args(args)
                 (parsed !== nothing && parsed >= 1) || throw(ArgumentError(
                     "--fps requires an integer >= 1, got \"$val\""))
                 fps = parsed
+            elseif flag == "--mode"
+                val in VALID_ANIMATE_MODES || throw(ArgumentError(
+                    "--mode must be one of $VALID_ANIMATE_MODES, got \"$val\""))
+                mode = val
             elseif flag == "--methods"
                 methods_override = _parse_animate_methods(val)
             end
@@ -577,7 +834,7 @@ function parse_animate_args(args)
         [trigger_arg]
     end
 
-    (; cases, tiers, triggers, runs_dir, results_dir, fps,
+    (; cases, tiers, triggers, runs_dir, results_dir, fps, mode,
         methods = methods_override, no_single, no_overview)
 end
 
@@ -654,28 +911,67 @@ function run_animate_plan(opts; io::IO = stdout)
                 fmax_global = compute_shared_fmax(runs)
 
                 println(io,
-                    @sprintf("[%s %s_%s] rendering %d runs (fmax=%.4g, fps=%d)",
-                        case_name, tier, trigger, length(runs), fmax_global, opts.fps))
+                    @sprintf("[%s %s_%s] rendering %d runs (mode=%s, fmax=%.4g, fps=%d)",
+                        case_name, tier, trigger, length(runs), opts.mode, fmax_global,
+                        opts.fps))
                 flush(io)
 
-                if !opts.no_single
-                    for r in runs
-                        mp4_path = joinpath(out_dir, "$(output_stem(r)).mp4")
-                        render_single_animation(r, mp4_path;
+                want_projection = opts.mode in ("projection", "both")
+                want_particles = opts.mode in ("particles", "both")
+
+                if want_projection
+                    if !opts.no_single
+                        for r in runs
+                            mp4_path = joinpath(out_dir, "$(output_stem(r)).mp4")
+                            render_single_animation(r, mp4_path;
+                                fmax = fmax_global, fps = opts.fps)
+                            push!(written, mp4_path)
+                            println(io, "  wrote $mp4_path")
+                            flush(io)
+                        end
+                    end
+
+                    if !opts.no_overview
+                        ov_path = joinpath(out_dir, "overview.mp4")
+                        render_overview_animation(runs, ov_path;
                             fmax = fmax_global, fps = opts.fps)
-                        push!(written, mp4_path)
-                        println(io, "  wrote $mp4_path")
+                        push!(written, ov_path)
+                        println(io, "  wrote $ov_path")
                         flush(io)
                     end
                 end
 
-                if !opts.no_overview
-                    ov_path = joinpath(out_dir, "overview.mp4")
-                    render_overview_animation(runs, ov_path;
-                        fmax = fmax_global, fps = opts.fps)
-                    push!(written, ov_path)
-                    println(io, "  wrote $ov_path")
-                    flush(io)
+                if want_particles
+                    particle_runs = [r
+                                     for r in runs
+                                     if !is_continuum_run(r) && has_particle_data(r)]
+                    if isempty(particle_runs)
+                        println(io,
+                            "  [skip] no particle datasets in $(case_name)/$(tier)_$(trigger); " *
+                            "skipping particle animations")
+                        flush(io)
+                    else
+                        if !opts.no_single
+                            for r in particle_runs
+                                mp4_path = joinpath(out_dir,
+                                    "$(output_stem(r))_particles.mp4")
+                                render_single_particle_animation(r, mp4_path;
+                                    fmax = fmax_global, fps = opts.fps)
+                                push!(written, mp4_path)
+                                println(io, "  wrote $mp4_path")
+                                flush(io)
+                            end
+                        end
+
+                        if !opts.no_overview
+                            ov_path = joinpath(out_dir, "overview_particles.mp4")
+                            render_overview_particle_animation(runs, ov_path;
+                                fmax = fmax_global, fps = opts.fps)
+                            push!(written, ov_path)
+                            println(io, "  wrote $ov_path")
+                            flush(io)
+                        end
+                    end
                 end
             end
         end

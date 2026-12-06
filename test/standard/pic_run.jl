@@ -1105,3 +1105,51 @@ end
             () -> ParticleRemapping.run_continuum_reference(case_step_ov;
                 solver = :grid_arakawa, nx = 16, nv = 32, dt = 0.05, save_dt = 1e14)))
 end
+
+@testset "run_realistic_pic: save_particles trajectory storage" begin
+    case = ParticleRemapping.realistic_pic_case(:two_stream; N = 100, seed = 1234, nx = 8,
+        dt = 0.05, tfinal = 0.5)
+    trig = ParticleRemapping.FixedCadenceTrigger(5)
+
+    # Default save_particles = false returns empty (0, 0) Float32 matrices
+    r_off = ParticleRemapping.run_realistic_pic(case, :none; trigger = trig,
+        save_dt = 0.25, n_hist_x = 8, n_hist_v = 16, track_cumulative_symp = false)
+    @test r_off.status === :success
+    @test r_off.particles_x isa Matrix{Float32} && size(r_off.particles_x) == (0, 0)
+    @test r_off.particles_v isa Matrix{Float32} && size(r_off.particles_v) == (0, 0)
+    @test r_off.particles_w isa Matrix{Float32} && size(r_off.particles_w) == (0, 0)
+
+    # save_particles = true on both Symbol and AbstractRemap entry points
+    for r in (
+        ParticleRemapping.run_realistic_pic(case, :gauge; trigger = trig, save_dt = 0.25,
+        n_hist_x = 8, n_hist_v = 16, symp_pairs = 2, save_particles = true),
+        ParticleRemapping.run_realistic_pic(case, IdentityRemap(); trigger = trig,
+        save_dt = 0.25, n_hist_x = 8, n_hist_v = 16, symp_pairs = 2,
+        save_particles = true))
+        @test r.status === :success
+        nf = length(r.t)
+        @test nf == 3
+        @test r.particles_x isa Matrix{Float32} && size(r.particles_x) == (100, nf)
+        @test r.particles_v isa Matrix{Float32} && size(r.particles_v) == (100, nf)
+        @test r.particles_w isa Matrix{Float32} && size(r.particles_w) == (100, nf)
+        @test all(isfinite, r.particles_x)
+        @test all(isfinite, r.particles_v)
+        @test all(isfinite, r.particles_w)
+        @test all(x -> 0.0f0 <= x < case.L, r.particles_x)
+        for j in 1:nf
+            @test isapprox(sum(Float64, view(r.particles_w, :, j)), r.mass[1]; rtol = 1e-5)
+        end
+    end
+
+    # Variable marker count remap pads trailing rows with NaN32
+    r_drop = ParticleRemapping.run_realistic_pic(case, DropLast(); trigger = trig,
+        save_dt = 0.25, n_hist_x = 8, n_hist_v = 16, symp_pairs = 2,
+        track_cumulative_symp = false, save_particles = true)
+    @test r_drop.status === :success
+    @test size(r_drop.particles_x) == (100, 3)
+    @test all(isfinite, view(r_drop.particles_x, :, 1))
+    @test all(isfinite, view(r_drop.particles_x, 1:99, 2)) &&
+          isnan(r_drop.particles_x[100, 2])
+    @test all(isfinite, view(r_drop.particles_x, 1:98, 3)) &&
+          all(isnan, view(r_drop.particles_x, 99:100, 3))
+end
