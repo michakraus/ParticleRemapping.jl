@@ -180,12 +180,14 @@ Return `true` when `run` carries non-empty per-frame particle trajectories
 `(particles_x, particles_v, particles_w)`.
 """
 function has_particle_data(run)
-    if hasproperty(run, :has_particles)
-        return Bool(run.has_particles) && hasproperty(run, :particles_x) &&
-               !isempty(run.particles_x)
+    if hasproperty(run, :has_particles) && !Bool(run.has_particles)
+        return false
     end
     hasproperty(run, :particles_x) && hasproperty(run, :particles_v) &&
-        hasproperty(run, :particles_w) && !isempty(run.particles_x)
+        hasproperty(run, :particles_w) &&
+        run.particles_x !== nothing && !isempty(run.particles_x) &&
+        run.particles_v !== nothing && !isempty(run.particles_v) &&
+        run.particles_w !== nothing && !isempty(run.particles_w)
 end
 
 """
@@ -201,13 +203,21 @@ function particle_density_color(run, k::Int)
         return (Float32[], Float32[], Float32[])
     end
     idx = clamp(k, 1, nf)
-    scale = Float32(n_part) / Float32(2.0 * run.L * run.V)
+    n_active = 0
+    @inbounds for a in 1:n_part
+        if isfinite(run.particles_x[a, idx]) && isfinite(run.particles_v[a, idx]) &&
+           isfinite(run.particles_w[a, idx])
+            n_active += 1
+        end
+    end
+    n_active == 0 && return (Float32[], Float32[], Float32[])
+    scale = Float32(n_active) / Float32(2.0 * run.L * run.V)
     xs = Float32[]
     vs = Float32[]
     fs = Float32[]
-    sizehint!(xs, n_part)
-    sizehint!(vs, n_part)
-    sizehint!(fs, n_part)
+    sizehint!(xs, n_active)
+    sizehint!(vs, n_active)
+    sizehint!(fs, n_active)
     @inbounds for a in 1:n_part
         xa = run.particles_x[a, idx]
         va = run.particles_v[a, idx]
@@ -544,7 +554,7 @@ function _populate_overview_diag!(cell, run, rel_E, symp_cum, t_end::Float64,
     hlines!(ax_diag, [TRACE_FLOOR];
         color = (:gray65, 0.55), linestyle = :dot, linewidth = 0.9)
     _plot_safe_trace!(ax_diag, run.t, rel_E; color = :crimson, linewidth = 1.8)
-    _plot_safe_trace!(ax_diag, run.t, symp_cum;
+    p_s = _plot_safe_trace!(ax_diag, run.t, symp_cum;
         color = :teal, linewidth = 1.6, linestyle = :dash)
     if run.status != "success"
         pt_e = _last_finite_point(run.t, rel_E)
@@ -564,7 +574,7 @@ function _populate_overview_diag!(cell, run, rel_E, symp_cum, t_end::Float64,
         text!(ax_diag, 0.97 * t_end, y_note;
             text = "Symplecticity: N/A (continuum solver)",
             align = (:right, :top), color = :gray40, fontsize = 9.5)
-    elseif isempty(run.remap_times)
+    elseif isempty(run.remap_times) && p_s !== nothing
         text!(ax_diag, 0.97 * t_end, y_note;
             text = "No remaps (defect = 0)",
             align = (:right, :top), color = :gray40, fontsize = 9.5)

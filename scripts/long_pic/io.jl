@@ -319,9 +319,12 @@ function _normalize_for_hdf5(result, meta)
             "entropy_boltzmann has length $(length(entropy_boltzmann)), expected $nf"))
     end
 
-    has_px = hasproperty(result, :particles_x) && !isempty(result.particles_x)
-    has_pv = hasproperty(result, :particles_v) && !isempty(result.particles_v)
-    has_pw = hasproperty(result, :particles_w) && !isempty(result.particles_w)
+    has_px = hasproperty(result, :particles_x) && result.particles_x !== nothing &&
+             !isempty(result.particles_x)
+    has_pv = hasproperty(result, :particles_v) && result.particles_v !== nothing &&
+             !isempty(result.particles_v)
+    has_pw = hasproperty(result, :particles_w) && result.particles_w !== nothing &&
+             !isempty(result.particles_w)
     if has_px || has_pv || has_pw
         (has_px && has_pv && has_pw) || throw(ArgumentError(
             "particles_x, particles_v, and particles_w must all be present and non-empty together"))
