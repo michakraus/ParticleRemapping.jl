@@ -157,6 +157,20 @@ function _check_realistic_pic_options(case::ParticleRemapping.RealisticPICCase,
         "run_realistic_pic needs n_modes >= 1, got n_modes = $n_modes"))
 end
 
+function _wrap_x_f32(x::AbstractVector{Float64}, L::Float64)
+    out = Vector{Float32}(undef, length(x))
+    @inbounds for a in eachindex(x)
+        xa = x[a]
+        if isfinite(xa)
+            xf = Float32(mod(xa, L))
+            out[a] = (xf < 0.0f0 || xf >= L) ? 0.0f0 : xf
+        else
+            out[a] = NaN32
+        end
+    end
+    out
+end
+
 function _record_realistic_frame!(hist, k::Int, Wk::Float64, field, x::Vector{Float64},
         v::Vector{Float64}, w::Vector{Float64}, m::Float64, cum_symp::Float64,
         E_buf::Vector{Float64})
@@ -190,13 +204,19 @@ function _record_realistic_frame!(hist, k::Int, Wk::Float64, field, x::Vector{Fl
     push!(hist.max_v, isempty(v) ? 0.0 : Float64(maximum(abs, v)))
     push!(hist.modes, _mode_amplitudes(x, w, L, hist.n_modes))
     push!(hist.symp_cumulative, cum_symp)
+    if hist.save_particles
+        push!(hist.x_frames, _wrap_x_f32(x, L))
+        push!(hist.v_frames, Float32.(v))
+        push!(hist.w_frames, Float32.(w))
+    end
     nothing
 end
 
 function _run_realistic_pic_impl(case::ParticleRemapping.RealisticPICCase, method,
         label::String, trigger::ParticleRemapping.AbstractRemapTrigger,
         save_dt::Float64, wall_time_limit::Float64, n_hist_x::Int, n_hist_v::Int,
-        symp_pairs::Int, track_cumulative_symp::Bool, n_modes::Int)
+        symp_pairs::Int, track_cumulative_symp::Bool, n_modes::Int,
+        save_particles::Bool)
     L = case.L
     V = case.V
     hL = L / 2.0
@@ -235,6 +255,10 @@ function _run_realistic_pic_impl(case::ParticleRemapping.RealisticPICCase, metho
         max_v = Float64[],
         modes = Vector{Float64}[],
         symp_cumulative = Float64[],
+        x_frames = Vector{Float32}[],
+        v_frames = Vector{Float32}[],
+        w_frames = Vector{Float32}[],
+        save_particles,
         L, V, dt, x_eval, n_hist_x, n_hist_v, n_modes, gx_diag, gv_diag)
 
     # Initialise weight-scaled cumulative tangent pairs for symp_cumulative tracking.
@@ -407,6 +431,26 @@ function _run_realistic_pic_impl(case::ParticleRemapping.RealisticPICCase, metho
         mode_mat[j, :] .= hist.modes[j]
     end
 
+    particles_x, particles_v, particles_w = if save_particles && nf > 0
+        N_max = maximum(length, hist.x_frames; init = 0)
+        if N_max > 0
+            px = fill(NaN32, N_max, nf)
+            pv = fill(NaN32, N_max, nf)
+            pw = fill(NaN32, N_max, nf)
+            for j in 1:nf
+                nj = length(hist.x_frames[j])
+                px[1:nj, j] .= hist.x_frames[j]
+                pv[1:nj, j] .= hist.v_frames[j]
+                pw[1:nj, j] .= hist.w_frames[j]
+            end
+            (px, pv, pw)
+        else
+            (zeros(Float32, 0, 0), zeros(Float32, 0, 0), zeros(Float32, 0, 0))
+        end
+    else
+        (zeros(Float32, 0, 0), zeros(Float32, 0, 0), zeros(Float32, 0, 0))
+    end
+
     M0 = hist.mass[1]
     P0 = hist.momentum[1]
     E0 = hist.energy[1]
@@ -427,6 +471,7 @@ function _run_realistic_pic_impl(case::ParticleRemapping.RealisticPICCase, metho
         n_eff = hist.n_eff, empty_cell_frac = hist.empty_cell_frac,
         cell_rstd = hist.cell_rstd, outside_count = hist.outside_count, max_v = hist.max_v,
         mode_spectrum = mode_mat, symp_cumulative = hist.symp_cumulative, remaps,
+        particles_x, particles_v, particles_w,
         julia = string(VERSION), package = string(pkgversion(ParticleRemapping)),
         vlasovmethods = string(pkgversion(VlasovMethods)))
 end
@@ -436,13 +481,14 @@ function ParticleRemapping.run_realistic_pic(case::ParticleRemapping.RealisticPI
         trigger::ParticleRemapping.AbstractRemapTrigger = ParticleRemapping.FixedCadenceTrigger(20),
         save_dt::Real = 0.5, wall_time_limit::Real = 300.0, n_hist_x::Integer = 64,
         n_hist_v::Integer = 128, symp_pairs::Integer = 4,
-        track_cumulative_symp::Bool = true, n_modes::Integer = 4)
+        track_cumulative_symp::Bool = true, n_modes::Integer = 4,
+        save_particles::Bool = false)
     _check_realistic_pic_options(case, save_dt, wall_time_limit, n_hist_x, n_hist_v,
         symp_pairs, n_modes)
     method = ParticleRemapping.realistic_pic_method(method_key, case)
     _run_realistic_pic_impl(case, method, string(method_key), trigger, Float64(save_dt),
         Float64(wall_time_limit), Int(n_hist_x), Int(n_hist_v), Int(symp_pairs),
-        track_cumulative_symp, Int(n_modes))
+        track_cumulative_symp, Int(n_modes), save_particles)
 end
 
 function ParticleRemapping.run_realistic_pic(case::ParticleRemapping.RealisticPICCase,
@@ -451,12 +497,13 @@ function ParticleRemapping.run_realistic_pic(case::ParticleRemapping.RealisticPI
         save_dt::Real = 0.5, wall_time_limit::Real = 300.0, n_hist_x::Integer = 64,
         n_hist_v::Integer = 128, symp_pairs::Integer = 4,
         track_cumulative_symp::Bool = true, n_modes::Integer = 4,
+        save_particles::Bool = false,
         label = string(nameof(typeof(method))))
     _check_realistic_pic_options(case, save_dt, wall_time_limit, n_hist_x, n_hist_v,
         symp_pairs, n_modes)
     _run_realistic_pic_impl(case, method, string(label), trigger, Float64(save_dt),
         Float64(wall_time_limit), Int(n_hist_x), Int(n_hist_v), Int(symp_pairs),
-        track_cumulative_symp, Int(n_modes))
+        track_cumulative_symp, Int(n_modes), save_particles)
 end
 
 # ---------------------------------------------------------------------------------------------

@@ -451,12 +451,14 @@ end
 """
     run_realistic_pic(case::RealisticPICCase, method_or_key; trigger = FixedCadenceTrigger(20),
                       save_dt = 0.5, wall_time_limit = 300.0, n_hist_x = 64, n_hist_v = 128,
-                      symp_pairs = 4, track_cumulative_symp = true, n_modes = 4)
+                      symp_pairs = 4, track_cumulative_symp = true, n_modes = 4,
+                      save_particles = false)
 
 Run a realistic 1D1V Vlasov–Poisson PIC simulation on `case` with VlasovMethods' leapfrog
 (`full_leapfrog_step!`) and `PoissonField`, triggering remaps via `trigger` and recording
-histograms, electric fields, conservation diagnostics, sampling health, Fourier modes, and
-open-loop/closed-loop/cumulative symplecticity defects.
+histograms, electric fields, conservation diagnostics, sampling health, Fourier modes,
+open-loop/closed-loop/cumulative symplecticity defects, and (when `save_particles = true`)
+per-frame `Float32` particle trajectories `(particles_x, particles_v, particles_w)`.
 
 Needs `using VlasovMethods`, which loads `ParticleRemappingVlasovMethodsExt`.
 """

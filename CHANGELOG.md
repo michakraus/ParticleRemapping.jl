@@ -345,6 +345,25 @@
     and cross-trigger comparison figures (`<tier>_trigger_comparison.{png,pdf}`) when both
     `fixed` and `adaptive` HDF5 runs exist, with strict CLI validation (`parse_plot_args`)
     and failure-safe rendering up to the last finite frame.
+- Particle-scatter phase-space trajectories and symplecticity diagnostic visibility improvements
+  for the realistic long-time PIC benchmarks:
+  - `ParticleRemapping.run_realistic_pic` gains an optional `save_particles::Bool = false`
+    keyword recording per-frame `Float32` particle coordinates and weights
+    (`particles_x`, `particles_v`, `particles_w`, with `NaN32` padding if marker counts vary);
+    `scripts/long_pic/io.jl` persists them with deflate compression (`compress = 3`) while
+    staying backward-compatible (`has_particles = false`) with existing HDF5 files; and
+    `scripts/long_pic/simulate.jl` adds `--save-particles` (default) / `--no-particles`.
+  - `scripts/long_pic/animate.jl` adds `--mode projection|particles|both` (default `"both"`),
+    `particle_density_color`, `render_single_particle_animation` (`<method>_particles.mp4`),
+    and `render_overview_particle_animation` (`overview_particles.mp4`) coloring PIC markers
+    by `f_a = w_a N / (2 L V)` on the shared `:viridis` scale over a dark `:viridis`-zero
+    background alongside the existing histogram-projection animations.
+  - Both `scripts/long_pic/animate.jl` and `scripts/long_pic/plot_summary.jl` add 0.5 decades
+    of lower padding in `log_ylimits` (keeping integer-decade ticks starting at `10⁻¹⁶`),
+    dotted `TRACE_FLOOR` (`10⁻¹⁶`) reference lines, explicit continuum (`N/A`) and zero-remap
+    annotations, distinct outlined open-loop circles over filled closed-loop diamonds, and
+    early-termination `×` markers in overview animation diagnostic cells. Tests:
+    `test/standard/pic_run.jl`.
 
 ### Fixed
 

@@ -95,16 +95,20 @@ function clamp_positive_trace(vals::AbstractVector{<:Real}; floor::Float64 = TRA
     out
 end
 
-"""
-    log_ylimits(series_list; floor = TRACE_FLOOR, fallback = (TRACE_FLOOR, 1.0)) -> Tuple{Float64, Float64}
+floor10(x::Real) = floor(log10(x))
 
-Compute positive `log10`-safe y-axis limits across `series_list`. Returns `fallback` when
-every entry across all series is non-finite or non-positive. Pass `floor = nothing` to let
-the lower limit track the minimum positive data value (down to `TRACE_FLOOR`).
+"""
+    log_ylimits(series_list; floor = TRACE_FLOOR, fallback = (10.0^(floor10(TRACE_FLOOR) - 0.5), 1.0)) -> Tuple{Float64, Float64}
+
+Compute positive `log10`-safe y-axis limits across `series_list` with 0.5 decades of lower
+padding below the lowest finite value so floor-clamped traces sit clearly above the bottom
+axis spine. Returns `fallback` when every entry across all series is non-finite or
+non-positive. Pass `floor = nothing` to let the lower limit track the minimum positive data
+value (down to `TRACE_FLOOR`).
 """
 function log_ylimits(series_list;
         floor::Union{Nothing, Float64} = TRACE_FLOOR,
-        fallback::Tuple{Float64, Float64} = (TRACE_FLOOR, 1.0))
+        fallback::Tuple{Float64, Float64} = (10.0^(floor10(TRACE_FLOOR) - 0.5), 1.0))
     has_finite = false
     ymin = Inf
     ymax = -Inf
@@ -124,12 +128,11 @@ function log_ylimits(series_list;
     end
     has_finite || return fallback
     lo_val = floor === nothing ? max(ymin, TRACE_FLOOR) : min(floor, ymin)
-    lo_exp = floor10(lo_val)
-    hi_exp = ceil(log10(max(ymax, 10.0^(lo_exp + 2.0)))) + 0.5
+    base_exp = floor10(lo_val)
+    lo_exp = base_exp - 0.5
+    hi_exp = ceil(log10(max(ymax, 10.0^(base_exp + 2.0)))) + 0.5
     (10.0^lo_exp, 10.0^hi_exp)
 end
-
-floor10(x::Real) = floor(log10(x))
 
 function _format_pow10(e::Int)
     rich("10", superscript(replace(string(e), "-" => "−")))
@@ -468,19 +471,34 @@ function render_individual_diagnostics(run, out_prefix::AbstractString; fmax::Fl
         yscale = log10,
         limits = ((0.0, t_end), yl_symp),
         yticks = safe_ticks_log(yl_symp[1], yl_symp[2]))
+    hlines!(ax_symp, [TRACE_FLOOR];
+        color = (:gray65, 0.55), linestyle = :dot, linewidth = 0.9)
     s1 = _plot_run_trace!(ax_symp, run.t, symp_cum, run.status;
         color = :teal, linewidth = 2, label = "Cumulative")
     s2 = _plot_safe_scatter!(ax_symp, run.remap_times, symp_open;
-        color = :darkorange, marker = :circle, markersize = 7, label = "Open-loop")
+        color = (:white, 0.0), strokecolor = :darkorange, strokewidth = 1.8,
+        marker = :circle, markersize = 9, label = "Open-loop")
     s3 = _plot_safe_scatter!(ax_symp, run.remap_times, symp_closed;
-        color = :purple, marker = :diamond, markersize = 7, label = "Closed-loop")
-    if any(!isnothing, (s1, s2, s3))
-        axislegend(ax_symp; position = :rb, framevisible = true,
-            backgroundcolor = (:white, 0.85), labelsize = 10)
-    else
+        color = :purple, marker = :diamond, markersize = 6, label = "Closed-loop")
+    if is_continuum_run(run)
+        text!(ax_symp, 0.5 * t_end, sqrt(yl_symp[1] * yl_symp[2]);
+            text = "Symplecticity: N/A (continuum solver)", align = (:center, :center),
+            color = :gray40)
+    elseif !any(!isnothing, (s1, s2, s3))
         text!(ax_symp, 0.5 * t_end, sqrt(yl_symp[1] * yl_symp[2]);
             text = "No symplecticity defect data", align = (:center, :center),
             color = :gray40)
+    else
+        if isempty(run.remap_times)
+            text!(ax_symp, 0.5 * t_end, sqrt(yl_symp[1] * yl_symp[2]);
+                text = "No remap events (defect = 0, plotted at 10⁻¹⁶ floor)",
+                align = (:center, :center), color = :gray40, fontsize = 11)
+            axislegend(ax_symp; position = :rt, framevisible = true,
+                backgroundcolor = (:white, 0.85), labelsize = 10)
+        else
+            axislegend(ax_symp; position = :rb, framevisible = true,
+                backgroundcolor = (:white, 0.85), labelsize = 10)
+        end
     end
 
     # Row 2, Col 3: Per-remap energy jumps (ΔK, ΔW, ΔE)
@@ -735,6 +753,13 @@ function render_overview_symplecticity(runs::AbstractVector, out_prefix::Abstrac
         xticks = safe_ticks_log(xl_tr[1], xl_tr[2]),
         yticks = safe_ticks_log(yl_tr[1], yl_tr[2]))
 
+    for ax_f in (ax_cum, ax_open, ax_closed, ax_trade)
+        hlines!(ax_f, [TRACE_FLOOR];
+            color = (:gray65, 0.55), linestyle = :dot, linewidth = 0.9)
+    end
+    vlines!(ax_trade, [TRACE_FLOOR];
+        color = (:gray65, 0.55), linestyle = :dot, linewidth = 0.9)
+
     any_cum = false
     any_open = false
     any_closed = false
@@ -749,9 +774,17 @@ function render_overview_symplecticity(runs::AbstractVector, out_prefix::Abstrac
         p2 !== nothing && (any_open = true)
         p3 !== nothing && (any_closed = true)
     end
-    any_cum || text!(ax_cum, 0.5 * t_end, sqrt(yl_cum[1] * yl_cum[2]);
-        text = "No finite cumulative defect data", align = (:center, :center),
-        color = :gray40)
+    pic_runs = [r for r in runs if !is_continuum_run(r)]
+    all_pic_no_remaps = !isempty(pic_runs) && all(r -> isempty(r.remap_times), pic_runs)
+    if !any_cum
+        text!(ax_cum, 0.5 * t_end, sqrt(yl_cum[1] * yl_cum[2]);
+            text = "No finite cumulative defect data", align = (:center, :center),
+            color = :gray40)
+    elseif all_pic_no_remaps
+        text!(ax_cum, 0.5 * t_end, sqrt(yl_cum[1] * yl_cum[2]);
+            text = "No remap events across loaded runs (defect = 0 at 10⁻¹⁶ floor)",
+            align = (:center, :center), color = :gray40, fontsize = 11)
+    end
     any_open || text!(ax_open, 0.5 * t_end, sqrt(yl_open[1] * yl_open[2]);
         text = "No open-loop defect data", align = (:center, :center), color = :gray40)
     any_closed || text!(ax_closed, 0.5 * t_end, sqrt(yl_closed[1] * yl_closed[2]);
@@ -1055,6 +1088,8 @@ function render_trigger_comparison(fixed_runs::AbstractVector,
         xticks = (xs_pos, x_labels), xticklabelrotation = pi / 6,
         limits = ((0.4, n + 0.6), yl_symp),
         yticks = safe_ticks_log(yl_symp[1], yl_symp[2]))
+    hlines!(ax_sy, [TRACE_FLOOR];
+        color = (:gray65, 0.55), linestyle = :dot, linewidth = 0.9)
     p_sf = _plot_safe_scatter!(ax_sy, xs_pos .- 0.14, symp_fix;
         color = :steelblue, marker = :circle, markersize = 10, label = "Fixed")
     p_sa = _plot_safe_scatter!(ax_sy, xs_pos .+ 0.14, symp_adp;

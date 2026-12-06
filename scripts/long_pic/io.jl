@@ -319,7 +319,30 @@ function _normalize_for_hdf5(result, meta)
             "entropy_boltzmann has length $(length(entropy_boltzmann)), expected $nf"))
     end
 
+    has_px = hasproperty(result, :particles_x) && !isempty(result.particles_x)
+    has_pv = hasproperty(result, :particles_v) && !isempty(result.particles_v)
+    has_pw = hasproperty(result, :particles_w) && !isempty(result.particles_w)
+    if has_px || has_pv || has_pw
+        (has_px && has_pv && has_pw) || throw(ArgumentError(
+            "particles_x, particles_v, and particles_w must all be present and non-empty together"))
+        particles_x = Matrix{Float32}(result.particles_x)
+        particles_v = Matrix{Float32}(result.particles_v)
+        particles_w = Matrix{Float32}(result.particles_w)
+        n_part = size(particles_x, 1)
+        size(particles_x) == (n_part, nf) || throw(DimensionMismatch(
+            "particles_x has size $(size(particles_x)), expected ($n_part, $nf)"))
+        size(particles_v) == (n_part, nf) || throw(DimensionMismatch(
+            "particles_v has size $(size(particles_v)), expected ($n_part, $nf)"))
+        size(particles_w) == (n_part, nf) || throw(DimensionMismatch(
+            "particles_w has size $(size(particles_w)), expected ($n_part, $nf)"))
+    else
+        particles_x = nothing
+        particles_v = nothing
+        particles_w = nothing
+    end
+
     (; t, x_eval, v_eval, f, E, series, mode_spectrum, rm, casimir_l2, entropy_boltzmann,
+        particles_x, particles_v, particles_w,
         attrs = (; case = case_str, case_title, tier = tier_str, trigger = trigger_str,
             method = method_str, label = label_str, status = status_str,
             error_class, error_message, failed_at, N = N_val, nx = nx_val, nv = nv_val,
@@ -378,6 +401,11 @@ function save_long_pic_hdf5(path::AbstractString, result, meta = NamedTuple())
             end
             if norm.entropy_boltzmann !== nothing
                 h5["entropy_boltzmann"] = norm.entropy_boltzmann
+            end
+            if norm.particles_x !== nothing
+                h5["particles_x", compress = 3] = norm.particles_x
+                h5["particles_v", compress = 3] = norm.particles_v
+                h5["particles_w", compress = 3] = norm.particles_w
             end
 
             a = attrs(h5)
@@ -489,6 +517,30 @@ function load_long_pic_hdf5(path::AbstractString)
                 "entropy_boltzmann has length $(length(entropy_boltzmann)), expected $nf"))
         end
 
+        has_px = haskey(h5, "particles_x")
+        has_pv = haskey(h5, "particles_v")
+        has_pw = haskey(h5, "particles_w")
+        if has_px || has_pv || has_pw
+            (has_px && has_pv && has_pw) || throw(ArgumentError(
+                "HDF5 file $path has incomplete particle datasets " *
+                "(need particles_x, particles_v, particles_w)"))
+            particles_x = Matrix{Float32}(read(h5["particles_x"]))
+            particles_v = Matrix{Float32}(read(h5["particles_v"]))
+            particles_w = Matrix{Float32}(read(h5["particles_w"]))
+            n_part = size(particles_x, 1)
+            size(particles_x) == (n_part, nf) || throw(DimensionMismatch(
+                "particles_x has size $(size(particles_x)), expected ($n_part, $nf)"))
+            size(particles_v) == (n_part, nf) || throw(DimensionMismatch(
+                "particles_v has size $(size(particles_v)), expected ($n_part, $nf)"))
+            size(particles_w) == (n_part, nf) || throw(DimensionMismatch(
+                "particles_w has size $(size(particles_w)), expected ($n_part, $nf)"))
+        else
+            particles_x = zeros(Float32, 0, 0)
+            particles_v = zeros(Float32, 0, 0)
+            particles_w = zeros(Float32, 0, 0)
+        end
+        has_particles = !isempty(particles_x)
+
         (; case = String(read_attribute(h5, "case")),
             case_title = String(read_attribute(h5, "case_title")),
             tier = String(read_attribute(h5, "tier")),
@@ -526,7 +578,8 @@ function load_long_pic_hdf5(path::AbstractString)
             symp_open_loop, symp_closed_loop,
             remap_dK, remap_dW, remap_dE,
             n_eff, empty_cell_frac, cell_rstd, outside_count, max_v,
-            mode_spectrum, casimir_l2, entropy_boltzmann)
+            mode_spectrum, casimir_l2, entropy_boltzmann,
+            particles_x, particles_v, particles_w, has_particles)
     end
 end
 

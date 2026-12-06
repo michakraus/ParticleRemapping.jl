@@ -6,7 +6,8 @@
 #         [--tier A|B|all] [--trigger fixed|adaptive|both] \
 #         [--methods csv] [--reference spline_galerkin|grid_arakawa|none] \
 #         [--runs-dir DIR] [--wall-limit SECONDS] [--tfinal FLOAT] \
-#         [--dt FLOAT] [--save-dt FLOAT] [--nx INT] [--nv-ref INT] [--R INT] [--smoke]
+#         [--dt FLOAT] [--save-dt FLOAT] [--nx INT] [--nv-ref INT] [--R INT] \
+#         [--save-particles|--no-particles] [--smoke]
 
 using ParticleRemapping
 using Printf
@@ -119,9 +120,10 @@ end
 """
     parse_simulate_args(args) -> NamedTuple
 
-Validate and parse space-separated `--flag value` CLI options (plus `--smoke`) for
-`scripts/long_pic/simulate.jl`. Throws `ArgumentError` on unknown flags, missing values,
-invalid option names, or non-positive numeric parameters.
+Validate and parse space-separated `--flag value` CLI options (plus `--smoke`,
+`--save-particles`, `--no-particles`) for `scripts/long_pic/simulate.jl`. Throws
+`ArgumentError` on unknown flags, missing values, invalid option names, or non-positive
+numeric parameters.
 """
 function parse_simulate_args(args)
     case_arg = "all"
@@ -138,6 +140,7 @@ function parse_simulate_args(args)
     nv_ref_arg = nothing
     R_arg = nothing
     smoke = false
+    save_particles = true
 
     nargs = length(args)
     i = 1
@@ -145,6 +148,14 @@ function parse_simulate_args(args)
         flag = String(args[i])
         if flag == "--smoke"
             smoke = true
+            i += 1
+            continue
+        elseif flag == "--save-particles"
+            save_particles = true
+            i += 1
+            continue
+        elseif flag == "--no-particles"
+            save_particles = false
             i += 1
             continue
         end
@@ -231,7 +242,8 @@ function parse_simulate_args(args)
     n_hist_v = smoke ? 32 : 128
 
     (; cases, tiers, triggers, methods = methods_override, reference, runs_dir,
-        wall_limit, tfinal, dt, save_dt, nx, nv_ref, R, n_hist_x, n_hist_v, smoke)
+        wall_limit, tfinal, dt, save_dt, nx, nv_ref, R, n_hist_x, n_hist_v, smoke,
+        save_particles)
 end
 
 function _exception_failure_result(case::ParticleRemapping.RealisticPICCase,
@@ -253,6 +265,9 @@ function _exception_failure_result(case::ParticleRemapping.RealisticPICCase,
         outside_count = Int[], max_v = Float64[],
         mode_spectrum = zeros(Float64, 0, 4), symp_cumulative = Float64[],
         remaps = NamedTuple[],
+        particles_x = zeros(Float32, 0, 0),
+        particles_v = zeros(Float32, 0, 0),
+        particles_w = zeros(Float32, 0, 0),
         julia = string(VERSION), package = string(pkgversion(ParticleRemapping)),
         vlasovmethods = string(pkgversion(VlasovMethods)))
 end
@@ -325,7 +340,8 @@ function run_simulation_plan(opts; io::IO = stdout)
                         ParticleRemapping.run_realistic_pic(case, method_key;
                             trigger, save_dt = opts.save_dt,
                             wall_time_limit = opts.wall_limit,
-                            n_hist_x = opts.n_hist_x, n_hist_v = opts.n_hist_v)
+                            n_hist_x = opts.n_hist_x, n_hist_v = opts.n_hist_v,
+                            save_particles = opts.save_particles)
                     catch e
                         e isa InterruptException && rethrow()
                         elapsed = (time_ns() - t0) * 1e-9
