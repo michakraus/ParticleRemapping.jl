@@ -1,5 +1,5 @@
 # Realistic long-time 1D1V Vlasov–Poisson benchmark cases, quiet-start stratified-jittered
-# weighted loader, fixed and adaptive remap triggers, 10-method factory, open/closed-loop
+# weighted loader, fixed and adaptive remap triggers, 11-method factory, open/closed-loop
 # canonical map hooks, and extension runner stubs. All names here remain module-qualified
 # under `ParticleRemapping` (no top-level exports).
 
@@ -284,69 +284,193 @@ function should_remap(trigger::AdaptiveDistortionTrigger, step::Integer, t::Real
 end
 
 """
+    GaugeProjectedRemap(method, grid; V_box = Inf, barrier = 1e-6, max_backtrack = 6)
+
+Compose a spatial-redistribution remap `method` with a trailing convex KL-entropy gauge projection
+([`gauge_moment_project`](@ref)) onto the pre-remap grid charge and global kinetic energy on
+`grid`, keeping every velocity inside `[−V_box, V_box]`. Because the trailing gauge step fixes
+every marker's canonical coordinates `(X, P)`, total momentum and open-loop symplecticity of
+`method` are preserved identically. For parametrised projection remaps (`KickDriftRemap`,
+`NonSeparableRemap` wrapped in `ShiftedRemap`), if the fitted parameters `θ` violate kinetic-energy
+feasibility, `θ` is backtracked along `s ⋅ θ` (`s = 2⁻ᵏ`, up to `max_backtrack` halvings) until
+exact charge and kinetic-energy conservation succeed.
+"""
+struct GaugeProjectedRemap{M <: AbstractRemap, G <: PeriodicGrid, T <: Real} <:
+       AbstractRemap
+    method::M
+    grid::G
+    V_box::T
+    barrier::T
+    max_backtrack::Int
+
+    function GaugeProjectedRemap(method::M, grid::G, V_box::T, barrier::T,
+            max_backtrack::Int) where {M <: AbstractRemap, G <: PeriodicGrid, T <: Real}
+        (V_box > zero(T) && !isnan(V_box)) ||
+            throw(ArgumentError("V_box must be positive (or Inf), got $V_box"))
+        (isfinite(barrier) && barrier >= zero(T)) ||
+            throw(ArgumentError("barrier must be finite and non-negative, got $barrier"))
+        max_backtrack >= 0 ||
+            throw(ArgumentError("max_backtrack must be non-negative, got $max_backtrack"))
+        new{M, G, T}(method, grid, V_box, barrier, max_backtrack)
+    end
+end
+
+function GaugeProjectedRemap(method::AbstractRemap, grid::PeriodicGrid;
+        V_box::Real = Inf, barrier::Real = 1e-6, max_backtrack::Integer = 6)
+    Vb, bar = promote(float(V_box), float(barrier))
+    GaugeProjectedRemap(method, grid, Vb, bar, Int(max_backtrack))
+end
+
+function remap(
+        gp::GaugeProjectedRemap{<:ShiftedRemap{<:Union{KickDriftRemap, NonSeparableRemap}}},
+        mk::Markers)
+    r1 = remap(gp.method, mk)
+    par = r1.info.parametrisation
+    θ = r1.info.θ
+    wt_0 = r1.markers.w
+    wt_fit = r1.info.targets.w
+    shift = gp.method.shift
+    L = gp.method.L
+    x_in = mod.(mk.x .+ shift, L)
+    p_in = momentum(mk)
+    m = mk.m
+    V_box = gp.V_box
+    K_ref = kinetic_energy(mk)
+    M_ref = sum(mk.w)
+    for bt in 0:(gp.max_backtrack)
+        s = ldexp(1.0, -bt)
+        X_s, P_s = if bt == 0
+            r1.info.X, r1.info.P
+        else
+            Xa, Pa, _ = Projection._apply_map(par, s .* θ, x_in, p_in, mk.w, m)
+            Xa, Pa
+        end
+        all(isfinite, X_s) && all(isfinite, P_s) || continue
+        K_min = sum(abs, P_s)^2 / (2 * m * M_ref)
+        K_min < 0.98 * K_ref || continue
+        x_s = periodic_wrap.(X_s .- shift, L / 2)
+        wt = bt == 0 ? wt_0 : wt_fit
+        w_pr = max.(wt, 1.05 .* abs.(P_s) ./ (m * V_box) .+ 1e-14)
+        mk_l = from_canonical(x_s, P_s, w_pr; m)
+        dτmin = bt < gp.max_backtrack ? 0.25 : 1e-4
+        proj = gauge_moment_project(mk_l, mk, gp.grid; V_box, barrier = gp.barrier,
+            dτ0 = 1.0, dτmin)
+        if proj.τ == 1.0 && proj.dK < 1e-10 && proj.dQ < 1e-10
+            return RemapResult(proj.markers,
+                (; inner = r1.info, scale_θ = s, X = X_s, P = P_s,
+                    gauge_τ = proj.τ, gauge_dM = proj.dM, gauge_dK = proj.dK,
+                    gauge_dQ = proj.dQ))
+        end
+    end
+    RemapResult(Markers(copy(mk.x), copy(mk.v), copy(mk.w); m),
+        (; inner = r1.info, scale_θ = 0.0, X = x_in, P = p_in,
+            gauge_τ = 1.0, gauge_dM = 0.0, gauge_dK = 0.0, gauge_dQ = 0.0))
+end
+
+function remap(gp::GaugeProjectedRemap, mk::Markers)
+    r1 = remap(gp.method, mk)
+    P1 = momentum(r1.markers)
+    m = mk.m
+    K_ref = kinetic_energy(mk)
+    M_ref = sum(mk.w)
+    K_min = sum(abs, P1)^2 / (2 * m * M_ref)
+    if all(isfinite, r1.markers.x) && all(isfinite, P1) && K_min < 0.98 * K_ref
+        x1 = periodic_wrap.(r1.markers.x, gp.grid.L / 2)
+        w_base = length(r1.markers) == length(mk) ? mk.w : r1.markers.w
+        w_pr = max.(w_base, 1.05 .* abs.(P1) ./ (m * gp.V_box) .+ 1e-14)
+        mk_l = from_canonical(x1, P1, w_pr; m)
+        proj = gauge_moment_project(mk_l, mk, gp.grid; V_box = gp.V_box,
+            barrier = gp.barrier, dτ0 = 1.0)
+        if proj.τ == 1.0 && proj.dK < 1e-10 && proj.dQ < 1e-10
+            return RemapResult(proj.markers,
+                (; inner = r1.info, scale_θ = 1.0, gauge_τ = proj.τ, gauge_dM = proj.dM,
+                    gauge_dK = proj.dK, gauge_dQ = proj.dQ))
+        end
+    end
+    RemapResult(Markers(copy(mk.x), copy(mk.v), copy(mk.w); m),
+        (; inner = r1.info, scale_θ = 0.0, gauge_τ = 1.0, gauge_dM = 0.0,
+            gauge_dK = 0.0, gauge_dQ = 0.0))
+end
+
+"""
     REALISTIC_PIC_METHODS
 
-The ten method keys accepted by `realistic_pic_method`: `:none`, `:gauge`, `:sliced`,
+The eleven method keys accepted by `realistic_pic_method`: `:none`, `:gauge`, `:sliced`,
 `:projection`, `:projection_charge`, `:nonseparable`, `:nonseparable_charge`,
-`:grid_lumped`, `:fe_projection`, and `:moment_merge_split`.
+`:grid_lumped`, `:grid_m4prime`, `:fe_projection`, and `:moment_merge_split`.
 """
 const REALISTIC_PIC_METHODS = (:none, :gauge, :sliced, :projection, :projection_charge,
-    :nonseparable, :nonseparable_charge, :grid_lumped, :fe_projection,
+    :nonseparable, :nonseparable_charge, :grid_lumped, :grid_m4prime, :fe_projection,
     :moment_merge_split)
 
 """
     realistic_pic_method(key::Symbol, case::RealisticPICCase)
 
 Build the remap method for `key` (one of `REALISTIC_PIC_METHODS`) sized to `case`. Returns
-`nothing` for `:none`. Projection variants wrap `[0, L)` methods in `ShiftedRemap(method, L/2, L)`
-with `maxit = 10`, `target_exponent = 0.25`, `moser_floor = 1e-4`, and `clamp_box = true`
-(`:projection` and `:projection_charge` use `nξ = 12, nv = 14, nw = 6`; `:nonseparable` and
-`:nonseparable_charge` use `nξ = 6, nv = 7, nℓ = 3`); `*_charge` variants attach
-`ChargeConservingReweighting(L, nx)`. `:moment_merge_split` scales
+`nothing` for `:none`. `:gauge` attaches a velocity-box barrier at `V_box = case.V`; `:sliced`
+uses state-anchored lifts with quantile momentum targets wrapped in `GaugeProjectedRemap`;
+projection variants wrap `[0, L)` methods in `GaugeProjectedRemap(ShiftedRemap(method, L/2, L),
+grid; V_box = V)` with `β = 0.1`, `energy_weight = 100.0`, `maxit = 10`, `target_exponent = 0.25`,
+`moser_floor = 1e-4`, and `clamp_box = true` (`:projection` and `:projection_charge` use
+`nξ = 12, nv = 14, nw = 6`; `:nonseparable` and `:nonseparable_charge` use
+`nξ = 6, nv = 7, nℓ = 3`; `*_charge` variants attach `ChargeConservingReweighting(L, nx)`);
+`:grid_m4prime` uses 4th-order `M4PrimeGridResample`; `:moment_merge_split` scales
 `max_per_cell = max(2, ceil(Int, 2.5 * N / (nx * 16)))` so large-`N` runs stay `O(N)`.
 """
 function realistic_pic_method(key::Symbol, case::RealisticPICCase)
     L, V, nx = case.L, case.V, case.nx
     N = length(case.markers)
     shift = L / 2
+    grid = PeriodicGrid(L, nx)
     n_hat_x = min(16, max(4, min(nx, isqrt(N))))
     hats = HatProjection(n_hat_x, n_hat_x + 1)
 
     if key === :none
         return nothing
     elseif key === :gauge
-        return GaugeRezoning(PeriodicGrid(L, nx))
+        return GaugeRezoning(grid; V_box = V, dτ0 = 0.25)
     elseif key === :sliced
         B_v = _nearest_divisor(N, 15 * sqrt(N / 900))
         B_x = _nearest_divisor(N, 90 * sqrt(N / 900))
-        Vmax = maximum(abs, case.markers.v)
+        Vmax = max(V, maximum(abs, case.markers.v))
         Vmax > 0 || throw(ArgumentError(
             "realistic_pic_method(:sliced) needs max |v| > 0, got $Vmax"))
-        return SlicedQuantileRemap(; Lx = L / 2, Vmax, B_v, B_x)
+        inner = SlicedQuantileRemap(; Lx = L / 2, Vmax, B_v, B_x, β_mean_q = 0.5,
+            β_intra_q = 0.5, β_mean_p = 0.15, β_intra_p = 0.15, iterations = 0,
+            state_anchors = true, quantile_momentum_targets = true)
+        return GaugeProjectedRemap(inner, grid; V_box = V)
     elseif key === :projection
-        return ShiftedRemap(
-            KickDriftRemap(; L, V, nξ = 12, nv = 14, nw = 6, projection = hats, maxit = 10,
-                target_exponent = 0.25, moser_floor = 1e-4, clamp_box = true),
-            shift, L)
-    elseif key === :projection_charge
-        return ShiftedRemap(
-            KickDriftRemap(; L, V, nξ = 12, nv = 14, nw = 6, projection = hats, maxit = 10,
-                target_exponent = 0.25, moser_floor = 1e-4, clamp_box = true,
-                charge = ChargeConservingReweighting(L, nx)),
-            shift, L)
-    elseif key === :nonseparable
-        return ShiftedRemap(
-            NonSeparableRemap(; L, V, nξ = 6, nv = 7, nℓ = 3, projection = hats,
-                maxit = 10, target_exponent = 0.25, moser_floor = 1e-4, clamp_box = true),
-            shift, L)
-    elseif key === :nonseparable_charge
-        return ShiftedRemap(
-            NonSeparableRemap(; L, V, nξ = 6, nv = 7, nℓ = 3, projection = hats,
+        inner = ShiftedRemap(
+            KickDriftRemap(; L, V, nξ = 12, nv = 14, nw = 6, projection = hats, β = 0.1,
                 maxit = 10, target_exponent = 0.25, moser_floor = 1e-4, clamp_box = true,
-                charge = ChargeConservingReweighting(L, nx)),
+                energy_weight = 100.0),
             shift, L)
+        return GaugeProjectedRemap(inner, grid; V_box = V)
+    elseif key === :projection_charge
+        inner = ShiftedRemap(
+            KickDriftRemap(; L, V, nξ = 12, nv = 14, nw = 6, projection = hats, β = 0.1,
+                maxit = 10, target_exponent = 0.25, moser_floor = 1e-4, clamp_box = true,
+                energy_weight = 100.0, charge = ChargeConservingReweighting(L, nx)),
+            shift, L)
+        return GaugeProjectedRemap(inner, grid; V_box = V)
+    elseif key === :nonseparable
+        inner = ShiftedRemap(
+            NonSeparableRemap(; L, V, nξ = 6, nv = 7, nℓ = 3, projection = hats, β = 0.1,
+                maxit = 10, target_exponent = 0.25, moser_floor = 1e-4, clamp_box = true,
+                energy_weight = 100.0),
+            shift, L)
+        return GaugeProjectedRemap(inner, grid; V_box = V)
+    elseif key === :nonseparable_charge
+        inner = ShiftedRemap(
+            NonSeparableRemap(; L, V, nξ = 6, nv = 7, nℓ = 3, projection = hats, β = 0.1,
+                maxit = 10, target_exponent = 0.25, moser_floor = 1e-4, clamp_box = true,
+                energy_weight = 100.0, charge = ChargeConservingReweighting(L, nx)),
+            shift, L)
+        return GaugeProjectedRemap(inner, grid; V_box = V)
     elseif key === :grid_lumped
         return GridResample(; L, V, projection = hats)
+    elseif key === :grid_m4prime
+        return M4PrimeGridResample(; L, V)
     elseif key === :fe_projection
         n_side = isqrt(N)
         nx_fe = min(nx, max(1, n_side ÷ 3))
@@ -455,6 +579,54 @@ function _closed_loop_canonical_map(
         p = z[(N + 1):(2N)]
         out = inner_map(pack(x_in, p))
         pack(out[1:N] .- shift, out[(N + 1):(2N)])
+    end
+end
+
+function _open_loop_canonical_map(
+        gp::GaugeProjectedRemap{<:ShiftedRemap{<:Union{KickDriftRemap, NonSeparableRemap}}},
+        before::Markers, result)
+    s = gp.method
+    before_in = _shift_in(s, before)
+    N = length(before)
+    θ_eff = result.info.scale_θ .* result.info.inner.θ
+    par = result.info.inner.parametrisation
+    w0 = copy(before_in.w)
+    mass = before_in.m
+    x0 = copy(before.x)
+    x0_in = copy(before_in.x)
+    shift = s.shift
+    return function (z::AbstractVector)
+        x_in = x0_in .+ (z[1:N] .- x0)
+        p = z[(N + 1):(2N)]
+        X, P, _ = Projection._apply_map(par, θ_eff, x_in, p, w0, mass)
+        pack(X .- shift, P)
+    end
+end
+
+function _open_loop_canonical_map(gp::GaugeProjectedRemap, before::Markers, result)
+    _open_loop_canonical_map(gp.method, before,
+        RemapResult(result.markers, result.info.inner))
+end
+
+function _closed_loop_canonical_map(
+        gp::GaugeProjectedRemap{<:ShiftedRemap{<:Union{KickDriftRemap, NonSeparableRemap}}},
+        before::Markers)
+    N = length(before)
+    w0 = copy(before.w)
+    mass = before.m
+    shift = gp.method.shift
+    return function (z::AbstractVector)
+        x = z[1:N]
+        p = z[(N + 1):(2N)]
+        mk = from_canonical(x, p, w0; m = mass)
+        r = try
+            remap(gp, mk)
+        catch e
+            e isa _REMAP_FAILURES || rethrow()
+            return fill(NaN, 2N)
+        end
+        length(r.markers) == N || return fill(NaN, 2N)
+        pack(r.info.X .- shift, r.info.P)
     end
 end
 

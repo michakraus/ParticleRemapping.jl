@@ -247,4 +247,116 @@ function remap(method::ConservativeFEProjection, mk::Markers)
             projection_residual = res))
 end
 
-export GridResample, ConservativeFEProjection, REFERENCE_METHODS
+# Monaghan (1985) / Cottet–Koumoutsakos (2000) 4th-order extrapolated cubic B-spline kernel M₄'.
+function _m4prime(u::T) where {T <: Real}
+    a = abs(u)
+    if a < one(T)
+        return one(T) - T(2.5) * a * a + T(1.5) * a * a * a
+    elseif a < T(2)
+        t = T(2) - a
+        return T(0.5) * t * t * (one(T) - a)
+    else
+        return zero(T)
+    end
+end
+
+"""
+    M4PrimeGridResample(; L, V)
+
+Fourth-order moment-preserving `M₄'` grid-remeshing reference baseline on `[−L/2, L/2) × [−V, V]`
+following Monaghan (1985) and Cottet & Koumoutsakos (2000).
+
+`remap(method, mk)` deposits the incoming markers directly onto the uniform `n × n` cell-centre
+lattice (`N = n²`) using the tensor-product `M₄'` kernel (periodic in `x`, clamped at velocity
+boundaries so total weight is conserved identically). For markers whose 4-point velocity stencil
+lies strictly inside `[−V, V]`, total weight, momentum, and kinetic energy are conserved to
+round-off; by Godunov's barrier, small negative weights may occur near steep phase-space gradients.
+Because target positions are fixed on the lattice, the map is non-symplectic (`Φ*ω ≡ 0`).
+
+The `info` holds `(; min_weight, negative_weights)`. An `ArgumentError` refuses non-positive or
+non-finite `L` or `V`, `d × N` markers, non-finite coordinates or weights, or a non-square `N`.
+"""
+struct M4PrimeGridResample{T <: Real} <: AbstractRemap
+    L::T
+    V::T
+
+    function M4PrimeGridResample(L::T, V::T) where {T <: Real}
+        isfinite(L) && L > zero(T) ||
+            throw(ArgumentError("M4PrimeGridResample needs finite L > 0, got L = $L"))
+        isfinite(V) && V > zero(T) ||
+            throw(ArgumentError("M4PrimeGridResample needs finite V > 0, got V = $V"))
+        new{T}(L, V)
+    end
+end
+
+function M4PrimeGridResample(; L::Real, V::Real)
+    Lf, Vf = promote(float(L), float(V))
+    M4PrimeGridResample(Lf, Vf)
+end
+
+function remap(method::M4PrimeGridResample, mk::Markers)
+    mk.x isa AbstractVector ||
+        throw(ArgumentError("M4PrimeGridResample acts on 1D-1V markers"))
+    Base.require_one_based_indexing(mk.x, mk.v, mk.w)
+    N = length(mk)
+    n = _lattice_side(N)
+    n === nothing && throw(ArgumentError(
+        "M4PrimeGridResample places an n × n lattice, so N must be a square n^2 >= 1, " *
+        "got N = $N"))
+    all(isfinite, mk.x) && all(isfinite, mk.v) && all(isfinite, mk.w) ||
+        throw(ArgumentError(
+            "M4PrimeGridResample needs finite marker positions, velocities and weights"))
+
+    T = float(promote_type(typeof(method.L), typeof(method.V), eltype(mk.x), eltype(mk.v),
+        eltype(mk.w), typeof(mk.m)))
+    L = T(method.L)
+    V = T(method.V)
+    hL = L / T(2)
+    dx = L / T(n)
+    dv = T(2) * V / T(n)
+    inv_dx = inv(dx)
+    inv_dv = inv(dv)
+
+    W = zeros(T, n, n)
+    @inbounds for a in 1:N
+        xa = mod(T(mk.x[a]) + hL, L)
+        va = clamp(T(mk.v[a]), -V, V)
+        wa = T(mk.w[a])
+        sx = xa * inv_dx + T(0.5)
+        sv = (va + V) * inv_dv + T(0.5)
+        ix0 = floor(Int, sx)
+        iv0 = floor(Int, sv)
+        for di in -1:2
+            ix = ix0 + di
+            wx = _m4prime(sx - T(ix))
+            iszero(wx) && continue
+            ixp = mod1(ix, n)
+            w_ax = wa * wx
+            for dj in -1:2
+                iv = iv0 + dj
+                wv = _m4prime(sv - T(iv))
+                iszero(wv) && continue
+                ivc = clamp(iv, 1, n)
+                W[ixp, ivc] += w_ax * wv
+            end
+        end
+    end
+
+    x_out = Vector{T}(undef, N)
+    v_out = Vector{T}(undef, N)
+    w_out = Vector{T}(undef, N)
+    idx = 0
+    @inbounds for i in 1:n
+        xi = -hL + (T(i) - T(0.5)) * dx
+        for j in 1:n
+            idx += 1
+            x_out[idx] = xi
+            v_out[idx] = -V + (T(j) - T(0.5)) * dv
+            w_out[idx] = W[i, j]
+        end
+    end
+    RemapResult(Markers(x_out, v_out, w_out; m = T(mk.m)),
+        (; min_weight = minimum(w_out), negative_weights = count(<(zero(T)), w_out)))
+end
+
+export GridResample, ConservativeFEProjection, M4PrimeGridResample, REFERENCE_METHODS

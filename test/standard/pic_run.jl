@@ -1168,13 +1168,25 @@ end
     @test all(isfinite, view(r_drop.particles_x, 1:98, 3)) &&
           all(isnan, view(r_drop.particles_x, 99:100, 3))
 
-    # ConservativeFEProjection runs cleanly in run_realistic_pic with save_particles = true
-    r_fe = ParticleRemapping.run_realistic_pic(case, :fe_projection; trigger = trig,
+    # ConservativeFEProjection and M4PrimeGridResample run cleanly in run_realistic_pic with save_particles = true
+    for key in (:fe_projection, :grid_m4prime)
+        r_ref = ParticleRemapping.run_realistic_pic(case, key; trigger = trig,
+            save_dt = 0.25, n_hist_x = 8, n_hist_v = 16, symp_pairs = 2,
+            save_particles = true)
+        @test r_ref.status === :success
+        @test length(r_ref.remaps) == 2
+        @test maximum(r_ref.rel_mass) < 1e-12
+        @test all(isfinite, r_ref.symp_cumulative)
+        @test size(r_ref.particles_w) == (100, length(r_ref.t))
+    end
+
+    # GaugeProjectedRemap (:projection) preserves open-loop symplecticity, energy, and box bounds
+    r_pr = ParticleRemapping.run_realistic_pic(case, :projection; trigger = trig,
         save_dt = 0.25, n_hist_x = 8, n_hist_v = 16, symp_pairs = 2,
-        save_particles = true)
-    @test r_fe.status === :success
-    @test length(r_fe.remaps) == 2
-    @test maximum(r_fe.rel_mass) < 1e-12
-    @test all(isfinite, r_fe.symp_cumulative)
-    @test size(r_fe.particles_w) == (100, length(r_fe.t))
+        track_cumulative_symp = false)
+    @test r_pr.status === :success
+    @test length(r_pr.remaps) == 2
+    @test maximum(r_pr.rel_mass) < 1e-12
+    @test maximum(r_pr.rel_energy) < 1e-2
+    @test all(rm -> isfinite(rm.symp_open_loop) && rm.symp_open_loop < 1e-8, r_pr.remaps)
 end

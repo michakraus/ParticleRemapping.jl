@@ -864,6 +864,29 @@
     `--no-cum-symp` in `scripts/long_pic/simulate.jl`), uses the exact identity canonical Jacobian
     for `GaugeRezoning` in `_advance_cumulative_symp!`, and raises the `P_scale` threshold from
     `1e-6` to `1e-2` so zero-momentum jittered cases normalise by `M₀ v_th`.
+- Velocity-box containment, convex moment-conserving gauge projection, and 4th-order `M₄'` grid
+  remeshing for realistic long-time PIC benchmarks:
+  - `GaugeRezoning` (`src/remapping/gauge.jl`) adds a `QRIteration` SVD fallback on
+    `LAPACKException` in `gauge_newton_step` and opt-in velocity-box barrier parameters
+    (`V_box = nothing`, `barrier = 1e-5`, `μ_up_cap = 1.0`, `μ_dn_cap = 3.0`), preserving the
+    diagonal Hessian and exact closed-loop symplecticity while eliminating tail blow-up and
+    adaptive SVD failures (`V_box = case.V` in `realistic_pic_method(:gauge, case)`).
+  - Added `gauge_moment_project` (`src/remapping/gauge.jl`) and `GaugeProjectedRemap`
+    (`src/standard/realistic_pic.jl`), projecting redistributed markers onto the pre-remap grid
+    charge and global kinetic energy via a convex KL-entropy gauge step in weight space with
+    `W_a > |P_a| / (m V_box)` (exact momentum, mass, grid charge, kinetic energy, open-loop
+    symplecticity, and velocity-box containment).
+  - Added opt-in `state_anchors` and `quantile_momentum_targets` on `SlicedQuantileRemap`
+    (`src/sliced/map.jl`) and opt-in `energy_weight` on `fit_remap_parameters`, `KickDriftRemap`,
+    and `NonSeparableRemap` (`src/projection/fit.jl`, `src/projection/remap.jl`), enabled with
+    `GaugeProjectedRemap` in `realistic_pic_method`; replaced allocating `_φterms` and per-marker
+    `ForwardDiff.jacobian` in `nonseparable_map` (`src/projection/parametrisation.jl`) with
+    zero-allocation B-spline slope/Hessian loops and scalar `2 × 2` linear algebra (3.3× faster
+    `NonSeparableRemap` at `N = 2500`).
+  - Added `M4PrimeGridResample` (`:grid_m4prime` in `REALISTIC_PIC_METHODS`,
+    `src/standard/reference.jl`) implementing Monaghan (1985) / Cottet–Koumoutsakos (2000)
+    4th-order moment-preserving grid remeshing, and synced `scripts/long_pic/io.jl` `P_scale`
+    threshold to `1e-2`.
 
 ### Removed
 

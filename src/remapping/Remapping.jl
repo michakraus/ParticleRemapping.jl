@@ -10,9 +10,10 @@ module Remapping
 using ..ParticleRemapping: ParticleRemapping, AbstractRemap, Markers, PeriodicGrid,
                            RemapResult, RemapStage,
                            cellof, fd_jacobian, from_canonical, grid_moment,
-                           interpolate_stages, momentum, pullback_residual, shape
+                           interpolate_stages, kinetic_energy, momentum, pullback_residual,
+                           shape
 import ..ParticleRemapping: remap, remap_frames, remap_states
-using LinearAlgebra: Diagonal, norm, pinv
+using LinearAlgebra: Diagonal, LAPACKException, QRIteration, norm, pinv, svd
 using Random: Xoshiro
 using SparseArrays: dropzeros!, sparse, spdiagm, spzeros
 
@@ -30,7 +31,7 @@ export GaugeRezoning, GaugeRezoningProblem
 export velocity_groups, gauge_targets, speed_gap_ratio, mean_gap_ratio
 export gauge_constraints, gauge_objective, gauge_objective_gradient, gauge_stationarity
 export gauge_hessian, gauge_kkt_matrix, gauge_schur_matrix, gauge_newton_step, gauge_merit
-export gauge_newton, gauge_homotopy
+export gauge_newton, gauge_homotopy, gauge_moment_project
 export lambert_w0, charge_constraint_example, charge_stretches, charge_constraint_residual
 export charge_multiplier_limit, charge_stationary_point, charge_fold
 export eight_marker_example, eight_marker_homotopy

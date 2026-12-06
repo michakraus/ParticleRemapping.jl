@@ -15,6 +15,7 @@ const LONG_PIC_METHOD_LABELS = Dict{String, String}(
     "nonseparable" => "Non-Separable Projection",
     "nonseparable_charge" => "Non-Separable + Charge",
     "grid_lumped" => "Grid Resample (Lumped)",
+    "grid_m4prime" => "Grid Remesh (M4')",
     "fe_projection" => "Conservative FE Projection",
     "moment_merge_split" => "Moment Merge/Split",
     "grid_arakawa" => "Grid Arakawa (RK4)",
@@ -107,7 +108,7 @@ function _compute_relative_conservation(mass::Vector{Float64}, momentum::Vector{
     Ekin0 = energy_kin[1]
     rel_mass = abs.(mass .- M0) ./ max(abs(M0), 1e-16)
     v_th = M0 > 0.0 && Ekin0 > 0.0 ? sqrt(2.0 * Ekin0 / M0) : 1.0
-    P_scale = abs(P0) > 1e-6 * abs(M0) * v_th ? abs(P0) : max(abs(M0) * v_th, 1e-16)
+    P_scale = abs(P0) > 1e-2 * abs(M0) * v_th ? abs(P0) : max(abs(M0) * v_th, 1e-16)
     rel_momentum = abs.(momentum .- P0) ./ P_scale
     rel_energy = abs.(energy .- E0) ./ max(abs(E0), 1e-16)
     rel_mass, rel_momentum, rel_energy

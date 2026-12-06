@@ -340,3 +340,51 @@ end
     @test maximum(abs, r.info.μ) ≤ 8eps()
     @test r.markers.v ≈ mk.v rtol=8eps()
 end
+
+@testset "GaugeRezoning velocity-box barrier and gauge_moment_project" begin
+    rng = Xoshiro(20261206)
+    L, V = 4π, 6.0
+    grid = PeriodicGrid(L, 16)
+    N = 400
+    xs = -L / 2 .+ L .* rand(rng, N)
+    vs = clamp.(2.0 .* randn(rng, N), -5.5, 5.5)
+    # Avoid exact zero speed
+    vs = [abs(v) < 0.05 ? (v >= 0 ? 0.1 : -0.1) : v for v in vs]
+    ws = (0.1 .+ exp.(-vs .^ 2 ./ 4)) .* (1.0 .+ 0.2 .* cos.(0.5 .* xs))
+    ws .*= L / sum(ws)
+    mk = Markers(xs, vs, ws; m = 1.0)
+
+    # Boxed GaugeRezoning keeps all velocities inside [-V, V] and conserves grid moments
+    r_box = remap(GaugeRezoning(grid; V_box = V), mk)
+    @test r_box.info.τ > 0
+    @test maximum(abs, r_box.markers.v) <= V
+    @test isapprox(total_weight(r_box.markers), total_weight(mk); rtol = 1e-12)
+    @test isapprox(total_momentum(r_box.markers), total_momentum(mk); atol = 1e-12,
+        rtol = 1e-12)
+    @test isapprox(kinetic_energy(r_box.markers), kinetic_energy(mk); rtol = 1e-12)
+    @test maximum(abs, grid_moment(grid, r_box.markers, 0) .- grid_moment(grid, mk, 0)) <
+          1e-12
+
+    # Guards on GaugeRezoning box parameters
+    @test_throws r"^ArgumentError: V_box must be positive" GaugeRezoning(grid; V_box = 0.0)
+    @test_throws r"^ArgumentError: barrier must be finite and non-negative" GaugeRezoning(
+        grid; barrier = -1e-5)
+    @test_throws r"^ArgumentError: μ_up_cap must be finite and positive" GaugeRezoning(
+        grid; μ_up_cap = 0.0)
+    @test_throws r"^ArgumentError: μ_dn_cap must be finite and positive" GaugeRezoning(
+        grid; μ_dn_cap = -1.0)
+
+    # gauge_moment_project restores exact grid charge and kinetic energy after a perturbation
+    # that increases kinetic energy while keeping canonical momenta unchanged
+    w_pert = mk.w .* (0.75 .+ 0.15 .* sin.(0.5 .* xs))
+    mk_pert = from_canonical(copy(mk.x), momentum(mk), w_pert; m = mk.m)
+    @test abs(kinetic_energy(mk_pert) - kinetic_energy(mk)) / kinetic_energy(mk) > 0.1
+    proj = gauge_moment_project(mk_pert, mk, grid; V_box = V)
+    @test proj.τ == 1.0
+    @test proj.dM < 1e-12
+    @test proj.dK < 1e-12
+    @test proj.dQ < 1e-12
+    @test isapprox(total_momentum(proj.markers), total_momentum(mk); atol = 1e-12,
+        rtol = 1e-12)
+    @test maximum(abs, proj.markers.v) <= V
+end
