@@ -19,6 +19,7 @@ end
 const NEGATIVE_CLIP_COLOR = RGBf(0.85, 0.22, 0.30)
 const NEGATIVE_CLIP_EPS = -1e-10
 const TRACE_FLOOR = 1e-16
+const TRACE_CEIL = 1e12
 
 const ALL_REALISTIC_CASES = (
     "two_stream", "bump_on_tail", "linear_landau", "nonlinear_landau")
@@ -70,16 +71,17 @@ function status_badge(run)
 end
 
 """
-    clamp_error_trace(vals; floor = TRACE_FLOOR) -> Vector{Float64}
+    clamp_error_trace(vals; floor = TRACE_FLOOR, ceiling = TRACE_CEIL) -> Vector{Float64}
 
-Map each finite value `v` to `max(abs(Float64(v)), floor)` and each non-finite value to
-`NaN` for safe `log10` plotting.
+Map each finite value `v` to `clamp(abs(Float64(v)), floor, ceiling)` and each non-finite
+value to `NaN` for safe `Float32`/`log10` plotting.
 """
-function clamp_error_trace(vals::AbstractVector{<:Real}; floor::Float64 = TRACE_FLOOR)
+function clamp_error_trace(vals::AbstractVector{<:Real};
+        floor::Float64 = TRACE_FLOOR, ceiling::Float64 = TRACE_CEIL)
     out = Vector{Float64}(undef, length(vals))
     for i in eachindex(vals)
         v = Float64(vals[i])
-        out[i] = isfinite(v) ? max(abs(v), floor) : NaN
+        out[i] = isfinite(v) ? clamp(abs(v), floor, ceiling) : NaN
     end
     out
 end
@@ -102,16 +104,18 @@ end
 floor10(x::Real) = floor(log10(x))
 
 """
-    log_ylimits(series_list; floor = TRACE_FLOOR, fallback = (10.0^(floor10(TRACE_FLOOR) - 0.5), 1.0)) -> Tuple{Float64, Float64}
+    log_ylimits(series_list; floor = TRACE_FLOOR, ceiling = TRACE_CEIL, fallback = (10.0^(floor10(TRACE_FLOOR) - 0.5), 1.0)) -> Tuple{Float64, Float64}
 
 Compute positive `log10`-safe y-axis limits across `series_list` with 0.5 decades of lower
 padding below the lowest finite value so floor-clamped traces sit clearly above the bottom
-axis spine. Returns `fallback` when every entry across all series is non-finite or
+axis spine, and cap the upper limit at `ceiling` so CairoMakie `Float32` transforms cannot
+overflow. Returns `fallback` when every entry across all series is non-finite or
 non-positive. Pass `floor = nothing` to let the lower limit track the minimum positive data
 value (down to `TRACE_FLOOR`).
 """
 function log_ylimits(series_list;
         floor::Union{Nothing, Float64} = TRACE_FLOOR,
+        ceiling::Float64 = TRACE_CEIL,
         fallback::Tuple{Float64, Float64} = (10.0^(floor10(TRACE_FLOOR) - 0.5), 1.0))
     has_finite = false
     ymin = Inf
@@ -134,7 +138,8 @@ function log_ylimits(series_list;
     lo_val = floor === nothing ? max(ymin, TRACE_FLOOR) : min(floor, ymin)
     base_exp = floor10(lo_val)
     lo_exp = base_exp - 0.5
-    hi_exp = ceil(log10(max(ymax, 10.0^(base_exp + 2.0)))) + 0.5
+    hi_val = min(max(ymax, 10.0^(base_exp + 2.0)), ceiling)
+    hi_exp = ceil(log10(hi_val)) + 0.5
     (10.0^lo_exp, 10.0^hi_exp)
 end
 
