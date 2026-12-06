@@ -26,7 +26,8 @@ const VALID_TIERS = ("A", "B")
 const VALID_TRIGGERS = ("fixed", "adaptive")
 const DEFAULT_PIC_METHOD_ORDER = (
     "none", "gauge", "sliced", "projection", "projection_charge",
-    "nonseparable", "nonseparable_charge", "grid_lumped", "moment_merge_split")
+    "nonseparable", "nonseparable_charge", "grid_lumped", "fe_projection",
+    "moment_merge_split")
 const REFERENCE_SOLVERS = ("spline_galerkin", "grid_arakawa")
 const VALID_PLOT_METHODS = (
     DEFAULT_PIC_METHOD_ORDER..., "reference_spline_galerkin", "reference_grid_arakawa")

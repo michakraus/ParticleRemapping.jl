@@ -148,6 +148,7 @@ case_conservation
 case_displacement
 case_reference
 GridResample
+ConservativeFEProjection
 REFERENCE_METHODS
 case_method
 run_case

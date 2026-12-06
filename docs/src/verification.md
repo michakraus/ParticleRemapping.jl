@@ -10,6 +10,7 @@ evaluated during the documentation build. Every structural identity test include
 negative control asserting the margin by which the identity breaks when a hypothesis is dropped.
 This chapter maps each verification artefact to the chapter it checks, ordered to match the manual:
 
+- [Diagnostics](@ref verification-diagnostics),
 - [Hamiltonian particle projection](@ref projection-verification),
 - [Spline-projection redistribution](@ref rd-verification),
 - [Gauge rezoning and canonical transport](@ref remap-verification),
@@ -87,7 +88,7 @@ the tutorial prose, mathematics, cross-references, citations, and known-issues p
   keys, `\includegraphics` PDFs against `scripts/<construction>/make_figures.jl`, `\label`/`\eqref`/
   `\ref` and `(@id ...)` uniqueness, committed benchmark dates and `% sync-check:` numbers, and
   1-to-1 ID parity between `KNOWN_ISSUES.md` and `docs/src/verification/known_issues.md`.
-- **`test/verification/notes_sync.jl`**: verifies all 27 entries of `docs/src/refs.bib` against
+- **`test/verification/notes_sync.jl`**: verifies all 30 entries of `docs/src/refs.bib` against
   their authoritative metadata records, `KNOWN_ISSUES.md` ↔ `docs/src/verification/known_issues.md`
   parity, `docs/make.jl` wiring, and `scripts/check_notes_sync.jl` across `--docs-only` and
   synthetic drift fixtures (LF and CRLF).

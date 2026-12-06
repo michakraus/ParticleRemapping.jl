@@ -120,9 +120,11 @@ Every construction chapter follows the same layout:
 
 **Closing chapters.**
 
-- [Comparison and open questions](comparison.md) compares all four constructions across the
-  standard benchmark suite, conserved quantities, structural limits, ``3\text{D}3\text{V}``
-  bottlenecks, and open research problems.
+- [Comparison and open questions](@ref comparison) documents the non-symplectic reference
+  baselines ([Previous methods](@ref comparison-previous-methods)), compares all constructions
+  across the standard benchmark suite, conserved quantities, structural limits, and
+  ``3\text{D}3\text{V}`` bottlenecks ([Comparison](@ref comparison)), and collects open research
+  problems ([Open questions](@ref open-questions)).
 - [Verification](@ref verification) documents every test file and reproduction script, the
   numerical checks against the four research notes, and the
   [Known issues](@ref verification-known-issues) appendix summarising active repository issues.

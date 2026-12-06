@@ -68,4 +68,181 @@ function remap(method::GridResample, mk::Markers)
             zero_weights = count(iszero, w)))
 end
 
-export GridResample, REFERENCE_METHODS
+# 1D Lagrange Q_p (p = 1, 2) evaluation on [0, L) (periodic) or [-V, V] (clamped/non-periodic).
+function _lagrange1d_eval(
+        u::T, h::T, n_el::Int, order::Int, periodic::Bool) where {T <: Real}
+    ndof = periodic ? order * n_el : order * n_el + 1
+    pos = u / h
+    el = clamp(floor(Int, pos) + 1, 1, n_el)
+    ξ = clamp(pos - T(el - 1), zero(T), one(T))
+    if order == 1
+        i1 = (el - 1) + 1
+        i2 = periodic ? (el == n_el ? 1 : el + 1) : el + 1
+        return (i1, i2), (one(T) - ξ, ξ), ndof
+    else
+        i1 = 2 * (el - 1) + 1
+        i2 = 2 * (el - 1) + 2
+        i3 = periodic ? (el == n_el ? 1 : 2 * el + 1) : 2 * el + 1
+        two = T(2)
+        four = T(4)
+        φ1 = (one(T) - ξ) * (one(T) - two * ξ)
+        φ2 = four * ξ * (one(T) - ξ)
+        φ3 = ξ * (two * ξ - one(T))
+        return (i1, i2, i3), (φ1, φ2, φ3), ndof
+    end
+end
+
+function _lagrange1d_matrix(coords::AbstractVector{T}, lo::T, span::T, n_el::Int,
+        order::Int, periodic::Bool) where {T <: Real}
+    ndof = periodic ? order * n_el : order * n_el + 1
+    npts = length(coords)
+    h = span / T(n_el)
+    A = zeros(T, ndof, npts)
+    @inbounds for j in 1:npts
+        u = periodic ? mod(coords[j] - lo, span) : clamp(coords[j] - lo, zero(T), span)
+        inds, vals, _ = _lagrange1d_eval(u, h, n_el, order, periodic)
+        for k in eachindex(inds)
+            A[inds[k], j] += vals[k]
+        end
+    end
+    A
+end
+
+"""
+    ConservativeFEProjection(; L, V, nx = 16, nv = 16, order = 2)
+
+Non-symplectic conservative finite-element particle projection baseline on `[−L/2, L/2) × [−V, V]`
+following Pusztay, Knepley & Adams (2022) and Adams, Finn, Knepley & Pusztay (2026).
+
+`remap(method, mk)` forms the weak-equality projection `b = M_p w` of the incoming markers onto
+a tensor-product continuous Lagrange `Q_order` finite-element space (`nx` periodic elements in
+`x`, `nv` elements in `v` over `[−V_eff, V_eff]` with `V_eff = max(V, maximum(abs, mk.v))`),
+then assigns new weights `w̄` on the uniform `n × n` cell-centre lattice (`N = n²`) via the
+minimum-norm Moore–Penrose pseudoinverse `w̄ = M̄_p⁺ b` (computed by Kronecker-factored thin QR
+without forming the normal equations).
+
+With `order = 2` (biquadratic `Q₂`), the functions `1`, `v`, `v²`, and all periodic `Q₂` spatial
+basis functions lie in the finite-element space, so total weight, total momentum, total kinetic
+energy, and spatial `Q₂` moments are conserved to round-off. Because the `L²`/minimum-norm
+projection is unconstrained, small negative weights may occur near steep phase-space gradients;
+because target positions are fixed on the lattice, the map is non-symplectic (`Φ*ω ≡ 0`).
+
+The `info` holds `(; nx, nv, order, V_eff, min_weight, negative_weights, projection_residual)`.
+An `ArgumentError` refuses non-positive or non-finite `L` or `V`, `nx < 1`, `nv < 1`,
+`order ∉ (1, 2)`, `d × N` markers, non-finite coordinates or weights, a non-square `N`, or a
+lattice side `n` smaller than `order * nx` or `order * nv + 1`.
+"""
+struct ConservativeFEProjection{T <: Real} <: AbstractRemap
+    L::T
+    V::T
+    nx::Int
+    nv::Int
+    order::Int
+
+    function ConservativeFEProjection(L::T, V::T, nx::Int, nv::Int,
+            order::Int) where {T <: Real}
+        isfinite(L) && L > zero(T) || throw(ArgumentError(
+            "ConservativeFEProjection needs finite L > 0, got L = $L"))
+        isfinite(V) && V > zero(T) || throw(ArgumentError(
+            "ConservativeFEProjection needs finite V > 0, got V = $V"))
+        nx >= 1 || throw(ArgumentError(
+            "ConservativeFEProjection needs nx >= 1, got nx = $nx"))
+        nv >= 1 || throw(ArgumentError(
+            "ConservativeFEProjection needs nv >= 1, got nv = $nv"))
+        order in (1, 2) || throw(ArgumentError(
+            "ConservativeFEProjection needs order 1 or 2, got order = $order"))
+        new{T}(L, V, nx, nv, order)
+    end
+end
+
+function ConservativeFEProjection(; L::Real, V::Real, nx::Integer = 16, nv::Integer = 16,
+        order::Integer = 2)
+    Lf, Vf = promote(float(L), float(V))
+    ConservativeFEProjection(Lf, Vf, Int(nx), Int(nv), Int(order))
+end
+
+function remap(method::ConservativeFEProjection, mk::Markers)
+    mk.x isa AbstractVector ||
+        throw(ArgumentError("ConservativeFEProjection acts on 1D-1V markers"))
+    Base.require_one_based_indexing(mk.x, mk.v, mk.w)
+    N = length(mk)
+    n = _lattice_side(N)
+    n === nothing && throw(ArgumentError(
+        "ConservativeFEProjection places an n × n lattice, so N must be a square n^2 >= 1, " *
+        "got N = $N"))
+    all(isfinite, mk.x) && all(isfinite, mk.v) && all(isfinite, mk.w) ||
+        throw(ArgumentError(
+            "ConservativeFEProjection needs finite marker positions, velocities and weights"))
+
+    order = method.order
+    ndof_x = order * method.nx
+    ndof_v = order * method.nv + 1
+    (n >= ndof_x && n >= ndof_v) || throw(ArgumentError(
+        "ConservativeFEProjection needs lattice side n >= max(order*nx, order*nv + 1) = " *
+        "$(max(ndof_x, ndof_v)), got n = $n (N = $N)"))
+
+    T = float(promote_type(typeof(method.L), typeof(method.V), eltype(mk.x), eltype(mk.v),
+        eltype(mk.w), typeof(mk.m)))
+    L = T(method.L)
+    hL = L / T(2)
+    V_eff = max(T(method.V), maximum(abs, mk.v))
+    span_v = T(2) * V_eff
+    hx = L / T(method.nx)
+    hv = span_v / T(method.nv)
+
+    # Step 1: Assemble weak-equality RHS B = M_p w (ndof_x × ndof_v).
+    B = zeros(T, ndof_x, ndof_v)
+    @inbounds for a in 1:N
+        ux = mod(T(mk.x[a]) + hL, L)
+        uv = clamp(T(mk.v[a]) + V_eff, zero(T), span_v)
+        wa = T(mk.w[a])
+        ixs, φs, _ = _lagrange1d_eval(ux, hx, method.nx, order, true)
+        ivs, ψs, _ = _lagrange1d_eval(uv, hv, method.nv, order, false)
+        for r in eachindex(ixs)
+            wφ = wa * φs[r]
+            ixr = ixs[r]
+            for s in eachindex(ivs)
+                B[ixr, ivs[s]] += wφ * ψs[s]
+            end
+        end
+    end
+
+    # Step 2: Target n × n cell centres and Kronecker-factored Moore–Penrose solve
+    # A_x W A_vᵀ = B via thin QR of A_xᵀ and A_vᵀ.
+    dx = L / T(n)
+    dv = span_v / T(n)
+    x_grid = [-hL + (T(i) - T(0.5)) * dx for i in 1:n]
+    v_grid = [-V_eff + (T(j) - T(0.5)) * dv for j in 1:n]
+    A_x = _lagrange1d_matrix(x_grid, -hL, L, method.nx, order, true)
+    A_v = _lagrange1d_matrix(v_grid, -V_eff, span_v, method.nv, order, false)
+
+    Fx = LinearAlgebra.qr(Matrix(transpose(A_x)))
+    Fv = LinearAlgebra.qr(Matrix(transpose(A_v)))
+    Qx = Matrix(Fx.Q)
+    Qv = Matrix(Fv.Q)
+    C = (transpose(Fx.R) \ B) / Fv.R
+    W = Qx * C * transpose(Qv)
+
+    # Flatten in i-outer, j-inner order matching `_cell_centres`.
+    x_out = Vector{T}(undef, N)
+    v_out = Vector{T}(undef, N)
+    w_out = Vector{T}(undef, N)
+    idx = 0
+    @inbounds for i in 1:n
+        xi = x_grid[i]
+        for j in 1:n
+            idx += 1
+            x_out[idx] = xi
+            v_out[idx] = v_grid[j]
+            w_out[idx] = W[i, j]
+        end
+    end
+
+    res = norm(A_x * W * transpose(A_v) - B) / max(norm(B), eps(T))
+    RemapResult(Markers(x_out, v_out, w_out; m = T(mk.m)),
+        (; nx = method.nx, nv = method.nv, order, V_eff,
+            min_weight = minimum(w_out), negative_weights = count(<(zero(T)), w_out),
+            projection_residual = res))
+end
+
+export GridResample, ConservativeFEProjection, REFERENCE_METHODS

@@ -841,7 +841,7 @@ end
 @testset "REALISTIC_PIC_METHODS and realistic_pic_method" begin
     @test ParticleRemapping.REALISTIC_PIC_METHODS ==
           (:none, :gauge, :sliced, :projection, :projection_charge, :nonseparable,
-        :nonseparable_charge, :grid_lumped, :moment_merge_split)
+        :nonseparable_charge, :grid_lumped, :fe_projection, :moment_merge_split)
 
     for (N, nx) in ((100, 8), (2500, 64))
         c = ParticleRemapping.realistic_pic_case(:two_stream; N, nx)
@@ -895,6 +895,11 @@ end
         @test m_grid isa GridResample
         @test m_grid.L ≈ c.L && m_grid.V == c.V
         @test m_grid.density === nothing
+
+        m_fe = ParticleRemapping.realistic_pic_method(:fe_projection, c)
+        @test m_fe isa ConservativeFEProjection
+        @test m_fe.L ≈ c.L && m_fe.V == c.V && m_fe.order == 2
+        @test 2 * m_fe.nx <= isqrt(N) && 2 * m_fe.nv + 1 <= isqrt(N)
 
         m_mms = ParticleRemapping.realistic_pic_method(:moment_merge_split, c)
         @test m_mms isa MomentMergeSplit

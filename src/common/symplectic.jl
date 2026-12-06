@@ -199,9 +199,9 @@ function _weight_scaled_tangent_pairs(::Type{T}, mw::AbstractVector, n_pairs::In
         seed::Int) where {T}
     n = length(mw)
     d = 2n
-    all(x -> isfinite(x) && x > 0, mw) ||
+    all(x -> isfinite(x) && x != 0, mw) ||
         return _canonical_tangent_pairs(T, d, n_pairs, seed)
-    mwT = T.(mw)
+    mwT = abs.(T.(mw))
     rng = Xoshiro(seed)
     pairs = Vector{Tuple{Vector{T}, Vector{T}}}(undef, n_pairs)
     for j in 1:n_pairs
@@ -353,8 +353,8 @@ end
 Measure both the frozen-parameter (`open_loop`) and end-to-end state-dependent (`closed_loop`)
 symplecticity defects of `method` at the 1D-1V ensemble `before` with remap output `result`,
 using weight-scaled canonical tangent pairs and central directional finite differences. For
-methods with no distinct frozen-parameter canonical map (`GridResample`, `MomentMergeSplit`),
-`open_loop` equals `closed_loop`.
+methods with no distinct frozen-parameter canonical map (`GridResample`,
+`ConservativeFEProjection`, `MomentMergeSplit`), `open_loop` equals `closed_loop`.
 """
 function remap_symplecticity_defects(method, before::Markers, result;
         n_pairs::Integer = 4, ε::Real = 1e-6, seed::Integer = 0)
