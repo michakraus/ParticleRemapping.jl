@@ -626,7 +626,7 @@ function _render_overview_grid(runs::AbstractVector, outpath::AbstractString;
             LineElement(color = :teal, linewidth = 2, linestyle = :dash)],
         ["Mass |ΔM / M₀|", "Momentum |ΔP / P_scale|",
             "Energy |ΔE / E₀|", "Cumulative symplectic defect"];
-        orientation = :horizontal, framevisible = true,
+        orientation = :horizontal, nbanks = ncols == 1 ? 2 : 1, framevisible = true,
         backgroundcolor = (:white, 0.9), tellheight = true)
 
     local hm_ref
