@@ -82,22 +82,24 @@ end
 
 # Σ c[i, l] B_i'(s) C_l(ℓ) and Σ c[i, l] B_i''(s) C_l(ℓ); Bl === nothing for one constant C.
 function _dsum_d2sum(c, Bs, s, Bl, ℓ)
-    acc1 = zero(eltype(c)) * zero(s)
-    acc2 = acc1
+    T = promote_type(eltype(c), typeof(s), typeof(Bs.h),
+        Bl === nothing ? Bool : promote_type(typeof(Bl.h), typeof(ℓ)))
+    acc1 = Ref(zero(T))
+    acc2 = Ref(zero(T))
     _eachnonzero2(Bs, s) do i, _, dB, d2B
         if Bl === nothing
             ci = c[i, 1]
-            acc1 += ci * dB
-            acc2 += ci * d2B
+            acc1[] += ci * dB
+            acc2[] += ci * d2B
         else
             eachnonzero(Bl, ℓ) do l, C, _
                 cil = c[i, l] * C
-                acc1 += cil * dB
-                acc2 += cil * d2B
+                acc1[] += cil * dB
+                acc2[] += cil * d2B
             end
         end
     end
-    acc1, acc2
+    acc1[], acc2[]
 end
 
 function _kick_drift_loop(par::KickDriftParametrisation, θ, x, p, w, m, history,
@@ -105,6 +107,9 @@ function _kick_drift_loop(par::KickDriftParametrisation, θ, x, p, w, m, history
     Tc = float(promote_type(
         eltype(θ), eltype(x), eltype(p), eltype(w), typeof(m), typeof(par.wbar)))
     N = length(x)
+    length(p) == N && length(w) == N ||
+        throw(DimensionMismatch("x, p, and w must have the same length"))
+    Base.require_one_based_indexing(x, p, w, θ)
     X = Vector{Tc}(x)
     P = Vector{Tc}(p)
     G = Vector{Tc}(undef, N)
@@ -169,6 +174,9 @@ function _kick_drift_sensitivities_loop(par::KickDriftParametrisation, θ, x, p,
     Tc = float(promote_type(
         eltype(θ), eltype(x), eltype(p), eltype(w), typeof(m), typeof(par.wbar)))
     N, nθ = length(x), length(θ)
+    length(p) == N && length(w) == N ||
+        throw(DimensionMismatch("x, p, and w must have the same length"))
+    Base.require_one_based_indexing(x, p, w, θ)
     X = Vector{Tc}(x)
     P = Vector{Tc}(p)
     G = Vector{Tc}(undef, N)

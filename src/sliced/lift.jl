@@ -75,11 +75,12 @@ function split_quantile_ot_lift(u::AbstractVector, v_conj::AbstractVector,
         unew = _lift_gradient(T, u, bins, taus, β_mean, β_intra, ε)
         return unew, Vector{T}(v_conj)
     end
-    if β_mean < 1 && β_intra < 1
-        rhs = anchors === nothing ? Vector{T}(v_conj) : Vector{T}(v_conj .- T.(anchors))
+    if β_mean < 1 && 0 <= β_intra < 1
+        rhs = Vector{T}(v_conj)
+        anchors !== nothing && (rhs .-= anchors)
         unew, y = _lift_block_solve(T, u, rhs, bins, taus, β_mean, β_intra, ε)
-        anchors === nothing && return unew, y
-        return unew, y .+ T.(anchors)
+        anchors !== nothing && (y .+= anchors)
+        return unew, y
     end
     unew, H = _gradient_hessian(T, u, bins, taus, β_mean, β_intra, ε)
     anchors === nothing && return unew, H \ Vector{T}(v_conj)
@@ -88,6 +89,7 @@ end
 
 # The gradient ∇S(u) without assembling any Hessian matrix.
 function _lift_gradient(::Type{T}, u, bins, taus, β_mean, β_intra, ε) where {T}
+    Base.require_one_based_indexing(u)
     N = length(u)
     ubar = sum(u) / N
     unew = Vector{T}(undef, N)
@@ -120,12 +122,13 @@ function _lift_gradient(::Type{T}, u, bins, taus, β_mean, β_intra, ε) where {
     unew
 end
 
-# Block-diagonal slice Cholesky/LU solve + exact rank-1 Sherman–Morrison shift for
+# Block-diagonal slice Cholesky solve + exact rank-1 Sherman–Morrison shift for
 # H = D + (β_mean / N) 1 1ᵀ, where each slice block satisfies H_b 1_b = (1 − β_mean) 1_b.
 # Since D⁻¹ 1 = (1 − β_mean)⁻¹ 1, Sherman–Morrison reduces identically to
 # H⁻¹ r = D⁻¹ r − (β_mean / N) (1ᵀ D⁻¹ r) 1.
 function _lift_block_solve(::Type{T}, u, rhs::AbstractVector{T}, bins, taus, β_mean,
         β_intra, ε) where {T}
+    Base.require_one_based_indexing(u)
     N = length(u)
     ubar = sum(u) / N
     unew = Vector{T}(undef, N)
@@ -166,11 +169,7 @@ function _lift_block_solve(::Type{T}, u, rhs::AbstractVector{T}, bins, taus, β_
             unew[a] = βm * ubar + βdiff * ubar_b + one_m_βi * ua + coef * rep_a
             Hb[r, r] += one_m_βi + diag_h
         end
-        yb = if T <: BlasFloat
-            cholesky(Symmetric(Hb)) \ rb
-        else
-            lu(Hb) \ rb
-        end
+        yb = cholesky!(Symmetric(Hb)) \ rb
         for r in 1:nb
             y[idx[r]] = yb[r]
         end

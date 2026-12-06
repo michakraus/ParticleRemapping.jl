@@ -299,10 +299,11 @@ const REALISTIC_PIC_METHODS = (:none, :gauge, :sliced, :projection, :projection_
 
 Build the remap method for `key` (one of `REALISTIC_PIC_METHODS`) sized to `case`. Returns
 `nothing` for `:none`. Projection variants wrap `[0, L)` methods in `ShiftedRemap(method, L/2, L)`
-with `maxit = 10` (`:projection`, `:projection_charge`) and `maxit = 5` (`:nonseparable`,
-`:nonseparable_charge`); `*_charge` variants attach `ChargeConservingReweighting(L, nx)`.
-`:moment_merge_split` scales `max_per_cell = max(2, ceil(Int, 2.5 * N / (nx * 16)))` so large-`N`
-runs stay `O(N)`.
+with `maxit = 10`, `target_exponent = 0.25`, `moser_floor = 1e-4`, and `clamp_box = true`
+(`:projection` and `:projection_charge` use `nξ = 12, nv = 14, nw = 6`; `:nonseparable` and
+`:nonseparable_charge` use `nξ = 6, nv = 7, nℓ = 3`); `*_charge` variants attach
+`ChargeConservingReweighting(L, nx)`. `:moment_merge_split` scales
+`max_per_cell = max(2, ceil(Int, 2.5 * N / (nx * 16)))` so large-`N` runs stay `O(N)`.
 """
 function realistic_pic_method(key::Symbol, case::RealisticPICCase)
     L, V, nx = case.L, case.V, case.nx

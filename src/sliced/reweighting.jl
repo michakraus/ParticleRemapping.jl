@@ -51,7 +51,9 @@ function kernel_density_ratio(
     Ne = size(Xe, 2)
     N = size(X, 2)
     r = Vector{T}(undef, Ne)
-    if size(Xe, 1) == 1 && size(Ve, 1) == 1
+    if size(Xe, 1) == 1 && size(Ve, 1) == 1 && size(X, 1) == 1 && size(V, 1) == 1 &&
+       size(Ve, 2) == Ne && size(V, 2) == N && length(w) == N
+        Base.require_one_based_indexing(Xe, Ve, X, V, w)
         # 1D fast path: cos((a - b) / s) = cos(a/s)*cos(b/s) + sin(a/s)*sin(b/s) avoids O(N^2) cos calls.
         inv_s = one(T) / T(s)
         cx_fac = T(s)^2 * T(inv_hx2)

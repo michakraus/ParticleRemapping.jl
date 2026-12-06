@@ -7,6 +7,7 @@
 #         [--methods csv] [--reference spline_galerkin|grid_arakawa|none] \
 #         [--runs-dir DIR] [--wall-limit SECONDS] [--tfinal FLOAT] \
 #         [--dt FLOAT] [--save-dt FLOAT] [--nx INT] [--nv-ref INT] [--R INT] \
+#         [--symp-pairs INT] [--symp-every INT] [--no-cum-symp] \
 #         [--save-particles|--no-particles] [--smoke]
 
 using ParticleRemapping
@@ -124,8 +125,8 @@ end
     parse_simulate_args(args) -> NamedTuple
 
 Validate and parse space-separated `--flag value` CLI options (plus `--smoke`,
-`--save-particles`, `--no-particles`) for `scripts/long_pic/simulate.jl`. Throws
-`ArgumentError` on unknown flags, missing values, invalid option names, or non-positive
+`--save-particles`, `--no-particles`, `--no-cum-symp`) for `scripts/long_pic/simulate.jl`. Throws
+`ArgumentError` on unknown flags, missing values, invalid option names, or out-of-range
 numeric parameters.
 """
 function parse_simulate_args(args)

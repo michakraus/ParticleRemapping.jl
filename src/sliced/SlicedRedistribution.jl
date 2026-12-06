@@ -11,7 +11,7 @@ using ..ParticleRemapping: ParticleRemapping, AbstractRemap, Markers, RemapResul
 import ..ParticleRemapping: remap
 
 using ForwardDiff: ForwardDiff
-using LinearAlgebra: BlasFloat, I, Symmetric, cholesky, eigmin, lu
+using LinearAlgebra: I, Symmetric, cholesky!, eigmin
 using Random: MersenneTwister
 
 include("binning.jl")

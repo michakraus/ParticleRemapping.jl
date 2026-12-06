@@ -211,7 +211,7 @@ function projection_targets(
         fh = lumped_projection(hp, s, r, w)
         if moser_floor > 0
             fh_max = maximum(fh)
-            isfinite(fh_max) && fh_max > 0 && (fh = fh .+ (moser_floor * fh_max))
+            isfinite(fh_max) && fh_max > 0 && (fh .+= moser_floor * fh_max)
         end
         target = fh .^ target_exponent
         volume = [_node_volume(hp, j) for i in 1:(hp.nX), j in 1:(hp.nV)]
@@ -260,7 +260,7 @@ function projection_target_weights(
         fh = lumped_projection(hp, x ./ L, v ./ V, w)
         if density_floor > 0
             fh_max = maximum(fh)
-            isfinite(fh_max) && fh_max > 0 && (fh = fh .+ (density_floor * fh_max))
+            isfinite(fh_max) && fh_max > 0 && (fh .+= density_floor * fh_max)
         end
         fval = [hat_interpolate(hp, fh, xt[k] / L, vt[k] / V) / (L * V)
                 for k in eachindex(xt)]
