@@ -18,6 +18,7 @@ end
 const NEGATIVE_CLIP_COLOR = RGBf(0.85, 0.22, 0.30)
 const NEGATIVE_CLIP_EPS = -1e-10
 const TRACE_FLOOR = 1e-16
+const TRACE_CEIL = 1e12
 
 const ALL_REALISTIC_CASES = (
     "two_stream", "bump_on_tail", "linear_landau", "nonlinear_landau")
@@ -69,16 +70,17 @@ function status_badge(run)
 end
 
 """
-    clamp_error_trace(vals; floor = TRACE_FLOOR) -> Vector{Float64}
+    clamp_error_trace(vals; floor = TRACE_FLOOR, ceiling = TRACE_CEIL) -> Vector{Float64}
 
-Map each finite value `v` to `max(abs(Float64(v)), floor)` and each non-finite value to
-`NaN` for safe `log10` plotting.
+Map each finite value `v` to `clamp(abs(Float64(v)), floor, ceiling)` and each non-finite
+value to `NaN` for safe `Float32`/`log10` plotting.
 """
-function clamp_error_trace(vals::AbstractVector{<:Real}; floor::Float64 = TRACE_FLOOR)
+function clamp_error_trace(vals::AbstractVector{<:Real};
+        floor::Float64 = TRACE_FLOOR, ceiling::Float64 = TRACE_CEIL)
     out = Vector{Float64}(undef, length(vals))
     for i in eachindex(vals)
         v = Float64(vals[i])
-        out[i] = isfinite(v) ? max(abs(v), floor) : NaN
+        out[i] = isfinite(v) ? clamp(abs(v), floor, ceiling) : NaN
     end
     out
 end
@@ -86,14 +88,16 @@ end
 floor10(x::Real) = floor(log10(x))
 
 """
-    log_ylimits(series_list; floor = TRACE_FLOOR, fallback = (10.0^(floor10(TRACE_FLOOR) - 0.5), 1.0)) -> Tuple{Float64, Float64}
+    log_ylimits(series_list; floor = TRACE_FLOOR, ceiling = TRACE_CEIL, fallback = (10.0^(floor10(TRACE_FLOOR) - 0.5), 1.0)) -> Tuple{Float64, Float64}
 
 Compute positive `log10`-safe y-axis limits across `series_list` with 0.5 decades of lower
 padding below the lowest finite value so floor-clamped traces sit clearly above the bottom
-axis spine. Returns `fallback` when every entry across all series is non-finite or
-non-positive.
+axis spine, and cap the data extent at `ceiling` (with 0.5 decades of upper padding) so
+CairoMakie `Float32` transforms cannot overflow. Returns `fallback` when every entry across
+all series is non-finite or non-positive.
 """
 function log_ylimits(series_list; floor::Float64 = TRACE_FLOOR,
+        ceiling::Float64 = TRACE_CEIL,
         fallback::Tuple{Float64, Float64} = (10.0^(floor10(TRACE_FLOOR) - 0.5), 1.0))
     has_finite = false
     ymin = Inf
@@ -113,10 +117,11 @@ function log_ylimits(series_list; floor::Float64 = TRACE_FLOOR,
         end
     end
     has_finite || return fallback
-    lo_val = min(floor, ymin)
+    lo_val = min(floor, ymin, ceiling)
     base_exp = floor10(lo_val)
     lo_exp = base_exp - 0.5
-    hi_exp = ceil(log10(max(ymax, 10.0^(base_exp + 2.0)))) + 0.5
+    hi_val = min(max(ymax, 10.0^(base_exp + 2.0)), ceiling)
+    hi_exp = ceil(log10(hi_val)) + 0.5
     (10.0^lo_exp, 10.0^hi_exp)
 end
 
@@ -556,6 +561,10 @@ function _populate_overview_diag!(cell, run, rel_M, rel_P, rel_E, symp_cum, t_en
         yticklabelsvisible = (c == 1))
     hlines!(ax_diag, [TRACE_FLOOR];
         color = (:gray65, 0.55), linestyle = :dot, linewidth = 0.9)
+    if yl_shared[2] >= TRACE_CEIL
+        hlines!(ax_diag, [TRACE_CEIL];
+            color = (:gray65, 0.55), linestyle = :dot, linewidth = 0.9)
+    end
     _plot_safe_trace!(ax_diag, run.t, rel_M; color = :steelblue, linewidth = 1.6)
     _plot_safe_trace!(ax_diag, run.t, rel_P;
         color = :darkorange, linewidth = 1.6, linestyle = :dashdot)

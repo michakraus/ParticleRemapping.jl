@@ -892,8 +892,9 @@
     :moment_merge_split)` with a `600 s` default per-run solver timeout (`300 s` for Tier A),
     Tier B overview animations (`overview.mp4` and `overview_particles.mp4`) render as a 2-row
     by 4-column grid (row 1: `none`, `gauge`, `sliced`, `projection`; row 2: Galerkin reference,
-    `grid_m4prime`, `fe_projection`, `moment_merge_split`), and `plot_summary.jl` registers
-    `"grid_m4prime"`.
+    `grid_m4prime`, `fe_projection`, `moment_merge_split`), `plot_summary.jl` registers
+    `"grid_m4prime"`, and both scripts cap `log10` diagnostic traces at `TRACE_CEIL = 1e12` so
+    large cumulative closed-loop defects do not overflow CairoMakie `Float32` axis limits.
 
 ### Removed
 
