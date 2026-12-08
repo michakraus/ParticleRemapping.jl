@@ -56,7 +56,9 @@ end
 end
 
 @testset "remap rejects markers in more than one dimension" begin
-    mk2 = Markers(rand(2, 4), rand(2, 4), ones(4))
+    mk2 = Markers(
+        [0.1 0.3 0.5 0.7; 0.2 0.4 0.6 0.8], [-0.8 -0.4 0.0 0.4; -0.6 -0.2 0.2 0.6],
+        ones(4))
     @test_throws r"^ArgumentError: SplineRedistribution redistributes 1D-1V markers" remap(
         SplineRedistribution(), mk2)
 end

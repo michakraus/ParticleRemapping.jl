@@ -12,9 +12,17 @@ w = 0.5 .+ rand(rng, N)
     for (Lx, hx, hv) in Iterators.product((1.3, 4.0), (0.3, 0.6), (0.25, 0.5))
         s = Lx / π
         Δx, Δv = 0.7, -0.4
-        K = exp(-(2s^2 * (1 - cos(Δx / s)) / hx^2 + Δv^2 / hv^2) / 2)
+        E = (2s^2 * (1 - cos(Δx / s)) / hx^2 + Δv^2 / hv^2) / 2
+        K = exp(-E)
         r = kernel_density_ratio([0.2 + Δx], [0.1 + Δv], [0.2], [0.1], [1.7]; hx, hv, Lx)
-        @test isapprox(r[1], 1.7 * K; rtol = 8 * eps())
+        # First-order bound of |r − 1.7K| / (1.7K) in units of u = eps / 2, with sin, cos and
+        # exp correct to 1 ulp: an absolute error δ in 1 − cos becomes the relative error
+        # (s² / hx²) δ of K. δ ≤ 2u + u Δx/s in K (cos and its argument); in r, where
+        # 1 − cos = 1 − (cos a cos c + sin a sin c), δ ≤ 6u from the sum, ≤ 6u from the self
+        # term of the denominator, and ≤ 3.1u / s from the angles 0.9/s and 0.2/s. The rounding
+        # of the exponent adds 15u E, the products and exp 9u.
+        rtol = (s^2 / hx^2 * (14 + 4 / s) + 15E + 9) * eps() / 2
+        @test isapprox(r[1], 1.7 * K; rtol)
     end
     # evaluation points equal to equal-weight sources: the ratio is the weight
     r = kernel_density_ratio(x, v, x, v, fill(0.3, N); Lx = 1.0)
