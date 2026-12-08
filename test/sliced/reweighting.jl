@@ -19,7 +19,7 @@ w = 0.5 .+ rand(rng, N)
         # exp correct to 1 ulp: an absolute error δ in 1 − cos becomes the relative error
         # (s² / hx²) δ of K. δ ≤ 2u + u Δx/s in K (cos and its argument); in r, where
         # 1 − cos = 1 − (cos a cos c + sin a sin c), δ ≤ 6u from the sum, ≤ 6u from the self
-        # term of the denominator, and ≤ 3.8u / s from the angles 0.9/s and 0.2/s. The rounding
+        # term of the denominator, and ≤ 3.1u / s from the angles 0.9/s and 0.2/s. The rounding
         # of the exponent adds 15u E, the products and exp 9u.
         rtol = (s^2 / hx^2 * (14 + 4 / s) + 15E + 9) * eps() / 2
         @test isapprox(r[1], 1.7 * K; rtol)

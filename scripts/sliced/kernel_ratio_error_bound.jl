@@ -3,8 +3,8 @@
 # in 256-bit BigFloat of the same Float64 inputs. Prints both errors in units of eps and checks
 # that their sum stays below the first-order bound of the test,
 #     (s² / hx² (14 + 4 / s) + 15E + 9) u,  u = eps / 2.
-# One ulp of cos(Δx / s) changes the closed form by (s² / hx²) ulp(1) relative, which is 9 eps at
-# Lx = 4, hx = 0.3.
+# At Lx = 4, hx = 0.3, cos(Δx / s) lies in [0.5, 1), so one ulp of it is eps / 2 and changes the
+# closed form by (s² / hx²) eps / 2 = 9 eps relative.
 #
 #     julia --startup-file=no --project=scripts scripts/sliced/kernel_ratio_error_bound.jl
 
