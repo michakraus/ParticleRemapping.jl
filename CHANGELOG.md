@@ -391,6 +391,18 @@
 
 ### Fixed
 
+- The closed-form check of `kernel_density_ratio` in `test/sliced/reweighting.jl` failed on the
+  nightly build 1.15.0-DEV.1155 with relative differences of 9.4 and 11.5 eps against its bound of
+  8 eps. The function's value is the same on 1.13.4 and on the nightly build; the nightly `cos`
+  rounds `cos(0.7 / s)` at `Lx = 4` one ulp lower (correctly rounded: 0.49 ulp from the exact
+  value, against 0.51 ulp on 1.13.4), and the factor `s² / hx² = 18` of the kernel exponent turns
+  one ulp of `cos` into 9 eps of the reference. The check now takes the first-order rounding bound
+  of both computations, `(s² / hx² (14 + 4 / s) + 15E + 9) eps / 2` with `E` the kernel exponent,
+  at most 188.4 eps here; `scripts/sliced/kernel_ratio_error_bound.jl` compares both errors with it
+  against a BigFloat value.
+- The rejection of 2D-2V markers in `test/redistribution/method.jl` builds its markers from fixed
+  matrices instead of unseeded `rand` draws, as the test layout check of the shared pre-commit
+  hook requires.
 - The kick–drift and the non-separable parametrisation of the projection evaluate to `NaN` for
   markers of equal weight: the spline basis in `ln w` had the spacing zero. It now spans
   `[ln w, ln w + 1]`, and the stages are the same map for every marker, as they must be.

@@ -55,6 +55,7 @@ Sliced redistribution is also covered by the cross-construction tests:
 | `scripts/sliced/verify_sliced_redistribution.jl` | runs suites 1–5 and the failure probes, prints every value, checks all thresholds of the source script, and times suite 5b |
 | `scripts/sliced/long_time_experiment.jl` | runs all variants of the long-time remap (defaults, no squeeze, ``\beta = 0.88``, three mollifier widths) and the repeated-remap run every 100 steps; prints the tables of [suite 5b](@ref sliced-long-time) and asserts every claim including ``\lvert \bar{x} - x^{\mathrm{anc}} \rvert = 0.361`` for the no-squeeze control |
 | `scripts/sliced/make_figures.jl` | writes chapter PDFs and MP4s to `results/sliced/` or `--results-dir`: `sliced-remap.pdf` (S1), `sliced-stages.pdf` (S2), `sliced-stages.mp4` (A1), `sliced-slices.pdf`, `sliced-slices.mp4`, `checkerboard.pdf`, `wave-remap.pdf`, `cell-count-history.pdf`, `long-time-run.mp4`, and `long-time-run-no-remap.mp4` |
+| `scripts/sliced/kernel_ratio_error_bound.jl` | prints the rounding errors of [`kernel_density_ratio`](@ref ParticleRemapping.SlicedRedistribution.kernel_density_ratio) and of the closed-form kernel that `test/sliced/reweighting.jl` compares it with, against a BigFloat value, and checks their sum against the first-order bound of that test |
 
 ## Controls that must fail
 
