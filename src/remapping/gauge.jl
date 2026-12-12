@@ -110,6 +110,19 @@ end
 
 _nconstraints(prob::GaugeRezoningProblem) = prob.grid.Ng * length(prob.K)
 
+# Refuse the first constraint whose scale is not positive and finite: its scaled residual
+# |c_i| / scale_i would be 0/0, negative, NaN or, for an infinite scale, zero, and the test
+# `residual < tol` would misread it.
+function _check_scales(prob::GaugeRezoningProblem)
+    z = findfirst(s -> !(isfinite(s) && s > 0), prob.scale)
+    z === nothing && return nothing
+    q, i = fldmod1(z, prob.grid.Ng)
+    s = prob.scale[z]
+    what = iszero(s) ? "zero" : isfinite(s) ? "negative ($s)" : "not finite ($s)"
+    throw(ArgumentError("the scale of the constraint (k = $(prob.K[q]), node $i) of the " *
+                        "gauge rezoning is $what"))
+end
+
 # the multiplier α^(k) interpolated to marker a, A_a^(k) = Σ_i α_i^(k) S_i(x_a)
 function _interpolate(prob::GaugeRezoningProblem, α, q, a)
     off = (q - 1) * prob.grid.Ng
@@ -283,9 +296,12 @@ step ([`gauge_newton_step`](@ref)); stops when the scaled constraint residual is
 `max |Δμ_a| < steptol`; and otherwise takes the first step length `t ∈ {1, 1/2, …}` that does
 not increase the `ℓ¹` merit function ([`gauge_merit`](@ref)). The Schur-complement step is the
 minimum-norm solve of [`gauge_newton_step`](@ref). Before the first iteration a constraint whose
-scale `M_i^(k)[w, |v|]` is exactly zero, as at a node that no marker with a non-zero
-`w_a |v_a|^k` reaches, throws an `ArgumentError` that names the first such constraint `(k, i)`:
-its scaled residual would be `0/0`.
+scale `M_i^(k)[w, |v|]` is not positive and finite throws an `ArgumentError` that names the first
+such constraint `(k, i)` and says whether its scale is zero, negative or not finite: the scale is
+zero at a node that no marker with a non-zero `w_a |v_a|^k` reaches, negative where negative
+weights dominate at a node, and NaN or infinite where the markers are not finite. Its scaled
+residual would be `0/0`, negative, NaN or, for an infinite scale, zero, and the convergence test
+would misread it.
 
 Returns `(; converged, μ, α, iterations)`, where `iterations` holds one `(; it, residual, step,
 min_curvature, t, solver_difference)` per iteration (`step = NaN` on a rejection, `t = 0` on
@@ -296,12 +312,7 @@ solution.
 function gauge_newton(prob::GaugeRezoningProblem{T}, τ::Real, μ0::AbstractVector,
         α0::AbstractVector; tol::Real = 1e-13, steptol::Real = 1e-10, maxit::Integer = 30,
         solver::Symbol = :schur, compare_solvers::Bool = false) where {T}
-    z = findfirst(iszero, prob.scale)
-    if z !== nothing
-        q, i = fldmod1(z, prob.grid.Ng)
-        throw(ArgumentError("the scale of the constraint (k = $(prob.K[q]), node $i) of the " *
-                            "gauge rezoning is zero"))
-    end
+    _check_scales(prob)
     μ, α = collect(T, μ0), collect(T, α0)
     ν = zero(T)
     iterations = _NewtonRecord[]
@@ -496,12 +507,7 @@ function _boxed_gauge_newton(prob::GaugeRezoningProblem{T}, τ::T, μ0::Abstract
         α0::AbstractVector{T}, μ_min::Vector{T}, μ_max::Vector{T}, barrier::T;
         tol::Real = 1e-13, steptol::Real = 1e-10, maxit::Integer = 30,
         solver::Symbol = :schur, compare_solvers::Bool = false) where {T}
-    z = findfirst(iszero, prob.scale)
-    if z !== nothing
-        q, i = fldmod1(z, prob.grid.Ng)
-        throw(ArgumentError("the scale of the constraint (k = $(prob.K[q]), node $i) of the " *
-                            "gauge rezoning is zero"))
-    end
+    _check_scales(prob)
     N = length(prob.w)
     μ, α = collect(T, μ0), collect(T, α0)
     μtry = similar(μ)
@@ -617,9 +623,10 @@ With `solver = :schur` each Newton step takes the minimum-norm solution of the J
 Schur system `D⁻¹ S D⁻¹`, `D = diag(G |H|⁻¹ Gᵀ)^½`, which is `diag(S)^½` when every
 `H_a > 0`, from `pinv(D⁻¹ S D⁻¹; rtol = 1e-10)` ([`gauge_newton_step`](@ref)), so a constraint
 matrix of deficient rank whose nodes are all reached gives a remap. An `ArgumentError` is
-thrown where a constraint has the scale zero, as at a node of the grid that no marker reaches
-([`gauge_newton`](@ref)), and, with `solver = :schur`, where the Schur matrix has a non-finite
-entry.
+thrown where the scale of a constraint is not positive and finite: zero, as at a node of the grid
+that no marker reaches, negative, as at a node where negative weights dominate, or not finite
+([`gauge_newton`](@ref)); this holds with and without `V_box`. With `solver = :schur` an
+`ArgumentError` is also thrown where the Schur matrix has a non-finite entry.
 """
 function remap(method::GaugeRezoning, mk::Markers;
         targets::AbstractVector = gauge_targets(method.grid, mk.x, mk.v),

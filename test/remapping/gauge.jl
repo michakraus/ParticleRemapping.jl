@@ -314,7 +314,7 @@ end
     prob = GaugeRezoningProblem(method, mk)
     @test_throws r"^ArgumentError: the scale of the constraint \(k = 0, node 3\) of the gauge rezoning is zero" gauge_newton(
         prob, 0.05, zeros(4), zeros(8))
-    # the smallest subnormal scale passes the guard: only an exact zero is refused
+    # the smallest subnormal scale passes the guard: every positive finite scale is admitted
     prob.scale[iszero.(prob.scale)] .= nextfloat(0.0)
     @test gauge_newton(prob, 0.05, zeros(4), zeros(8)) isa NamedTuple
     # every marker that reaches node 4 (the cells 3 and 4) is at rest: only the energy
@@ -324,6 +324,50 @@ end
     @test count(iszero, GaugeRezoningProblem(method, mk; targets = zeros(6)).scale) == 1
     @test_throws r"^ArgumentError: the scale of the constraint \(k = 2, node 4\) of the gauge rezoning is zero" remap(
         method, mk; targets = zeros(6))
+end
+
+@testset "a constraint with negative or non-finite scale is refused" begin
+    grid = PeriodicGrid(4.0, 4)
+    plain, boxed = GaugeRezoning(grid), GaugeRezoning(grid; V_box = 5.0)
+    x = [0.0, 0.0, 1.2, 1.5, 1.8, 2.2, 2.5, 2.8]
+    v = [0.9, -1.1, 0.7, -0.6, 1.2, -0.8, 1.0, -1.3]
+    w = [-1.0, -0.8, 1.0, 0.9, 1.1, 1.2, 0.8, 1.0]
+    # node 1 is reached only by the two markers of negative weight on it: both of its scales are
+    # negative, M_1^(0) = -1.8 and M_1^(2) = -1.778
+    mk = Markers(x, v, w; m = 1.0)
+    prob = GaugeRezoningProblem(plain, mk; targets = zeros(8))
+    @test prob.scale[[1, 5]] ≈ [-1.8, -1.778] rtol=8eps()
+    @test all(>(0), prob.scale[[2, 3, 4, 6, 7, 8]])
+    for method in (plain, boxed)
+        @test_throws r"^ArgumentError: the scale of the constraint \(k = 0, node 1\) of the gauge rezoning is negative" remap(
+            method, mk; targets = zeros(8))
+    end
+    # a start that violates only the constraints of node 1 would read the residual 0
+    @test_throws r"^ArgumentError: the scale of the constraint \(k = 0, node 1\) of the gauge rezoning is negative" gauge_newton(
+        prob, 0.05, [0.3, -0.2, 0, 0, 0, 0, 0, 0], zeros(8))
+    # a NaN velocity at x = 1.8 makes the energy scales of the nodes 2 and 3 NaN
+    vn = [0.9, -1.1, 0.7, -0.6, NaN, -0.8, 1.0, -1.3]
+    mkn = Markers(x, vn, abs.(w); m = 1.0)
+    probn = GaugeRezoningProblem(plain, mkn; targets = zeros(8))
+    @test findall(isnan, probn.scale) == [6, 7]
+    for method in (plain, boxed)
+        @test_throws r"^ArgumentError: the scale of the constraint \(k = 2, node 2\) of the gauge rezoning is not finite \(NaN\)" remap(
+            method, mkn; targets = zeros(8))
+    end
+    @test_throws r"^ArgumentError: the scale of the constraint \(k = 2, node 2\) of the gauge rezoning is not finite \(NaN\)" gauge_newton(
+        probn, 0.05, zeros(8), zeros(8))
+    # an infinite scale is refused as not finite
+    probi = GaugeRezoningProblem(plain, Markers(x, v, abs.(w); m = 1.0); targets = zeros(8))
+    probi.scale[3] = Inf
+    @test_throws r"^ArgumentError: the scale of the constraint \(k = 0, node 3\) of the gauge rezoning is not finite \(Inf\)" gauge_newton(
+        probi, 0.05, zeros(8), zeros(8))
+    # a negative weight whose node moments stay positive is admitted on both paths
+    wp = [1.0, -0.3, 1.0, 0.9, 1.1, 1.2, 0.8, 1.0]
+    mkp = Markers(x, v, wp; m = 1.0)
+    @test all(>(0), GaugeRezoningProblem(plain, mkp; targets = zeros(8)).scale)
+    for method in (plain, boxed)
+        @test remap(method, mkp; targets = zeros(8)).info.τ == 1
+    end
 end
 
 @testset "a remap with every marker on a node" begin

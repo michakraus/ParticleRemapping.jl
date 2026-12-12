@@ -15,9 +15,9 @@ Entries are grouped by subsystem; closed IDs are omitted and never reused.
 
 | ID | Location | Kind | Summary |
 |:--|:--|:--|:--|
-| `K9` | `src/remapping/gauge.jl:247` | `found late` | `gauge_newton_step` with `solver = :schur` converts the periodic block-tridiagonal Schur complement to a dense `Matrix` and solves by Jacobi-equilibrated `pinv` at ``O((\lvert K \rvert N_g)^3)`` cost instead of ``O(\lvert K \rvert^3 N_g)``. |
-| `K41` | `src/remapping/gauge.jl:247` | `found late` | The minimum-norm Schur step truncates singular values at `rtol = 1e-10` for all element types, below `Float32` round-off, and throws `MethodError` on `BigFloat` because `LinearAlgebra` has no `svd!` for `BigFloat`. |
-| `K42` | `src/remapping/gauge.jl:202` | `defect` | `gauge_kkt_matrix` infers `Any`, so the `solver = :kkt` branch of `gauge_newton_step` infers `Tuple{Any, Any}`. |
+| `K9` | `src/remapping/gauge.jl` `function gauge_newton_step(` | `found late` | `gauge_newton_step` with `solver = :schur` converts the periodic block-tridiagonal Schur complement to a dense `Matrix` and solves by Jacobi-equilibrated `pinv` at ``O((\lvert K \rvert N_g)^3)`` cost instead of ``O(\lvert K \rvert^3 N_g)``. |
+| `K41` | `src/remapping/gauge.jl` `function gauge_newton_step(` | `found late` | The minimum-norm Schur step truncates singular values at `rtol = 1e-10` for all element types, below `Float32` round-off, and throws `MethodError` on `BigFloat` because `LinearAlgebra` has no `svd!` for `BigFloat`. |
+| `K42` | `src/remapping/gauge.jl` `function gauge_kkt_matrix(` | `defect` | `gauge_kkt_matrix` infers `Any`, so the `solver = :kkt` branch of `gauge_newton_step` infers `Tuple{Any, Any}`. |
 
 ## Redistribution
 

@@ -352,9 +352,13 @@ Two `ArgumentError` guards protect the Newton iteration from silent non-finite a
   overflow, or zero curvature).
 - **Zero-scale / empty-node constraint:** before iteration ``0``, [`gauge_newton`](@ref) checks the
   constraint scales ``\sigma_{i,k} = \mathcal{M}_i^{(k)}[w, |v|]`` and throws an `ArgumentError`
-  naming the first constraint ``(k, i)`` with ``\sigma_{i,k} = 0`` (such as an empty grid node with
-  no reaching markers, or a node where every reaching marker has ``v_a = 0`` for ``k = 2``), whose
-  scaled residual would otherwise be ``0/0``.
+  naming the first constraint ``(k, i)`` whose scale is not positive and finite, and whether it is
+  zero, negative or not finite: ``\sigma_{i,k} = 0`` at an empty grid node with no reaching
+  markers, or at a node where every reaching marker has ``v_a = 0`` for ``k = 2``;
+  ``\sigma_{i,k} < 0`` at a node where negative weights dominate; and a NaN or infinite
+  ``\sigma_{i,k}`` from non-finite markers. The scaled residual would otherwise be ``0/0``,
+  negative, NaN or zero, and the convergence test would misread it. A negative weight whose node
+  moments stay positive passes the check.
 
 The sparsity structure appears clearly on 40 position-sorted markers on 8 nodes: the KKT matrix
 combines the diagonal block ``\operatorname{diag}(H)`` with the two-node-per-marker blocks
