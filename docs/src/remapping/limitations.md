@@ -46,7 +46,8 @@ the admissible cotangent lift.
 - **Empty nodes and zero scales.** A grid node with zero constraint scale
   ``\mathcal{M}_i^{(k)}[w, |v|] = 0`` (either an empty node or a node whose markers are all at rest
   for ``k = 2``) makes the scaled residual ``0/0`` and is refused by [`gauge_newton`](@ref) with an
-  `ArgumentError` before iteration ``0``.
+  `ArgumentError` before iteration ``0``. A negative scale, at a node where negative weights
+  dominate, and a non-finite scale are refused in the same way, with and without `V_box`.
 - **Representation of ``f``.** Because ``W_a = p_a / (m V_a)``, gauge rezoning guarantees only the
   constrained moments ``k \in \mathcal{K}``; higher velocity moments change. Supplying matched
   velocities from [current-quantile matching](@ref remap-matching) as targets combines density

@@ -71,7 +71,7 @@
 
 ### K9 · The Schur-complement step of the gauge rezoning solves a dense system
 
-- **location:** `src/remapping/gauge.jl:247`
+- **location:** `src/remapping/gauge.jl` `function gauge_newton_step(`
 - **problem:** `gauge_newton_step` with `solver = :schur` converts the sparse, periodic
   block-tridiagonal Schur complement `G diag(H)⁻¹ Gᵀ` to a dense `Matrix` and solves it by the
   dense pseudo-inverse `pinv` of its Jacobi equilibration, a singular value decomposition, at the
@@ -86,7 +86,7 @@
 
 ### K41 · The minimum-norm Schur step truncates at `1e-10`, below the precision of `Float32`
 
-- **location:** `src/remapping/gauge.jl:247`
+- **location:** `src/remapping/gauge.jl` `function gauge_newton_step(`
 - **problem:** `gauge_newton_step` with `solver = :schur` counts a singular value of the
   equilibrated Schur matrix as zero at or below `1e-10` of the largest, for every element type;
   in `Float32`, whose `eps` is `1.2e-7`, the round-off of a rank-deficient Schur matrix lies above
@@ -104,7 +104,7 @@
 
 ### K42 · `gauge_kkt_matrix` does not infer its return type
 
-- **location:** `src/remapping/gauge.jl:202`
+- **location:** `src/remapping/gauge.jl` `function gauge_kkt_matrix(`
 - **problem:** `gauge_kkt_matrix` infers `Any`, so the `solver = :kkt` branch of
   `gauge_newton_step` infers `Tuple{Any, Any}`.
 - **evidence:** on Julia 1.13.4,

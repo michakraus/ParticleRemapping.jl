@@ -434,6 +434,15 @@
   matrix with a non-finite entry, which the pseudo-inverse alone does not refuse. The test of the
   eight-marker example bounds its Schur–KKT difference by `8 eps κ(S) max(1, max |α|)` in place
   of `8 eps`.
+- The gauge rezoning refuses every constraint whose scale `M_i^(k)[w, |v|]` is not positive and
+  finite, on the plain path and with a finite `V_box`, with an `ArgumentError` that names the
+  constraint `(k, i)` and says whether its scale is zero, negative or not finite. The guard
+  refused only an exact zero, so a negative scale, at a node where negative weights dominate, and
+  a NaN scale, from a NaN in the markers, reached Newton's method: the scaled residual
+  `|c| / scale` was then negative or NaN, a negative residual passed the stop test `residual < tol`
+  (a start that violated only the constraints of such a node recorded the residual 0), and
+  `remap` returned without an error. A negative weight whose node moments stay positive still
+  remaps.
 - `projection_target_weights` and `projection_targets` now produce consistent target weights
   `w*_k ∝ f(x*_k, v*_k) / g*_h(x*_k / L, v*_k / V)` whenever `target_exponent > 0`, removing the
   `f^{1 + a}` moment bias that occurred when non-uniform target marker densities `g*_h ∝ f_h^a`

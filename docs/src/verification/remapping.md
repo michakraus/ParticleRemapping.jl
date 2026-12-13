@@ -41,7 +41,11 @@ julia --startup-file=no --project=scripts scripts/remapping/<file>.jl
   reach ``10^{308}``, and with a non-finite right side a non-finite step; a Schur matrix that is
   not finite, from a non-finite `G`, an overflow or a zero curvature, is refused. A constraint of
   scale zero is refused, by `remap` and by `gauge_newton`, for an empty node of the charge
-  constraint and of the energy constraint alone, and the smallest subnormal scale passes. A remap
+  constraint and of the energy constraint alone, and the smallest subnormal scale passes. A
+  constraint of negative scale, at a node reached only by negative weights, and of NaN scale, from
+  a NaN velocity, is refused by `remap` with and without `V_box` and by `gauge_newton`, and an
+  infinite scale by `gauge_newton`; a negative weight whose node moments stay positive still
+  remaps to ``\tau = 1`` on both paths. A remap
   with every marker on a node, a constraint matrix of rank 4 of 8, returns the identity.
 - **`test/remapping/gauge_examples.jl`**, script `worked_examples.jl`: every number of the
   [charge-constraint example](@ref remap-charge-example) and of the
@@ -126,18 +130,18 @@ VlasovMethods 0.5.1, family ``W`` at ``T = 5``, ``V = 3``, seed ``0``, positive 
 Active Remapping entries from `KNOWN_ISSUES.md` are tracked in the
 [Known issues](@ref verification-known-issues) appendix:
 
-- **`K9`** (`src/remapping/gauge.jl:247`, `found late`): `gauge_newton_step` with `solver = :schur`
-  converts the sparse periodic block-tridiagonal Schur complement to a dense `Matrix` and solves by
-  Jacobi-equilibrated SVD `pinv(S ./ d ./ d'; rtol = 1e-10)` at ``O((\lvert\mathcal{K}\rvert N_g)^3)``
-  cost rather than exploiting the periodic block-tridiagonal structure at
-  ``O(\lvert\mathcal{K}\rvert^3 N_g)``.
-- **`K41`** (`src/remapping/gauge.jl:247`, `found late`): the fixed relative tolerance
-  `rtol = 1e-10` in the equilibrated Schur `pinv` lies below `Float32` round-off
+- **`K9`** (`src/remapping/gauge.jl` `function gauge_newton_step(`, `found late`):
+  `gauge_newton_step` with `solver = :schur` converts the sparse periodic block-tridiagonal Schur
+  complement to a dense `Matrix` and solves by Jacobi-equilibrated SVD
+  `pinv(S ./ d ./ d'; rtol = 1e-10)` at ``O((\lvert\mathcal{K}\rvert N_g)^3)`` cost rather than
+  exploiting the periodic block-tridiagonal structure at ``O(\lvert\mathcal{K}\rvert^3 N_g)``.
+- **`K41`** (`src/remapping/gauge.jl` `function gauge_newton_step(`, `found late`): the fixed
+  relative tolerance `rtol = 1e-10` in the equilibrated Schur `pinv` lies below `Float32` round-off
   (``\varepsilon \approx 1.2 \times 10^{-7}``), so singular values at round-off are retained in
   `Float32`; in `BigFloat`, `gauge_newton_step` throws `MethodError` because `LinearAlgebra` has no
   `svd!` method for `BigFloat`.
-- **`K42`** (`src/remapping/gauge.jl:202`, `defect`): `gauge_kkt_matrix` infers `Any`, so the
-  `solver = :kkt` branch of `gauge_newton_step` infers `Tuple{Any, Any}`.
+- **`K42`** (`src/remapping/gauge.jl` `function gauge_kkt_matrix(`, `defect`): `gauge_kkt_matrix`
+  infers `Any`, so the `solver = :kkt` branch of `gauge_newton_step` infers `Tuple{Any, Any}`.
 
 See [Known issues](@ref verification-known-issues) for the cross-subsystem summary and
 `KNOWN_ISSUES.md` at the repository root for complete reproducers.
