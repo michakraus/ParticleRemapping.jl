@@ -1192,7 +1192,7 @@ end
         @test size(r_ref.particles_w) == (100, length(r_ref.t))
     end
 
-    # Modified symplectic methods (:gauge, :sliced, :projection, :nonseparable) preserve
+    # Symplectic methods (:gauge, :sliced, :projection, :nonseparable) preserve
     # open-loop symplecticity, mass, energy, and box bounds
     for key in (:gauge, :sliced, :projection, :nonseparable)
         r_symp = ParticleRemapping.run_realistic_pic(case, key; trigger = trig,

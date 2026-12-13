@@ -55,8 +55,8 @@ q̄_a = q_anc,a + ((q_a − q_anc,a) − (1 − μ_a) (1 / W_tot) Σ_c w_c (q_c 
 This is the exact linear cotangent lift `p̄ = M p`, `q̄ − q_anc = M⁻ᵀ (q − q_anc)` of
 `M = diag(μ) + (μ ⊙ w) (1 − μ)ᵀ / W_tot`, whose determinant is `Π_a μ_a > 0` because
 `Σ_a w_a μ_a = W_tot`. For frozen `(w, μ, q_anc)`, it preserves `Σ dq ∧ dp` and `Σ p` identically.
-Throws an `ArgumentError` on length mismatches, non-positive or non-finite weights or multipliers,
-or when `Σ_a w_a μ_a ≠ Σ_a w_a`.
+Throws a `DimensionMismatch` on length mismatches, and an `ArgumentError` on empty vectors,
+non-positive or non-finite weights or multipliers, or when `Σ_a w_a μ_a ≠ Σ_a w_a`.
 """
 function weighted_canonical_squeeze(
         q::AbstractVector, p::AbstractVector, w::AbstractVector,

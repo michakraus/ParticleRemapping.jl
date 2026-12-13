@@ -26,19 +26,30 @@ The sliced redistribution of `d × N` markers: for each axis `ℓ` the lifts `Ψ
 pair `(x_ℓ, p_ℓ)`, sliced by `v_ℓ` and by `q̃_ℓ` (one [`SlicedLiftPlan`](@ref) per axis); then
 one set of multipliers `μ` from the `2d`-dimensional [`kernel_density_ratio`](@ref), the
 [`canonical_weight_squeeze`](@ref) of each axis with this `μ`, and `w̄ = w_ref μ`,
-`v̄ = p̄ / (m w̄)`. Each lift sees the two-dimensional marginal `(x_ℓ, v_ℓ)` only: correlations
-between different axes are not equalised. `info` holds the vector of plans and the intermediate
-`d × N` states.
+`v̄ = p̄ / (m w̄)` (when `method.velocity_momentum_lift && method.iterations == 0`, the uniform
+squeeze is skipped and the incoming weights `mk.w` are kept). Each lift sees the two-dimensional
+marginal `(x_ℓ, v_ℓ)` only: correlations between different axes are not equalised. `info` holds
+the vector of plans and the intermediate `d × N` states.
 """
 function remap(method::SlicedQuantileRemap, mk::Markers{T, <:AbstractMatrix}) where {T}
     m = mk.m
     w_ref = sum(mk.w) / length(mk)
     p = momentum(mk)
     d = size(mk.x, 1)
-    plans = [_plan(method, mk.x[ℓ, :], mk.v[ℓ, :], p[ℓ, :], m, w_ref) for ℓ in 1:d]
+    plans = [_plan(method, mk.x[ℓ, :], mk.v[ℓ, :], p[ℓ, :], m, w_ref; w = mk.w)
+             for ℓ in 1:d]
     lifted = [apply_sliced_lift(plans[ℓ], mk.x[ℓ, :], p[ℓ, :]) for ℓ in 1:d]
     by_axis(s) = permutedims(reduce(hcat, [getfield(l, s) for l in lifted]))
     q̃, p̃, q̂, p̂ = by_axis(:q̃), by_axis(:p̃), by_axis(:q̂), by_axis(:p̂)
+    if method.velocity_momentum_lift && method.iterations == 0
+        μ = ones(T, length(mk))
+        q̄ = q̂
+        p̄ = p̂
+        w̄ = collect(T, mk.w)
+        v̄ = p̄ ./ (m .* reshape(w̄, 1, :))
+        return RemapResult(
+            Markers(q̄, v̄, w̄; m = m), (; q̃, p̃, q̂, p̂, q̄, p̄, μ, w_ref, plan = plans))
+    end
     q_anc = permutedims(reduce(hcat, [plan.q_anc for plan in plans]))
     μ = squeeze_multipliers(q̂, p̂, q_anc, mk.x, mk.v, mk.w; m = m, w_ref = w_ref,
         hx = method.hx, hv = method.hv, ratio_floor = method.ratio_floor,

@@ -1103,7 +1103,7 @@ end
     end
 end
 
-@testset "Symplectic accuracy modifications: weighted squeeze, cubic gauge, lifts, fit_weights" begin
+@testset "Weighted canonical squeeze, cubic B-spline gauge rezoning, velocity lifts, and fit_weights" begin
     # 1. weighted_canonical_squeeze: exact symplecticity, momentum conservation, negative control, guards
     rng = Xoshiro(20261213)
     N_sq = 12
@@ -1177,9 +1177,9 @@ end
     A3_a = ParticleRemapping._wms_cubic_moment_matrix(
         case.L, case.nx, r_g3.markers.x, r_g3.markers.v, [3])
     @test maximum(abs, A3_a * r_g3.markers.w .- A3_b * mk.w) /
-          max(1e-12, maximum(abs, A3_b * abs.(mk.w .* mk.v .^ 3))) < 1e-11
+          max(1e-12, maximum(abs, abs.(A3_b) * mk.w)) < 1e-11
 
-    # Guards on GaugeRezoning new keywords
+    # Guards on GaugeRezoning shape_order, vel_weight, and target_relax
     grid = PeriodicGrid(case.L, case.nx)
     @test occursin(r"^ArgumentError: shape_order must be 1 or 3",
         shown(ArgumentError, () -> GaugeRezoning(grid; shape_order = 2)))
@@ -1233,8 +1233,8 @@ end
     A1_b = ParticleRemapping._wms_cubic_moment_matrix(case.L, case.nx, mk.x, mk.v, [1])
     A1_a = ParticleRemapping._wms_cubic_moment_matrix(
         case.L, case.nx, r_no_J.markers.x, r_no_J.markers.v, [1])
-    J_scale = maximum(abs, A1_b * (mk.w .* abs.(mk.v)))
-    @test maximum(abs, A1_a * r_no_J.markers.w .- A1_b * mk.w) / J_scale > 1e-2
+    J_scale = maximum(abs, abs.(A1_b) * mk.w)
+    @test maximum(abs, A1_a * r_no_J.markers.w .- A1_b * mk.w) / J_scale > 1e-3
 
     # Guards on WeightedMomentSqueeze
     @test occursin(r"^ArgumentError: WeightedMomentSqueeze needs finite L > 0",

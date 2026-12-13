@@ -65,13 +65,14 @@ function mean_gap_ratio(grid::PeriodicGrid, x::AbstractVector, v::AbstractVector
 end
 
 """
-    GaugeRezoningProblem(grid, markers; K = (0, 2), s = 1, targets = gauge_targets(…))
+    GaugeRezoningProblem(grid, markers; K = (0, 2), s = 1, targets = gauge_targets(…),
+                         shape_order = 1)
 
 The data of the constrained problem of the gauge rezoning of 1D-1V `markers` on a
-[`PeriodicGrid`](@ref): the two nodes and the shape-function values of each marker, the
-constrained moments `K`, the squared scale `s²`, the targets `μ*` and the scales
-`M_i^(k)[w, |v|]` of the constraints. Constraint `(k, i)` is row `(q − 1) N_g + i` for the `q`-th
-entry `k` of `K`.
+[`PeriodicGrid`](@ref): the nodes and shape-function values of each marker (`2` linear hat nodes
+for `shape_order = 1`, `4` periodic cubic B-spline nodes for `shape_order = 3`), the constrained
+moments `K`, the squared scale `s²`, the targets `μ*` and the scales `M_i^(k)[w, |v|]` of the
+constraints. Constraint `(k, i)` is row `(q − 1) N_g + i` for the `q`-th entry `k` of `K`.
 """
 struct GaugeRezoningProblem{T <: Real, G <: PeriodicGrid, KT <: Tuple}
     grid::G
@@ -87,7 +88,8 @@ struct GaugeRezoningProblem{T <: Real, G <: PeriodicGrid, KT <: Tuple}
     scale::Vector{T}
 end
 
-function _gauge_shapes(grid::PeriodicGrid, x::AbstractVector, shape_order::Int, ::Type{T}) where {T}
+function _gauge_shapes(
+        grid::PeriodicGrid, x::AbstractVector, shape_order::Int, ::Type{T}) where {T}
     N = length(x)
     if shape_order == 1
         nodes = Matrix{Int}(undef, N, 2)
@@ -101,24 +103,26 @@ function _gauge_shapes(grid::PeriodicGrid, x::AbstractVector, shape_order::Int, 
     L = T(grid.L)
     hL = L / T(2)
     b = UniformBasis(zero(T), L / grid.Ng, grid.Ng, true)
-    nodes = Matrix{Int}(undef, N, 4)
-    S = zeros(T, N, 4)
+    nodes3 = Matrix{Int}(undef, N, 4)
+    S3 = zeros(T, N, 4)
+    cnt = Ref(0)
     @inbounds for a in 1:N
         xa = mod(T(x[a]) + hL, L)
-        cnt = 0
+        cnt[] = 0
         eachnonzero(b, xa) do i, Bi, _
-            cnt += 1
-            if cnt <= 4
-                nodes[a, cnt] = i
-                S[a, cnt] = T(Bi)
+            c = cnt[] + 1
+            cnt[] = c
+            if c <= 4
+                nodes3[a, c] = i
+                S3[a, c] = T(Bi)
             end
         end
-        for j in (cnt + 1):4
-            nodes[a, j] = 1
-            S[a, j] = zero(T)
+        for j in (cnt[] + 1):4
+            nodes3[a, j] = 1
+            S3[a, j] = zero(T)
         end
     end
-    return nodes, S, 4
+    return nodes3, S3, 4
 end
 
 function GaugeRezoningProblem(
@@ -672,9 +676,9 @@ function _boxed_gauge_homotopy(prob::GaugeRezoningProblem{T}, μ_min::Vector{T},
     (; μ, α, τ, history)
 end
 
-# Zero-allocation direct Schur-complement Newton and homotopy solver supporting linear hats
-# and cubic B-splines, velocity-weighted objective `w_a (1 + vel_weight v_a²)`, optional
-# log-barrier box limits, and equilibrated Cholesky with pseudoinverse fallback.
+# Direct Schur-complement Newton and homotopy solver with pre-allocated O(N) work buffers,
+# supporting linear hats and cubic B-splines, velocity-weighted objective `w_a (1 + vel_weight v_a²)`,
+# optional log-barrier box limits, and equilibrated Cholesky with pseudoinverse fallback.
 function _direct_gauge_eval_c!(c::Vector{T}, K_vec::Vector{Int}, Ng::Int,
         nodes::Matrix{Int}, Smat::Matrix{T}, w::Vector{T}, v::Vector{T},
         μ::Vector{T}) where {T}
@@ -1039,9 +1043,10 @@ function _direct_gauge_homotopy(prob::GaugeRezoningProblem{T}, wobj::Vector{T},
             dτ /= T(2)
         end
     end
-    minHw = _direct_gauge_min_curvature(K_vec, Ng, nodes, Smat, w, wobj, v, μ, α, inv_s2,
+    min_curv = _direct_gauge_min_curvature(
+        K_vec, Ng, nodes, Smat, w, wobj, v, μ, α, inv_s2,
         μ_min, μ_max, barrier, has_box)
-    (; μ, α, τ, min_curvature = minHw, history)
+    (; μ, α, τ, min_curvature = min_curv, history)
 end
 
 """

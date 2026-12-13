@@ -23,7 +23,9 @@ lumped projection `f_h` (`density = nothing`) or from `density(xs, vs)`; the fit
 `solver` (`:gauss_newton`, the one solver). It starts at `θ = 0` for `seed = nothing`,
 and at `θ0 = 1e-3 .* randn(Xoshiro(seed), n)`, with `n` the number of parameters, for a
 non-negative integer `seed`, stored as an `Int`. Another `solver`, or a `seed` that is
-negative or above `typemax(Int)`, throws an `ArgumentError`. With `charge` a
+negative or above `typemax(Int)`, throws an `ArgumentError`. With `fit_weights = :input`,
+[`fit_remap_parameters`](@ref) fits `P / (m w)` using the incoming marker weights `w` instead of
+the target weights `w*` (pairing with a trailing weighted canonical squeeze). With `charge` a
 [`ChargeConservingReweighting`](@ref), its weights replace the target weights.
 
     remap(method, markers::Markers; targets = nothing, reference_charge = nothing)

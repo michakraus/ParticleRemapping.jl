@@ -530,17 +530,16 @@ end
 function _wms_eval_cubic_2d(bx::UniformBasis, bv::UniformBasis, G::Matrix{T},
         x::AbstractVector, v::AbstractVector, L::T, V::T) where {T <: Real}
     hL = L / T(2)
-    out = Vector{T}(undef, length(x))
+    out = zeros(T, length(x))
     @inbounds for a in eachindex(x)
         xa = mod(T(x[a]) + hL, L)
         va = clamp(T(v[a]), -V, V)
-        acc = zero(T)
         eachnonzero(bx, xa) do i, Bi, _
+            BiT = T(Bi)
             eachnonzero(bv, va) do j, Bj, _
-                acc += T(Bi) * T(Bj) * G[i, j]
+                out[a] += BiT * T(Bj) * G[i, j]
             end
         end
-        out[a] = acc
     end
     out
 end
@@ -623,11 +622,14 @@ function _wms_maxent_reweight(A::SparseMatrixCSC{T, Int}, w_star::Vector{T},
         Aδ = At * δ
         δm = dot(δ, target_m)
         Fδ = dot(F, δ)
+        max_Aδ = maximum(abs, Aδ; init = zero(T))
         s = one(T)
         while s > T(1e-12)
-            if maximum(abs, s .* Aδ; init = zero(T)) < T(100.0)
-                ΔΦ = sum(a -> w[a] * expm1(s * Aδ[a]), eachindex(w); init = zero(T)) -
-                     s * δm
+            if s * max_Aδ < T(100.0)
+                ΔΦ = -s * δm
+                @inbounds for a in eachindex(w)
+                    ΔΦ += w[a] * expm1(s * Aδ[a])
+                end
                 if isfinite(ΔΦ) && ΔΦ <= T(1e-4) * s * Fδ
                     break
                 end
@@ -671,11 +673,10 @@ function _apply_weighted_moment_squeeze(X::AbstractVector, P::AbstractVector,
     w_ref_vec = collect(T, mk_ref.w)
     target_m = A_ref * w_ref_vec
     scales = Vector{T}(undef, length(target_m))
-    v_abs = abs.(T.(mk_ref.v))
-    for (q, k) in enumerate(K_vec)
+    abs_m = abs.(A_ref) * w_ref_vec
+    for q in eachindex(K_vec)
         idx = ((q - 1) * nx + 1):(q * nx)
-        vpow = k == 0 ? w_ref_vec : w_ref_vec .* (v_abs .^ k)
-        s_k = max(maximum(abs, A_ref[idx, :] * vpow; init = zero(T)), T(1e-12))
+        s_k = max(maximum(view(abs_m, idx); init = zero(T)), T(1e-12))
         scales[idx] .= s_k
     end
     A_new = _wms_cubic_moment_matrix(L, nx, x_wrap, Vnew, K_vec)
