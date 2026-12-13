@@ -290,7 +290,6 @@ function two_stream_hole_drift(run; v_core::Float64 = 1.0)
     nx_e, nv_e, nf = size(run.f)
     (nx_e == 0 || nv_e == 0 || nf == 0) && return Float64[]
     L = Float64(run.L)
-    hL = 0.5 * L
     k1 = 2.0 * Float64(pi) / L
     xs = if is_continuum_run(run) && length(run.x_eval) == nx_e
         collect(Float64, run.x_eval)
@@ -366,10 +365,8 @@ function post_remap_max_rel_energy(run)
     @inbounds for i in eachindex(run.t, run.rel_energy)
         ti = Float64(run.t[i])
         ei = Float64(run.rel_energy[i])
-        if isfinite(ti) && ti >= t_first && isfinite(ei)
-            if !isfinite(best) || ei > best
-                best = ei
-            end
+        if isfinite(ti) && ti >= t_first && isfinite(ei) && (!isfinite(best) || ei > best)
+            best = ei
         end
     end
     best
