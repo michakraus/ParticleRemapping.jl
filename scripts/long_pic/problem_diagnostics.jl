@@ -10,11 +10,10 @@
 #         [--no-cross-tier] [--no-csv]
 
 using CairoMakie
-using LinearAlgebra
 using Printf
 using Statistics
 
-if !isdefined(@__MODULE__, :discover_runs)
+if !isdefined(@__MODULE__, :render_overview_physics)
     include(joinpath(@__DIR__, "plot_summary.jl"))
 end
 
@@ -29,10 +28,10 @@ end
 # - bump_on_tail (k = 0.3, α = 0.1, σ = 0.5, v₀ = 4.5): exact linear dispersion root
 #   ω_r = 1.00122, γ = 0.19810, phase velocity v_φ = ω_r / k = 3.3374.
 const LINEAR_LANDAU_REF = (;
-    k = 0.5, omega_r = 1.41563319, gamma = -0.15335937,
+    k = 0.5, omega_r = 1.41566189, gamma = -0.15335947,
     t_zoom = 60.0, t_fit = (2.0, 40.0))
 const NONLINEAR_LANDAU_REF = (;
-    k = 0.5, gamma1 = -0.2812, gamma2 = 0.0815, v_phi = 2.831266,
+    k = 0.5, gamma1 = -0.2812, gamma2 = 0.0815, v_phi = 2.831324,
     t_zoom = 60.0, t_decay = (0.0, 14.0), t_regrowth = (20.0, 42.0))
 const TWO_STREAM_REF = (;
     k = 0.5, gamma = 0.25924993, t_zoom = 50.0,
@@ -135,7 +134,7 @@ function estimate_oscillation_frequency(t::AbstractVector{<:Real},
         y::AbstractVector{<:Real}; tmin::Real, tmax::Real, ymin::Real = 1e-15)
     peaks = find_local_peaks(t, y; tmin, tmax, ymin)
     length(peaks) >= 2 || return NaN
-    dt_mean = mean(diff(Float64[Float64(t[i]) for i in peaks]))
+    dt_mean = (Float64(t[peaks[end]]) - Float64(t[peaks[1]])) / (length(peaks) - 1)
     dt_mean > 0.0 ? Float64(pi) / dt_mean : NaN
 end
 
@@ -242,8 +241,9 @@ from the saved electric field `run.E` on `[0, L)`, normalised so that
 """
 function electric_field_mode_energies(run, n_modes::Int = 3)
     nx_e, nf = size(run.E)
+    n_modes <= 0 && return zeros(Float64, nf, 0)
     W_modes = zeros(Float64, nf, n_modes)
-    (nx_e == 0 || nf == 0 || n_modes <= 0) && return W_modes
+    (nx_e == 0 || nf == 0) && return W_modes
     L = Float64(run.L)
     k0 = 2.0 * Float64(pi) / L
     xs = isempty(run.x_eval) ?
@@ -333,12 +333,10 @@ function two_stream_hole_drift(run; v_core::Float64 = 1.0)
             shifts[k] = NaN
             continue
         end
-        # Hole is the minimum of ρ_core (phase of -c1), measured relative to x = L/2 (angle π)
-        ang = atan(im_part, re) # atan(-(-im), -re) shifted by π equals atan(im, re)
-        # Wait: ρ_core(x) ≈ ρ0 - A cos(k1 (x - x_h)) => c1 = -A/2 exp(-i k1 x_h)
-        # At x_h = L/2, k1 x_h = π, so c1 = +A/2 > 0 => arg(c1) = 0, and
-        # Δx_hole = x_h - L/2 = -arg(c1) / k1 (mod L).
-        raw_ang = -ang
+        # For ρ_core(x) ≈ ρ₀ - A cos(k₁(x - x_h)), the k₁ Fourier coefficient is
+        # c₁ = -A/2 exp(-i k₁ x_h) = +A/2 exp(-i k₁ (x_h - L/2)), so
+        # Δx_hole = x_h - L/2 = -arg(c₁) / k₁ (mod L).
+        raw_ang = -atan(im_part, re)
         if !isfinite(prev_ang)
             unwrapped = raw_ang
         else
@@ -568,7 +566,10 @@ function _add_remap_vlines!(ax, runs, t_hi::Float64)
                   for r in runs if !is_continuum_run(r) && !isempty(r.remap_times)]
     isempty(pic_remaps) && return nothing
     rt0 = pic_remaps[1]
-    if all(rt -> length(rt) == length(rt0) && maximum(abs.(rt .- rt0)) < 1e-6, pic_remaps)
+    if all(
+        rt -> length(rt) == length(rt0) &&
+              all(k -> abs(rt[k] - rt0[k]) < 1e-6, eachindex(rt, rt0)),
+        pic_remaps)
         vis = [tk for tk in rt0 if 0.0 < tk <= t_hi]
         isempty(vis) ||
             vlines!(ax, vis; color = (:gray60, 0.25), linestyle = :dot, linewidth = 0.9)
@@ -594,6 +595,9 @@ diagnostic dashboard for `case_name` (`linear_landau`, `nonlinear_landau`, `two_
 """
 function render_problem_diagnostics(case_name::AbstractString, runs::AbstractVector,
         out_prefix::AbstractString)
+    case_name in ALL_REALISTIC_CASES || throw(ArgumentError(
+        "unknown case \"$case_name\" for render_problem_diagnostics; " *
+        "valid cases are $ALL_REALISTIC_CASES"))
     isempty(runs) &&
         throw(ArgumentError("no runs provided to render_problem_diagnostics"))
     styled = _iter_styled_runs(runs)
@@ -945,6 +949,9 @@ electrostatic field energy (`W(t)`).
 function render_literature_comparison(case_name::AbstractString,
         tier_a_runs::AbstractVector, tier_b_runs::AbstractVector,
         out_prefix::AbstractString; trigger::AbstractString = "fixed")
+    case_name in ALL_REALISTIC_CASES || throw(ArgumentError(
+        "unknown case \"$case_name\" for render_literature_comparison; " *
+        "valid cases are $ALL_REALISTIC_CASES"))
     (isempty(tier_a_runs) || isempty(tier_b_runs)) && throw(ArgumentError(
         "render_literature_comparison needs non-empty Tier A and Tier B run lists"))
 
@@ -1192,7 +1199,10 @@ function run_diagnostics_plan(opts; io::IO = stdout)
     written_figs = String[]
     written_csvs = String[]
     all_rows = NamedTuple[]
+    seen_summary_keys = Set{NTuple{4, String}}()
     found_any = false
+    want_pic = opts.methods === nothing ||
+               any(m -> !startswith(m, "reference_"), opts.methods)
 
     for case_name in opts.cases
         tier_cache = Dict{Tuple{String, String}, Vector{NamedTuple}}()
@@ -1200,7 +1210,7 @@ function run_diagnostics_plan(opts; io::IO = stdout)
             for trigger in opts.triggers
                 runs = discover_runs(opts.runs_dir, case_name, tier, trigger;
                     methods = opts.methods)
-                isempty(runs) && continue
+                (isempty(runs) || (want_pic && !any(!is_continuum_run, runs))) && continue
                 found_any = true
                 tier_cache[(tier, trigger)] = runs
 
@@ -1220,7 +1230,13 @@ function run_diagnostics_plan(opts; io::IO = stdout)
 
                 ref_run = _pick_reference_run(runs)
                 rows = [problem_metrics_row(r, ref_run) for r in runs]
-                append!(all_rows, rows)
+                for row in rows
+                    key = (row.case, row.tier, row.trigger, row.method)
+                    if !(key in seen_summary_keys)
+                        push!(seen_summary_keys, key)
+                        push!(all_rows, row)
+                    end
+                end
                 if !opts.no_csv
                     csv_p = joinpath(out_dir, "problem_metrics.csv")
                     write_metrics_csv(csv_p, rows; columns = PROBLEM_METRICS_COLUMNS)
@@ -1241,7 +1257,7 @@ function run_diagnostics_plan(opts; io::IO = stdout)
                     discover_runs(opts.runs_dir, case_name, "B", trigger;
                         methods = opts.methods)
                 end
-                if !isempty(runs_a) && !isempty(runs_b)
+                if any(!is_continuum_run, runs_a) && any(!is_continuum_run, runs_b)
                     found_any = true
                     lit_prefix = joinpath(opts.results_dir, case_name,
                         "literature_comparison_$(trigger)")
