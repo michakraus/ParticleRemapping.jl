@@ -8,12 +8,13 @@ canonical transport with current-quantile matching.
 module Remapping
 
 using ..ParticleRemapping: ParticleRemapping, AbstractRemap, Markers, PeriodicGrid,
-                           RemapResult, RemapStage,
-                           cellof, fd_jacobian, from_canonical, grid_moment,
+                           RemapResult, RemapStage, UniformBasis,
+                           cellof, eachnonzero, fd_jacobian, from_canonical, grid_moment,
                            interpolate_stages, kinetic_energy, momentum, pullback_residual,
                            shape
 import ..ParticleRemapping: remap, remap_frames, remap_states
-using LinearAlgebra: LinearAlgebra, Diagonal, LAPACKException, norm, pinv, svd
+using LinearAlgebra: LinearAlgebra, Diagonal, LAPACKException, Symmetric, cholesky,
+                     issuccess, norm, pinv, svd
 using Random: Xoshiro
 using SparseArrays: dropzeros!, sparse, spdiagm, spzeros
 

@@ -1192,13 +1192,18 @@ end
         @test size(r_ref.particles_w) == (100, length(r_ref.t))
     end
 
-    # GaugeProjectedRemap (:projection) preserves open-loop symplecticity, energy, and box bounds
-    r_pr = ParticleRemapping.run_realistic_pic(case, :projection; trigger = trig,
-        save_dt = 0.25, n_hist_x = 8, n_hist_v = 16, symp_pairs = 2,
-        track_cumulative_symp = false)
-    @test r_pr.status === :success
-    @test length(r_pr.remaps) == 2
-    @test maximum(r_pr.rel_mass) < 1e-12
-    @test maximum(r_pr.rel_energy) < 1e-2
-    @test all(rm -> isfinite(rm.symp_open_loop) && rm.symp_open_loop < 1e-8, r_pr.remaps)
+    # Modified symplectic methods (:gauge, :sliced, :projection, :nonseparable) preserve
+    # open-loop symplecticity, mass, energy, and box bounds
+    for key in (:gauge, :sliced, :projection, :nonseparable)
+        r_symp = ParticleRemapping.run_realistic_pic(case, key; trigger = trig,
+            save_dt = 0.25, n_hist_x = 8, n_hist_v = 16, symp_pairs = 2,
+            track_cumulative_symp = false)
+        @test r_symp.status === :success
+        @test length(r_symp.remaps) == 2
+        @test maximum(r_symp.rel_mass) < 1e-12
+        @test maximum(r_symp.rel_energy) < 1e-2
+        @test all(rm -> rm.outside_after == 0, r_symp.remaps)
+        @test all(rm -> isfinite(rm.symp_open_loop) && rm.symp_open_loop < 1e-8,
+            r_symp.remaps)
+    end
 end

@@ -941,6 +941,26 @@
   exact linear instability rates (`two_stream` `γ = 0.2592`, `bump_on_tail` `γ = 0.1981`),
   BGK electron-hole drift, spatially averaged velocity marginals and bump plateau zooms, and
   `post_remap_max_rel_energy`.
+- Symplectic remapping physical accuracy modifications for variable-weight long-time PIC:
+  - Added `SlicedRedistribution.weighted_canonical_squeeze` (`src/sliced/squeeze.jl`),
+    generalising the canonical weight squeeze to arbitrary positive weights `w` via
+    `M = diag(μ) + (μ ⊙ w)(1 − μ)ᵀ / Σ w`, and `ParticleRemapping.WeightedMomentSqueeze`
+    (`src/standard/realistic_pic.jl`), composing a symplectic map with cubic B-spline
+    control-variate weight estimation, strictly convex maximum-entropy reweighting onto periodic
+    cubic B-spline grid moments `K_mom = (0, 1, 2)` (charge, current, local kinetic energy), and
+    `weighted_canonical_squeeze` with exact open-loop symplecticity and momentum conservation.
+  - Extended `GaugeRezoning` (`src/remapping/gauge.jl`) with opt-in `shape_order = 1` (`3` for
+    periodic cubic B-splines), `vel_weight = 0` (velocity-weighted objective
+    `w_a (1 + vel_weight v_a²)`), `target_relax = 1`, and a zero-allocation direct Schur
+    accumulator with equilibrated Cholesky and pseudoinverse fallback.
+  - Extended `SlicedQuantileRemap` (`src/sliced/map.jl`) with opt-in
+    `velocity_momentum_lift = false` (sorting each `x`-slice by velocity `ṽ = p̃ / (m w)` and
+    applying a local slice-momentum-conserving symplectic linear lift) and `KickDriftRemap` /
+    `NonSeparableRemap` (`src/projection/remap.jl`) with opt-in `fit_weights = :target` (`:input`
+    fits `P / (m w)` against `vt` using incoming marker weights without `w / w*` amplification).
+  - Updated `realistic_pic_method` (`src/standard/realistic_pic.jl`) to use cubic B-spline
+    velocity-weighted `GaugeRezoning` (`:gauge`) and `WeightedMomentSqueeze` on `:sliced`,
+    `:projection`, `:projection_charge`, `:nonseparable`, and `:nonseparable_charge`.
 
 ### Removed
 
