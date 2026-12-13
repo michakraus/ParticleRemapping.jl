@@ -84,19 +84,20 @@ function tier_default_methods(tier::Symbol, smoke::Bool = false)
 end
 
 """
-    build_trigger(trigger_key::Symbol, R::Int, smoke::Bool) -> AbstractRemapTrigger
+    build_trigger(trigger_key::Symbol, R::Int, smoke::Bool; N::Int = 2500)
+        -> AbstractRemapTrigger
 
 Build the remap trigger for `:fixed` (`FixedCadenceTrigger(R)`) or `:adaptive`
-(`AdaptiveDistortionTrigger`).
+(`adaptive_distortion_trigger(N)` scaling `rstd_threshold` with `1 / √N` in non-smoke mode).
 """
-function build_trigger(trigger_key::Symbol, R::Int, smoke::Bool)
+function build_trigger(trigger_key::Symbol, R::Int, smoke::Bool; N::Int = 2500)
     if trigger_key === :fixed
         return ParticleRemapping.FixedCadenceTrigger(R)
     elseif trigger_key === :adaptive
         return smoke ?
                ParticleRemapping.AdaptiveDistortionTrigger(;
             check_every = 5, min_steps_between = 5, gx = 8, gv = 8) :
-               ParticleRemapping.AdaptiveDistortionTrigger()
+               ParticleRemapping.adaptive_distortion_trigger(N)
     else
         throw(ArgumentError("trigger must be :fixed or :adaptive, got :$trigger_key"))
     end
@@ -365,7 +366,7 @@ function run_simulation_plan(opts; io::IO = stdout)
                 N, nx = opts.nx, dt = opts.dt, tfinal = opts.tfinal)
 
             for trigger_key in opts.triggers
-                trigger = build_trigger(trigger_key, opts.R, opts.smoke)
+                trigger = build_trigger(trigger_key, opts.R, opts.smoke; N)
                 out_dir = joinpath(opts.runs_dir, string(case_name),
                     "$(tier)_$(trigger_key)")
                 csv_path = joinpath(out_dir, "metrics.csv")

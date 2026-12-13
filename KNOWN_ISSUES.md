@@ -978,6 +978,26 @@
 - **kind:** missing test
 - **found:** 2026-12-05
 
+### K78 · Closed-loop finite-difference symplecticity diagnostics blow up on piecewise-discontinuous remaps
+
+- **location:** `ext/ParticleRemappingVlasovMethodsExt/realistic_long_run.jl` `function _advance_cumulative_symp!(`
+- **problem:** `_advance_cumulative_symp!` and `remap_symplecticity_defects` evaluate the
+  closed-loop Jacobian of `_closed_loop_canonical_map` by central finite differences at
+  `ε = 1e-6`, multiplying shadow tangent norms by `‖fp − fm‖ / (2ε)` on each remap. For
+  `KickDriftRemap` and `NonSeparableRemap` (unconverged 10-iteration dogleg fits inside
+  `GaugeProjectedRemap`), an `O(ε)` state perturbation shifts `‖θ‖` by `O(10²–10³)`, leaving
+  `‖fp − fm‖ = O(10)` independent of `ε`, so `‖Du‖ = O(1/ε)` and `closed_loop = O(1/ε²)`;
+  for `SlicedQuantileRemap`, quantile-bin marker swaps produce the same `O(1/ε)` jump.
+  Compounded across 16–122 remaps, `symp_cumulative` grows to `1e24–1e284` and overflows
+  `Float64` to `NaN` in adaptive runs, while open-loop defects remain `1e-10–3e-9`.
+- **evidence:** on `two_stream` at `t = 24.5` (`N = 2500`, `realistic_pic_method(:projection, case)`),
+  perturbing along the first weight-scaled tangent pair gives `‖θ‖ = 2581.06` at `z0`, `3798.25` at
+  `z0 + 1e-6 u`, and `2954.99` at `z0 − 1e-6 u` (`scale_θ = 0.03125`, `10` iterations); central
+  differences at `ε = 1e-4, 1e-6, 1e-8` yield `‖fp − fm‖ = 38.6, 47.9, 19.0` and closed-loop
+  defects `4.93e4, 8.84e8, 1.18e13` (scaling as `1/ε²`).
+- **kind:** found late
+- **found:** 2026-12-13
+
 ## Manual
 
 ### K55 · The empty-cell count of the clustering example counts markers outside its grid

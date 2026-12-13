@@ -326,6 +326,20 @@ end
         n_pairs = 4, ε = 1e-6, seed = 7)
     @test isfinite(d_grid.closed_loop) && d_grid.closed_loop > 1e-2
 
+    # 3b. M4PrimeGridResample with zero-weight markers keeps finite closed-loop defects
+    w_zero = copy(ws)
+    w_zero[1] = 0.0
+    w_zero[end] = 0.0
+    mk_zero = Markers(xs, vs, w_zero; m = 1.0)
+    m_m4 = M4PrimeGridResample(; L, V)
+    r_m4 = remap(m_m4, mk_zero)
+    d_m4 = ParticleRemapping.remap_symplecticity_defects(m_m4, mk_zero, r_m4;
+        n_pairs = 4, ε = 1e-6, seed = 7)
+    @test isfinite(d_m4.open_loop) && isfinite(d_m4.closed_loop) && d_m4.closed_loop > 1e-2
+    Φ_int = ParticleRemapping._closed_loop_canonical_map(m_m4,
+        Markers([0, 0, 1, 1], [0, 1, 0, -1], [0, 2, 2, 2]; m = 1))
+    @test all(isfinite, Φ_int([0, 0, 1, 1, 0, 1, 0, -2]))
+
     # 4. MomentMergeSplit: clustered markers so merging occurs -> non-symplectic
     x_cl = vcat([-0.8, -0.75, -0.7, -0.65], xs[5:end])
     v_cl = vcat([0.2, 0.35, 0.5, 0.65], vs[5:end])

@@ -45,7 +45,7 @@ const METRICS_CSV_COLUMNS = (
     :case, :tier, :trigger, :method, :label, :status, :error_class, :failed_at,
     :N, :nx, :dt, :tfinal, :t_reached, :n_frames, :n_remaps,
     :max_rel_mass, :final_rel_mass, :max_rel_momentum, :final_rel_momentum,
-    :max_rel_energy, :final_rel_energy,
+    :max_rel_energy, :post_remap_max_rel_energy, :final_rel_energy,
     :max_symp_open, :max_symp_closed, :final_symp_cumulative, :max_remap_dE,
     :min_n_eff, :max_empty_cell_frac, :max_cell_rstd, :max_outside_count, :max_v,
     :wall_seconds, :time_push, :time_remap, :smoke
@@ -620,6 +620,22 @@ function _last_or_nan(v::AbstractVector{<:Real})
     isempty(v) ? NaN : Float64(v[end])
 end
 
+function _post_remap_max(t::AbstractVector{<:Real}, vals::AbstractVector{<:Real},
+        remap_times::AbstractVector{<:Real})
+    (isempty(remap_times) || isempty(t) || isempty(vals)) && return NaN
+    t_first = _finite_min(remap_times)
+    isfinite(t_first) || return NaN
+    best = NaN
+    @inbounds for i in eachindex(t, vals)
+        ti = Float64(t[i])
+        vi = Float64(vals[i])
+        if isfinite(ti) && ti >= t_first && isfinite(vi) && (!isfinite(best) || vi > best)
+            best = vi
+        end
+    end
+    best
+end
+
 """
     metrics_row(result, meta = NamedTuple()) -> NamedTuple
 
@@ -641,6 +657,7 @@ function metrics_row(result, meta = NamedTuple())
         max_rel_momentum = _finite_max(s.rel_momentum),
         final_rel_momentum = _last_or_nan(s.rel_momentum),
         max_rel_energy = _finite_max(s.rel_energy),
+        post_remap_max_rel_energy = _post_remap_max(norm.t, s.rel_energy, rm.remap_times),
         final_rel_energy = _last_or_nan(s.rel_energy),
         max_symp_open = _finite_max(rm.symp_open_loop),
         max_symp_closed = _finite_max(rm.symp_closed_loop),
