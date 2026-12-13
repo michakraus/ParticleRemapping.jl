@@ -77,7 +77,8 @@ the `nq_x × nq_v` midpoint-quadrature mass `M₀` of `f` on `[0, L) × [−V, V
 When `v_symmetric = true`, velocity cells `iv` and `n + 1 − iv` are sampled in antithetic pairs
 `(x, v)` and `(x, −v)` (for odd `n`, the middle velocity row pairs `(x, v)` with `(−x, −v)` across
 `ix` and `n + 1 − ix` and places the centre cell at `v = 0`, nudged only where `f(x, 0) == 0`),
-so every `v`-even density yields zero initial total momentum to round-off.
+so every `v`-even density yields zero initial total momentum to round-off for even `n`, and for
+odd `n` whenever `f` is also symmetric about `x = L/2` (up to any centre-cell nudge).
 """
 function stratified_weighted_markers(f, L::Real, V::Real, N::Integer; seed::Integer = 1234,
         m::Real = 1.0, nq_x::Integer = 128, nq_v::Integer = 256,
