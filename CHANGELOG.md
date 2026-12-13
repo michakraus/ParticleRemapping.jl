@@ -916,6 +916,15 @@
     `grid_m4prime`, `fe_projection`, `moment_merge_split`), `plot_summary.jl` registers
     `"grid_m4prime"`, and both scripts cap `log10` diagnostic traces at `TRACE_CEIL = 1e12` so
     large cumulative closed-loop defects do not overflow CairoMakie `Float32` axis limits.
+- Added problem-specific diagnostic and literature-comparison post-processing in
+  `scripts/long_pic/problem_diagnostics.jl` for all four realistic long-time 1D1V Vlasov–Poisson
+  cases (`linear_landau`, `nonlinear_landau`, `two_stream`, `bump_on_tail`): writes per-tier
+  `problem_diagnostics.{png,pdf}`, cross-tier `literature_comparison_{fixed,adaptive}.{png,pdf}`,
+  per-run `problem_metrics.csv`, and combined `problem_metrics_summary.csv` with linear/nonlinear
+  Landau damping and regrowth envelopes (`γ = -0.1534`, `γ₁ = -0.2812`, `γ₂ = +0.0815`),
+  exact linear instability rates (`two_stream` `γ = 0.2592`, `bump_on_tail` `γ = 0.1981`),
+  BGK electron-hole drift, spatially averaged velocity marginals and bump plateau zooms, and
+  `post_remap_max_rel_energy`.
 
 ### Removed
 
