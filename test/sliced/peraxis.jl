@@ -79,3 +79,18 @@ end
     Ω = canonical_J(d * N)
     @test maximum(abs, transpose(J) * Ω * J - Ω) < 8 * eps() * N * cond(J) * opnorm(J)^2
 end
+
+@testset "per-axis velocity_momentum_lift preserves variable weights and momentum" begin
+    rng_w = MersenneTwister(41)
+    w_var = exp.(range(-6.0, 0.0; length = N))
+    w_var .= w_var[sortperm(rand(rng_w, N))]
+    mk_var = Markers(x, v, w_var; m = 1.1)
+    m_vml = SlicedQuantileRemap(; B_v = 3, B_x = 6, Vmax = 4.0, β_mean_q = 0.25,
+        β_intra_q = 0.25, β_mean_p = 0.15, β_intra_p = 0.15, iterations = 0,
+        state_anchors = true, velocity_momentum_lift = true)
+    r_vml = remap(m_vml, mk_var)
+    @test r_vml.markers.w == mk_var.w
+    @test maximum(abs, r_vml.markers.v) <= 4.0 * (1 + 1e-12)
+    @test isapprox(total_momentum(r_vml.markers), total_momentum(mk_var);
+        atol = 1e-12, rtol = 1e-12)
+end

@@ -853,70 +853,76 @@ end
         @test m_gauge.grid.L ≈ c.L
         @test m_gauge.grid.Ng == nx
         @test m_gauge.V_box == c.V
+        @test m_gauge.shape_order == 3
+        @test m_gauge.vel_weight == 1.0
+        @test m_gauge.target_relax == 0.25
+        @test m_gauge.μ_up_cap == 0.25 && m_gauge.μ_dn_cap == 0.25
 
-        m_sliced_gp = ParticleRemapping.realistic_pic_method(:sliced, c)
-        @test m_sliced_gp isa ParticleRemapping.GaugeProjectedRemap
-        @test m_sliced_gp.V_box == c.V
-        m_sliced = m_sliced_gp.method
+        m_sliced_wms = ParticleRemapping.realistic_pic_method(:sliced, c)
+        @test m_sliced_wms isa ParticleRemapping.WeightedMomentSqueeze
+        @test m_sliced_wms.V_box == c.V
+        @test m_sliced_wms.K_mom == (0, 1, 2)
+        m_sliced = m_sliced_wms.method
         @test m_sliced isa SlicedQuantileRemap
         @test m_sliced.Lx ≈ c.L / 2
         @test N % m_sliced.B_v == 0 && N % m_sliced.B_x == 0
-        @test m_sliced.state_anchors && m_sliced.quantile_momentum_targets
+        @test m_sliced.state_anchors && m_sliced.velocity_momentum_lift
+        @test m_sliced.iterations == 0
 
-        m_proj_gp = ParticleRemapping.realistic_pic_method(:projection, c)
-        @test m_proj_gp isa ParticleRemapping.GaugeProjectedRemap
-        @test m_proj_gp.V_box == c.V
-        m_proj = m_proj_gp.method
+        m_proj_wms = ParticleRemapping.realistic_pic_method(:projection, c)
+        @test m_proj_wms isa ParticleRemapping.WeightedMomentSqueeze
+        @test m_proj_wms.V_box == c.V
+        @test m_proj_wms.K_mom == (0, 1, 2)
+        m_proj = m_proj_wms.method
         @test m_proj isa ShiftedRemap
         @test m_proj.shift ≈ c.L / 2 && m_proj.L ≈ c.L
         @test m_proj.method isa KickDriftRemap
+        @test m_proj.method.variant === :control_B
         @test m_proj.method.nξ == 12 && m_proj.method.nv == 14 && m_proj.method.nw == 6
+        @test m_proj.method.β == 1e-2
         @test m_proj.method.maxit == 10
-        @test m_proj.method.target_exponent == 0.25
-        @test m_proj.method.moser_floor == 1e-4
+        @test m_proj.method.target_exponent == 0.0
         @test m_proj.method.clamp_box
-        @test m_proj.method.energy_weight == 100.0
+        @test m_proj.method.fit_weights === :input
         @test m_proj.method.charge === nothing
 
         # Charge-conserving variant carries ChargeConservingReweighting(L, nx)
-        m_proj_c_gp = ParticleRemapping.realistic_pic_method(:projection_charge, c)
-        @test m_proj_c_gp isa ParticleRemapping.GaugeProjectedRemap
-        m_proj_c = m_proj_c_gp.method
+        m_proj_c_wms = ParticleRemapping.realistic_pic_method(:projection_charge, c)
+        @test m_proj_c_wms isa ParticleRemapping.WeightedMomentSqueeze
+        m_proj_c = m_proj_c_wms.method
         @test m_proj_c isa ShiftedRemap
         @test m_proj_c.method isa KickDriftRemap
+        @test m_proj_c.method.variant === :control_B
         @test m_proj_c.method.nξ == 12 && m_proj_c.method.nv == 14 &&
               m_proj_c.method.nw == 6
         @test m_proj_c.method.maxit == 10
-        @test m_proj_c.method.target_exponent == 0.25
-        @test m_proj_c.method.moser_floor == 1e-4
+        @test m_proj_c.method.target_exponent == 0.0
         @test m_proj_c.method.clamp_box
-        @test m_proj_c.method.energy_weight == 100.0
+        @test m_proj_c.method.fit_weights === :input
         @test m_proj_c.method.charge isa ChargeConservingReweighting
         @test m_proj_c.method.charge.basis.n == nx
         @test isapprox(m_proj_c.method.charge.basis.h * nx, c.L; rtol = 1e-13)
 
-        m_ns_gp = ParticleRemapping.realistic_pic_method(:nonseparable, c)
-        @test m_ns_gp isa ParticleRemapping.GaugeProjectedRemap
-        m_ns = m_ns_gp.method
+        m_ns_wms = ParticleRemapping.realistic_pic_method(:nonseparable, c)
+        @test m_ns_wms isa ParticleRemapping.WeightedMomentSqueeze
+        m_ns = m_ns_wms.method
         @test m_ns isa ShiftedRemap
         @test m_ns.method isa NonSeparableRemap
         @test m_ns.method.maxit == 10
-        @test m_ns.method.target_exponent == 0.25
-        @test m_ns.method.moser_floor == 1e-4
+        @test m_ns.method.target_exponent == 0.0
         @test m_ns.method.clamp_box
-        @test m_ns.method.energy_weight == 100.0
+        @test m_ns.method.fit_weights === :input
         @test m_ns.method.charge === nothing
 
-        m_ns_c_gp = ParticleRemapping.realistic_pic_method(:nonseparable_charge, c)
-        @test m_ns_c_gp isa ParticleRemapping.GaugeProjectedRemap
-        m_ns_c = m_ns_c_gp.method
+        m_ns_c_wms = ParticleRemapping.realistic_pic_method(:nonseparable_charge, c)
+        @test m_ns_c_wms isa ParticleRemapping.WeightedMomentSqueeze
+        m_ns_c = m_ns_c_wms.method
         @test m_ns_c isa ShiftedRemap
         @test m_ns_c.method isa NonSeparableRemap
         @test m_ns_c.method.maxit == 10
-        @test m_ns_c.method.target_exponent == 0.25
-        @test m_ns_c.method.moser_floor == 1e-4
+        @test m_ns_c.method.target_exponent == 0.0
         @test m_ns_c.method.clamp_box
-        @test m_ns_c.method.energy_weight == 100.0
+        @test m_ns_c.method.fit_weights === :input
         @test m_ns_c.method.charge isa ChargeConservingReweighting
         @test m_ns_c.method.charge.basis.n == nx
         @test isapprox(m_ns_c.method.charge.basis.h * nx, c.L; rtol = 1e-13)
@@ -1095,4 +1101,163 @@ end
                 () -> ParticleRemapping.adaptive_distortion_trigger(100;
                     poisson_factor = bad_pf)))
     end
+end
+
+@testset "Weighted canonical squeeze, cubic B-spline gauge rezoning, velocity lifts, and fit_weights" begin
+    # 1. weighted_canonical_squeeze: exact symplecticity, momentum conservation, negative control, guards
+    rng = Xoshiro(20261213)
+    N_sq = 12
+    q0 = randn(rng, N_sq)
+    p0 = randn(rng, N_sq)
+    w0 = 0.05 .+ 2.0 .* rand(rng, N_sq)
+    μ_raw = 0.4 .+ 1.2 .* rand(rng, N_sq)
+    μ0 = μ_raw .* (sum(w0) / sum(w0 .* μ_raw))
+    q_anc = q0 .+ 0.2 .* randn(rng, N_sq)
+
+    q̄, p̄ = SlicedRedistribution.weighted_canonical_squeeze(q0, p0, w0, μ0, q_anc)
+    @test all(isfinite, q̄)
+    @test isapprox(sum(p̄), sum(p0); atol = 1e-13, rtol = 1e-13)
+    q̄_anc, _ = SlicedRedistribution.weighted_canonical_squeeze(q_anc, p0, w0, μ0, q_anc)
+    @test q̄_anc ≈ q_anc atol = 1e-14
+
+    # Exact Jacobian via ForwardDiff: symplectic defect must be at round-off
+    z0 = pack(q0, p0)
+    Φ_sq(z) = pack(SlicedRedistribution.weighted_canonical_squeeze(
+        z[1:N_sq], z[(N_sq + 1):(2N_sq)], w0, μ0, q_anc)...)
+    @test symplecticity_defect(Φ_sq, z0)[1] < 1e-12
+    # Negative control: omitting M^{-T} on q breaks symplecticity cleanly
+    Φ_bad(z) = begin
+        _, pb = SlicedRedistribution.weighted_canonical_squeeze(
+            z[1:N_sq], z[(N_sq + 1):(2N_sq)], w0, μ0, q_anc)
+        pack(z[1:N_sq], pb)
+    end
+    @test symplecticity_defect(Φ_bad, z0)[1] > 1e-1
+
+    # Guards on weighted_canonical_squeeze
+    @test occursin(r"^DimensionMismatch: q, p, w, μ, and q_anc must have the same length",
+        shown(DimensionMismatch,
+            () -> SlicedRedistribution.weighted_canonical_squeeze(
+                q0[1:(end - 1)], p0, w0, μ0, q_anc)))
+    @test occursin(
+        r"^ArgumentError: weighted_canonical_squeeze needs finite positive weights",
+        shown(ArgumentError,
+            () -> SlicedRedistribution.weighted_canonical_squeeze(
+                q0, p0, [-1.0; w0[2:end]], μ0, q_anc)))
+    @test occursin(
+        r"^ArgumentError: weighted_canonical_squeeze needs finite positive multipliers",
+        shown(ArgumentError,
+            () -> SlicedRedistribution.weighted_canonical_squeeze(
+                q0, p0, w0, [0.0; μ0[2:end]], q_anc)))
+    @test occursin(r"^ArgumentError: weighted multipliers must satisfy",
+        shown(ArgumentError,
+            () -> SlicedRedistribution.weighted_canonical_squeeze(
+                q0, p0, w0, 1.1 .* μ0, q_anc)))
+
+    # 2. Cubic B-spline GaugeRezoning with velocity-weighted objective and target damping
+    case = ParticleRemapping.realistic_pic_case(:nonlinear_landau; N = 400, nx = 8)
+    mk = case.markers
+    g_cub = ParticleRemapping.realistic_pic_method(:gauge, case)
+    r_g = remap(g_cub, mk)
+    @test r_g.info.τ > 0
+    @test maximum(abs, r_g.markers.v) <= case.V
+    A_cub = ParticleRemapping._wms_cubic_moment_matrix(
+        case.L, case.nx, mk.x, mk.v, [0, 1, 2])
+    A_cub_after = ParticleRemapping._wms_cubic_moment_matrix(
+        case.L, case.nx, r_g.markers.x, r_g.markers.v, [0, 1, 2])
+    m_before = A_cub * mk.w
+    m_after = A_cub_after * r_g.markers.w
+    @test maximum(abs, m_after .- m_before) / maximum(abs, m_before) < 1e-12
+    # Heat flux k = 3 conservation when K = (0, 2, 3)
+    g_cub3 = GaugeRezoning(PeriodicGrid(case.L, case.nx); K = (0, 2, 3), shape_order = 3,
+        vel_weight = 1.0, target_relax = 0.25, V_box = case.V, μ_up_cap = 0.25,
+        μ_dn_cap = 0.25, dτ0 = 0.5)
+    r_g3 = remap(g_cub3, mk)
+    @test r_g3.info.τ > 0
+    A3_b = ParticleRemapping._wms_cubic_moment_matrix(case.L, case.nx, mk.x, mk.v, [3])
+    A3_a = ParticleRemapping._wms_cubic_moment_matrix(
+        case.L, case.nx, r_g3.markers.x, r_g3.markers.v, [3])
+    @test maximum(abs, A3_a * r_g3.markers.w .- A3_b * mk.w) /
+          max(1e-12, maximum(abs, abs.(A3_b) * mk.w)) < 1e-11
+
+    # Guards on GaugeRezoning shape_order, vel_weight, and target_relax
+    grid = PeriodicGrid(case.L, case.nx)
+    @test occursin(r"^ArgumentError: shape_order must be 1 or 3",
+        shown(ArgumentError, () -> GaugeRezoning(grid; shape_order = 2)))
+    @test occursin(r"^ArgumentError: vel_weight must be finite and non-negative",
+        shown(ArgumentError, () -> GaugeRezoning(grid; vel_weight = -0.1)))
+    @test occursin(r"^ArgumentError: target_relax must be finite and non-negative",
+        shown(ArgumentError, () -> GaugeRezoning(grid; target_relax = -0.5)))
+
+    # 3. SlicedQuantileRemap with velocity_momentum_lift = true
+    sl_v = SlicedQuantileRemap(; Lx = case.L / 2, Vmax = case.V, B_v = 10, B_x = 20,
+        β_mean_q = 0.25, β_intra_q = 0.25, β_mean_p = 0.15, β_intra_p = 0.15,
+        iterations = 0, state_anchors = true, velocity_momentum_lift = true)
+    r_sl_raw = remap(sl_v, mk)
+    @test r_sl_raw.markers.w == mk.w
+    @test isapprox(total_momentum(r_sl_raw.markers), total_momentum(mk); atol = 1e-12,
+        rtol = 1e-12)
+    @test maximum(abs, r_sl_raw.markers.v) <= case.V * (1 + 1e-12)
+    def_sl_raw = ParticleRemapping.remap_symplecticity_defects(sl_v, mk, r_sl_raw;
+        n_pairs = 2, seed = 7)
+    @test def_sl_raw.open_loop < 1e-8
+    @test occursin(r"^ArgumentError: velocity_momentum_lift needs 0 <= β_intra_p < 1",
+        shown(ArgumentError,
+            () -> SlicedQuantileRemap(; velocity_momentum_lift = true, β_intra_p = 1.0)))
+
+    # 4. KickDriftRemap / NonSeparableRemap fit_weights = :input and guard
+    @test occursin(r"^ArgumentError: fit_weights must be :target or :input",
+        shown(ArgumentError, () -> KickDriftRemap(; fit_weights = :bogus)))
+    @test occursin(r"^ArgumentError: fit_weights must be :target or :input",
+        shown(ArgumentError, () -> NonSeparableRemap(; fit_weights = :bogus)))
+
+    # 5. WeightedMomentSqueeze on :sliced, :projection, :projection_charge, :nonseparable
+    for key in (:sliced, :projection, :projection_charge, :nonseparable)
+        meth = ParticleRemapping.realistic_pic_method(key, case)
+        res = remap(meth, mk)
+        @test res.info.ok
+        @test maximum(abs, res.markers.v) <= case.V * (1 + 1e-11)
+        A_after = ParticleRemapping._wms_cubic_moment_matrix(
+            case.L, case.nx, res.markers.x, res.markers.v, [0, 1, 2])
+        @test maximum(abs, A_after * res.markers.w .- m_before) /
+              maximum(abs, m_before) < 1e-10
+        def = ParticleRemapping.remap_symplecticity_defects(meth, mk, res;
+            n_pairs = 2, seed = 11)
+        @test isfinite(def.open_loop) && def.open_loop < 1e-8
+    end
+
+    # Negative control: dropping k = 1 from K_mom leaves significant cubic B-spline current error
+    wms_no_J = ParticleRemapping.WeightedMomentSqueeze(sl_v, case.L, case.V, case.nx;
+        K_mom = (0, 2))
+    r_no_J = remap(wms_no_J, mk)
+    @test r_no_J.info.ok
+    A1_b = ParticleRemapping._wms_cubic_moment_matrix(case.L, case.nx, mk.x, mk.v, [1])
+    A1_a = ParticleRemapping._wms_cubic_moment_matrix(
+        case.L, case.nx, r_no_J.markers.x, r_no_J.markers.v, [1])
+    J_scale = maximum(abs, abs.(A1_b) * mk.w)
+    @test maximum(abs, A1_a * r_no_J.markers.w .- A1_b * mk.w) / J_scale > 1e-3
+
+    # Guards on WeightedMomentSqueeze
+    @test occursin(r"^ArgumentError: WeightedMomentSqueeze needs finite L > 0",
+        shown(ArgumentError,
+            () -> ParticleRemapping.WeightedMomentSqueeze(sl_v, 0.0, case.V, case.nx)))
+    @test occursin(r"^ArgumentError: WeightedMomentSqueeze needs finite V_box > 0",
+        shown(ArgumentError,
+            () -> ParticleRemapping.WeightedMomentSqueeze(sl_v, case.L, -1.0, case.nx)))
+    @test occursin(r"^ArgumentError: WeightedMomentSqueeze needs nx >= 1",
+        shown(ArgumentError,
+            () -> ParticleRemapping.WeightedMomentSqueeze(sl_v, case.L, case.V, 0)))
+    @test occursin(
+        r"^ArgumentError: WeightedMomentSqueeze needs non-empty non-negative integer K_mom",
+        shown(ArgumentError,
+            () -> ParticleRemapping.WeightedMomentSqueeze(sl_v, case.L, case.V, case.nx;
+                K_mom = ())))
+    @test occursin(
+        r"^ArgumentError: weight_mode must be :control_variate, :direct, or :keep_weights",
+        shown(ArgumentError,
+            () -> ParticleRemapping.WeightedMomentSqueeze(sl_v, case.L, case.V, case.nx;
+                weight_mode = :bogus)))
+    @test occursin(r"^ArgumentError: max_backtrack must be non-negative",
+        shown(ArgumentError,
+            () -> ParticleRemapping.WeightedMomentSqueeze(sl_v, case.L, case.V, case.nx;
+                max_backtrack = -1)))
 end
