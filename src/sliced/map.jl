@@ -261,10 +261,11 @@ end
     remap(method::SlicedQuantileRemap, mk::Markers) -> RemapResult
 
 Redistribute the markers by the sliced map `R = F ∘ T_μ ∘ Ψ_p ∘ Ψ_q` (see
-[`SlicedQuantileRemap`](@ref)). The `info` holds the `plan` (a [`SlicedLiftPlan`](@ref), one per
-axis for `d × N` markers), the intermediate states `q̃`, `p̃`, `q̂`, `p̂`, the squeezed state `q̄`,
-`p̄`, the multipliers `μ` and the reference weight `w_ref = Σ w / N`. The positions are not wrapped
-into `[−Lx, Lx)`.
+[`SlicedQuantileRemap`](@ref)); when `method.velocity_momentum_lift && method.iterations == 0`,
+the uniform squeeze is skipped and the incoming weights `mk.w` are kept. The `info` holds the
+`plan` (a [`SlicedLiftPlan`](@ref), one per axis for `d × N` markers), the intermediate states `q̃`,
+`p̃`, `q̂`, `p̂`, the squeezed state `q̄`, `p̄`, the multipliers `μ` and the reference weight
+`w_ref = Σ w / N`. The positions are not wrapped into `[−Lx, Lx)`.
 """
 function remap(method::SlicedQuantileRemap, mk::Markers{T, <:AbstractVector}) where {T}
     m = mk.m

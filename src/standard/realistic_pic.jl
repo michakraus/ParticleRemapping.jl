@@ -690,8 +690,9 @@ function _apply_weighted_moment_squeeze(X::AbstractVector, P::AbstractVector,
     μ .*= Wtot / dot(μ, w_in_vec)
     w_bar = μ .* w_in_vec
     q_anc = copy(x_wrap)
+    P_in = eltype(P) === T ? P : T.(P)
     q_bar, P_bar = SlicedRedistribution.weighted_canonical_squeeze(
-        x_wrap, T.(P), w_in_vec, μ, q_anc)
+        x_wrap, P_in, w_in_vec, μ, q_anc)
     V_bar = P_bar ./ (m .* w_bar)
     if !(all(isfinite, q_bar) && all(isfinite, V_bar) && all(isfinite, w_bar))
         return fallback()
@@ -702,8 +703,8 @@ end
 
 function remap(
         wms::WeightedMomentSqueeze{
-            <:ShiftedRemap{<:Union{KickDriftRemap, NonSeparableRemap}}},
-        mk::Markers)
+            <:ShiftedRemap{<:Union{KickDriftRemap, NonSeparableRemap}}, KT, T},
+        mk::Markers) where {KT, T}
     r1 = remap(wms.method, mk)
     par = r1.info.parametrisation
     θ = r1.info.θ
@@ -714,7 +715,7 @@ function remap(
     m = mk.m
     K_vec = Int[k for k in wms.K_mom]
     for bt in 0:(wms.max_backtrack)
-        s = ldexp(1.0, -bt)
+        s = ldexp(one(T), -bt)
         X_s, P_s = if bt == 0
             r1.info.X, r1.info.P
         else
@@ -728,17 +729,18 @@ function remap(
         if sq.ok
             return RemapResult(sq.markers,
                 (; inner = r1.info, scale_θ = s, X = X_s, P = P_s, μ = sq.μ,
-                    q_anc = sq.q_anc, w_in = collect(Float64, mk.w), ok = true,
+                    q_anc = sq.q_anc, w_in = collect(T, mk.w), ok = true,
                     moment_res = sq.res))
         end
     end
     RemapResult(Markers(copy(mk.x), copy(mk.v), copy(mk.w); m),
-        (; inner = r1.info, scale_θ = 0.0, X = x_in, P = p_in, μ = ones(length(mk)),
-            q_anc = copy(mk.x), w_in = collect(Float64, mk.w), ok = false,
-            moment_res = Inf))
+        (; inner = r1.info, scale_θ = zero(T),
+            X = x_in, P = p_in, μ = ones(T, length(mk)),
+            q_anc = collect(T, mk.x), w_in = collect(T, mk.w), ok = false,
+            moment_res = T(Inf)))
 end
 
-function remap(wms::WeightedMomentSqueeze, mk::Markers)
+function remap(wms::WeightedMomentSqueeze{M, KT, T}, mk::Markers) where {M, KT, T}
     r1 = remap(wms.method, mk)
     X1 = r1.markers.x
     P1 = momentum(r1.markers)
@@ -748,14 +750,14 @@ function remap(wms::WeightedMomentSqueeze, mk::Markers)
         X1, P1, w1, mk, wms.L, wms.V_box, wms.nx, K_vec, wms.weight_mode)
     if sq.ok
         return RemapResult(sq.markers,
-            (; inner = r1.info, scale_θ = 1.0, X = copy(X1), P = P1, μ = sq.μ,
-                q_anc = sq.q_anc, w_in = collect(Float64, w1), ok = true,
+            (; inner = r1.info, scale_θ = one(T), X = copy(X1), P = P1, μ = sq.μ,
+                q_anc = sq.q_anc, w_in = collect(T, w1), ok = true,
                 moment_res = sq.res))
     end
     RemapResult(Markers(copy(mk.x), copy(mk.v), copy(mk.w); m = mk.m),
-        (; inner = r1.info, scale_θ = 0.0, X = copy(mk.x), P = momentum(mk),
-            μ = ones(length(mk)), q_anc = copy(mk.x), w_in = collect(Float64, mk.w),
-            ok = false, moment_res = Inf))
+        (; inner = r1.info, scale_θ = zero(T), X = copy(mk.x), P = momentum(mk),
+            μ = ones(T, length(mk)), q_anc = collect(T, mk.x), w_in = collect(T, mk.w),
+            ok = false, moment_res = T(Inf)))
 end
 
 """
