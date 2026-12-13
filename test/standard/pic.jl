@@ -1065,4 +1065,28 @@ end
         shown(ArgumentError, () -> ParticleRemapping.AdaptiveDistortionTrigger(; gx = 0)))
     @test occursin(r"^ArgumentError: AdaptiveDistortionTrigger needs gv >= 1",
         shown(ArgumentError, () -> ParticleRemapping.AdaptiveDistortionTrigger(; gv = 0)))
+
+    # N-scaled adaptive_distortion_trigger preserves 1 / sqrt(N) scaling with Poisson baseline
+    tA = ParticleRemapping.adaptive_distortion_trigger(2500)
+    tB = ParticleRemapping.adaptive_distortion_trigger(50_625)
+    @test tA.gx == 16 && tA.gv == 16
+    @test isapprox(tA.rstd_threshold, 1.1 * sqrt(256.0 / 2500.0); rtol = 8 * eps(Float64))
+    @test isapprox(tB.rstd_threshold, 1.1 * sqrt(256.0 / 50_625.0); rtol = 8 * eps(Float64))
+    @test isapprox(tA.rstd_threshold / tB.rstd_threshold, sqrt(50_625.0 / 2500.0);
+        rtol = 8 * eps(Float64))
+    @test occursin(r"^ArgumentError: adaptive_distortion_trigger needs N >= 1",
+        shown(ArgumentError, () -> ParticleRemapping.adaptive_distortion_trigger(0)))
+    @test occursin(r"^ArgumentError: adaptive_distortion_trigger needs gx >= 1",
+        shown(ArgumentError,
+            () -> ParticleRemapping.adaptive_distortion_trigger(100; gx = 0)))
+    @test occursin(r"^ArgumentError: adaptive_distortion_trigger needs gv >= 1",
+        shown(ArgumentError,
+            () -> ParticleRemapping.adaptive_distortion_trigger(100; gv = 0)))
+    for bad_pf in (0.0, -1.0, NaN, Inf)
+        @test occursin(
+            r"^ArgumentError: adaptive_distortion_trigger needs finite poisson_factor > 0",
+            shown(ArgumentError,
+                () -> ParticleRemapping.adaptive_distortion_trigger(100;
+                    poisson_factor = bad_pf)))
+    end
 end

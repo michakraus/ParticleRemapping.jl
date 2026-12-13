@@ -935,6 +935,17 @@ end
     d_adv_max = ext._advance_cumulative_symp!(
         pairs_id, [1.0], [1.0], IdentityRemap(), mk_id, floatmax(Float64))
     @test isfinite(d_adv_max) && d_adv_max < 1e-13
+
+    # _advance_cumulative_symp! stays finite when a prior grid remap leaves zero-weight markers
+    mk_zw = Markers(copy(case.markers.x), copy(case.markers.v),
+        vcat(0.0, case.markers.w[2:end]); m = case.markers.m)
+    m_m4_zw = M4PrimeGridResample(; L = case.L, V = case.V)
+    pairs_zw = ParticleRemapping._canonical_tangent_pairs(
+        Float64, 2 * length(mk_zw), 1, 7)
+    ω0_zw = [ParticleRemapping.symplectic_2form(u, wp) for (u, wp) in pairs_zw]
+    den_zw = [max(abs(ω0), norm(u) * norm(wp)) for (ω0, (u, wp)) in zip(ω0_zw, pairs_zw)]
+    d_zw = ext._advance_cumulative_symp!(pairs_zw, ω0_zw, den_zw, m_m4_zw, mk_zw)
+    @test isfinite(d_zw) && d_zw > 1e-2
 end
 
 @testset "run_realistic_pic: timeout, failure partial history, and guards" begin

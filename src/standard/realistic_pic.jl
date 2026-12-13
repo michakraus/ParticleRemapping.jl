@@ -259,6 +259,34 @@ function AdaptiveDistortionTrigger(; check_every::Integer = 10,
 end
 
 """
+    adaptive_distortion_trigger(N; check_every = 10, min_steps_between = 20, t_min = 0.0,
+                                poisson_factor = 1.1, empty_frac_threshold = 0.05,
+                                gx = 16, gv = 16) -> AdaptiveDistortionTrigger
+
+Build an [`AdaptiveDistortionTrigger`](@ref) whose `rstd_threshold` scales with the
+Poisson cell-count baseline `σ_P = √(gx * gv / N)` as `poisson_factor * σ_P`. At
+`N = 2500` with `gx = gv = 16` and `poisson_factor = 1.1`, `rstd_threshold = 0.352`
+(matching the default `0.35`); at `N = 50_625`, `rstd_threshold ≈ 0.0782`, preventing the
+adaptive trigger from falling silent at large `N`.
+"""
+function adaptive_distortion_trigger(N::Integer; check_every::Integer = 10,
+        min_steps_between::Integer = 20, t_min::Real = 0.0, poisson_factor::Real = 1.1,
+        empty_frac_threshold::Real = 0.05, gx::Integer = 16, gv::Integer = 16)
+    N >= 1 || throw(ArgumentError(
+        "adaptive_distortion_trigger needs N >= 1, got N = $N"))
+    gx >= 1 || throw(ArgumentError(
+        "adaptive_distortion_trigger needs gx >= 1, got gx = $gx"))
+    gv >= 1 || throw(ArgumentError(
+        "adaptive_distortion_trigger needs gv >= 1, got gv = $gv"))
+    pf = Float64(poisson_factor)
+    isfinite(pf) && pf > 0.0 || throw(ArgumentError(
+        "adaptive_distortion_trigger needs finite poisson_factor > 0, got poisson_factor = $poisson_factor"))
+    rstd_threshold = pf * sqrt((Float64(gx) * Float64(gv)) / Float64(N))
+    AdaptiveDistortionTrigger(; check_every, min_steps_between, t_min, rstd_threshold,
+        empty_frac_threshold, gx, gv)
+end
+
+"""
     should_remap(trigger::AbstractRemapTrigger, step, t, last_remap_step, markers, L, V) -> Bool
 
 Decide whether a remap should run after `step` at time `t`.

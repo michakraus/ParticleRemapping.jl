@@ -916,6 +916,22 @@
     `grid_m4prime`, `fe_projection`, `moment_merge_split`), `plot_summary.jl` registers
     `"grid_m4prime"`, and both scripts cap `log10` diagnostic traces at `TRACE_CEIL = 1e12` so
     large cumulative closed-loop defects do not overflow CairoMakie `Float32` axis limits.
+- Long-time PIC benchmark finding fixes and diagnostics (`K78`):
+  - `_closed_loop_canonical_map` (`src/common/symplectic.jl`) and `_tangent_step_scale`
+    (`ext/ParticleRemappingVlasovMethodsExt/realistic_long_run.jl`) now keep finite velocities
+    for zero-weight markers (`w_a == 0`) instead of forming `0 / 0 = NaN` or `Inf`, preventing
+    `M4PrimeGridResample` cumulative symplecticity traces from turning `NaN` once empty lattice
+    cells receive zero weight.
+  - Added `ParticleRemapping.adaptive_distortion_trigger(N; poisson_factor = 1.1, ...)`
+    (`src/standard/realistic_pic.jl`) scaling `rstd_threshold = poisson_factor * √(gx * gv / N)`
+    with the Poisson cell-count baseline, and wired `scripts/long_pic/simulate.jl`
+    `build_trigger` to pass `N` so Tier B (`N = 50_625`) adaptive triggers do not remain silent.
+  - Added `post_remap_max_rel_energy` to `METRICS_CSV_COLUMNS` and `metrics_row` in
+    `scripts/long_pic/io.jl` to separate post-remap energy drift from pre-remap initial leapfrog
+    transients (such as the `t = 1.50` peak on `nonlinear_landau` Tier B).
+  - Recorded `K78` in `KNOWN_ISSUES.md` and `docs/src/verification/known_issues.md` documenting
+    the `O(1/ε²)` closed-loop finite-difference blow-up of `symp_cumulative` on piecewise-discontinuous
+    closed-loop remaps.
 
 ### Removed
 

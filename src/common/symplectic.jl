@@ -329,12 +329,19 @@ _open_loop_canonical_map(::Any, ::Markers, ::Any) = nothing
 
 function _closed_loop_canonical_map(method, before::Markers)
     N = length(before)
+    v0 = copy(before.v)
     w0 = copy(before.w)
     mass = before.m
     return function (z::AbstractVector)
         x = z[1:N]
         p = z[(N + 1):(2N)]
-        mk = from_canonical(x, p, w0; m = mass)
+        T = promote_type(eltype(x), eltype(p), eltype(v0), eltype(w0), typeof(mass))
+        v = Vector{T}(undef, N)
+        @inbounds for a in 1:N
+            mw = T(mass) * T(w0[a])
+            v[a] = iszero(mw) ? T(v0[a]) : T(p[a]) / mw
+        end
+        mk = Markers(x, v, w0; m = mass)
         r = try
             remap(method, mk)
         catch e

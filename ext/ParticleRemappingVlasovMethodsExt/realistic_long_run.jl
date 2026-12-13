@@ -48,8 +48,6 @@ function _tangent_step_scale(u::AbstractVector{Float64}, mw::AbstractVector{Floa
             dva = abs(up / mwa)
             isfinite(dva) || return dva
             dva > vel_max && (vel_max = dva)
-        elseif up != 0.0
-            return Inf
         end
     end
     vel_nrm = 0.0

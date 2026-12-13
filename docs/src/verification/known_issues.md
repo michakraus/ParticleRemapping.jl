@@ -102,6 +102,7 @@ Entries are grouped by subsystem; closed IDs are omitted and never reused.
 | `K51` | `test/standard.jl:203-270` | `missing test` | Every snapshot time tested in `test/standard.jl` is a multiple of `0.5`, so mutating `round(t; digits = 2)` to `digits = 1` in `standard_frames` survives. |
 | `K74` | `test/standard/results.jl:897` | `found late` | The `V = ...` negative lookahead `(?![\d.])` in `test/standard/results.jl` rejects an un-backticked sentence-ending period such as `"V = 4."`; `docs/src/standard.md` wraps box expressions in backticks. |
 | `K77` | `test/standard/pic.jl:387-417` | `missing test` | Skewed Bhatia–Davis 1-ULP regression tests (`mk64_lo`, `mk64_hi`, `mk32_bd`) in `test/standard/pic.jl` assert velocity box containment and positive weights but omit moment-conservation assertions. |
+| `K78` | `ext/ParticleRemappingVlasovMethodsExt/realistic_long_run.jl` `function _advance_cumulative_symp!(` | `found late` | Central finite-difference closed-loop symplecticity tracking yields ``O(1/\varepsilon^2)`` defects on piecewise-discontinuous closed-loop maps (`KickDriftRemap`, `NonSeparableRemap`, `SlicedQuantileRemap`), compounding `symp_cumulative` to ``10^{24}\text{–}10^{284}`` or `NaN` overflow while open-loop defects remain ``10^{-10}\text{–}3 \cdot 10^{-9}``. |
 
 ## Manual
 
