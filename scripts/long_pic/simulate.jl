@@ -7,7 +7,7 @@
 #         [--methods csv] [--reference spline_galerkin|grid_arakawa|none] \
 #         [--runs-dir DIR] [--wall-limit SECONDS] [--tfinal FLOAT] \
 #         [--dt FLOAT] [--save-dt FLOAT] [--nx INT] [--nv-ref INT] [--R INT] \
-#         [--symp-pairs INT] [--symp-every INT] [--no-cum-symp] \
+#         [--seed INT] [--symp-pairs INT] [--symp-every INT] [--no-cum-symp] \
 #         [--save-particles|--no-particles] [--smoke]
 
 using ParticleRemapping
@@ -157,6 +157,7 @@ function parse_simulate_args(args)
     nx_arg = nothing
     nv_ref_arg = nothing
     R_arg = nothing
+    seed_arg = nothing
     symp_pairs_arg = nothing
     symp_every_arg = nothing
     track_cumulative_symp = true
@@ -186,7 +187,7 @@ function parse_simulate_args(args)
         end
         if flag in ("--case", "--tier", "--trigger", "--methods", "--reference",
             "--runs-dir", "--wall-limit", "--tfinal", "--dt", "--save-dt",
-            "--nx", "--nv-ref", "--R", "--symp-pairs", "--symp-every")
+            "--nx", "--nv-ref", "--R", "--seed", "--symp-pairs", "--symp-every")
             i < nargs || throw(ArgumentError("$flag requires a value"))
             val = String(args[i + 1])
             if flag == "--case"
@@ -220,6 +221,8 @@ function parse_simulate_args(args)
                 nv_ref_arg = _parse_min_int(flag, val, 8)
             elseif flag == "--R"
                 R_arg = _parse_min_int(flag, val, 1)
+            elseif flag == "--seed"
+                seed_arg = _parse_min_int(flag, val, 0)
             elseif flag == "--symp-pairs"
                 symp_pairs_arg = _parse_min_int(flag, val, 1)
             elseif flag == "--symp-every"
@@ -269,6 +272,7 @@ function parse_simulate_args(args)
     nx = nx_arg === nothing ? (smoke ? 8 : 64) : nx_arg
     nv_ref = nv_ref_arg === nothing ? (smoke ? 32 : 256) : nv_ref_arg
     R = R_arg === nothing ? (smoke ? 10 : 20) : R_arg
+    seed = seed_arg === nothing ? 1234 : seed_arg
     symp_pairs = symp_pairs_arg === nothing ? 2 : symp_pairs_arg
     symp_every = symp_every_arg === nothing ? 1 : symp_every_arg
     n_hist_x = smoke ? 16 : 64
@@ -276,7 +280,7 @@ function parse_simulate_args(args)
 
     (; cases, tiers, triggers, methods = methods_override, reference, runs_dir,
         wall_limit, wall_limit_override = wall_limit_arg, tfinal, dt, save_dt, nx, nv_ref,
-        R, symp_pairs, symp_every, track_cumulative_symp, n_hist_x, n_hist_v, smoke,
+        R, seed, symp_pairs, symp_every, track_cumulative_symp, n_hist_x, n_hist_v, smoke,
         save_particles)
 end
 
@@ -362,8 +366,9 @@ function run_simulation_plan(opts; io::IO = stdout)
                                   opts.wall_limit_override : opts.wall_limit
             wall_limit = wall_limit_override === nothing ?
                          tier_default_wall_limit(tier) : wall_limit_override
+            seed = hasproperty(opts, :seed) ? opts.seed : 1234
             case = ParticleRemapping.realistic_pic_case(case_name;
-                N, nx = opts.nx, dt = opts.dt, tfinal = opts.tfinal)
+                N, seed, nx = opts.nx, dt = opts.dt, tfinal = opts.tfinal)
 
             for trigger_key in opts.triggers
                 trigger = build_trigger(trigger_key, opts.R, opts.smoke; N)

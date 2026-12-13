@@ -751,6 +751,14 @@ end
         @test c1.markers.w == c1b.markers.w
         @test c1.markers.x != c2.markers.x
         @test c1.markers.v != c2.markers.v
+
+        # v-symmetric sampling guarantees zero initial total momentum for v-even cases
+        if name !== :bump_on_tail
+            for N_sym in (100, 225)
+                cs = ParticleRemapping.realistic_pic_case(name; N = N_sym, seed = 1234)
+                @test abs(total_momentum(cs.markers)) < 1e-14
+            end
+        end
     end
 
     # Bump-on-tail uses 1 - ε cos(κ x) on [0, L)
@@ -1225,16 +1233,26 @@ end
         @test isfinite(def.open_loop) && def.open_loop < 1e-8
     end
 
-    # Negative control: dropping k = 1 from K_mom leaves significant cubic B-spline current error
+    # Negative control: on a state with non-zero local current J(x), dropping k = 1 from K_mom
+    # leaves a large cubic B-spline current error, whereas K_mom = (0, 1, 2) preserves it
+    mk_cur = Markers(copy(mk.x), clamp.(mk.v .+ 0.3 .* sin.(0.5 .* mk.x), -case.V, case.V),
+        copy(mk.w); m = mk.m)
+    wms_with_J = ParticleRemapping.WeightedMomentSqueeze(sl_v, case.L, case.V, case.nx;
+        K_mom = (0, 1, 2))
+    r_with_J = remap(wms_with_J, mk_cur)
     wms_no_J = ParticleRemapping.WeightedMomentSqueeze(sl_v, case.L, case.V, case.nx;
         K_mom = (0, 2))
-    r_no_J = remap(wms_no_J, mk)
-    @test r_no_J.info.ok
-    A1_b = ParticleRemapping._wms_cubic_moment_matrix(case.L, case.nx, mk.x, mk.v, [1])
+    r_no_J = remap(wms_no_J, mk_cur)
+    @test r_with_J.info.ok && r_no_J.info.ok
+    A1_b = ParticleRemapping._wms_cubic_moment_matrix(
+        case.L, case.nx, mk_cur.x, mk_cur.v, [1])
+    A1_w = ParticleRemapping._wms_cubic_moment_matrix(
+        case.L, case.nx, r_with_J.markers.x, r_with_J.markers.v, [1])
     A1_a = ParticleRemapping._wms_cubic_moment_matrix(
         case.L, case.nx, r_no_J.markers.x, r_no_J.markers.v, [1])
-    J_scale = maximum(abs, abs.(A1_b) * mk.w)
-    @test maximum(abs, A1_a * r_no_J.markers.w .- A1_b * mk.w) / J_scale > 1e-3
+    J_scale = maximum(abs, abs.(A1_b) * mk_cur.w)
+    @test maximum(abs, A1_w * r_with_J.markers.w .- A1_b * mk_cur.w) / J_scale < 1e-11
+    @test maximum(abs, A1_a * r_no_J.markers.w .- A1_b * mk_cur.w) / J_scale > 1e-2
 
     # Guards on WeightedMomentSqueeze
     @test occursin(r"^ArgumentError: WeightedMomentSqueeze needs finite L > 0",

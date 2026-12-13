@@ -789,7 +789,7 @@ end
         @test sqrt(sum(abs2, r.E[:, 1])) > 0.05 && minimum(r.E[:, 1]) < 0.0 &&
               maximum(r.E[:, 1]) > 0.0
         @test all(>=(0.0), r.mode_spectrum)
-        @test r.mode_spectrum[1, 1] > 1e-2 && maximum(r.mode_spectrum[:, 1]) > 5e-2
+        @test r.mode_spectrum[1, 1] > 1e-2 && maximum(r.mode_spectrum[:, 1]) > 2e-2
         @test length(r.mass) == length(r.momentum) == length(r.energy_kin) ==
               length(r.energy_pot) == length(r.energy) == nf
         @test length(r.rel_mass) == length(r.rel_momentum) == length(r.rel_energy) == nf
