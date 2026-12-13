@@ -66,15 +66,23 @@ const _REALISTIC_CASE_NAMES = (:two_stream, :nonlinear_landau, :linear_landau,
     :bump_on_tail)
 
 """
-    stratified_weighted_markers(f, L, V, N; seed = 1234, m = 1.0, nq_x = 128, nq_v = 256)
+    stratified_weighted_markers(f, L, V, N; seed = 1234, m = 1.0, nq_x = 128, nq_v = 256,
+                                v_symmetric = false)
 
 Build `N = n² ≥ 4` quiet-start stratified-jittered weighted markers on `[−L/2, L/2) × [−V, V]`
 using `Xoshiro(seed)`. Places one jittered marker strictly inside each cell of an `n × n` grid,
 evaluates `f(x + L/2, v)` on `[0, L) × [−V, V]`, and normalises the strictly positive weights to
 the `nq_x × nq_v` midpoint-quadrature mass `M₀` of `f` on `[0, L) × [−V, V]`.
+
+When `v_symmetric = true`, velocity cells `iv` and `n + 1 − iv` are sampled in antithetic pairs
+`(x, v)` and `(x, −v)` (for odd `n`, the middle velocity row pairs `(x, v)` with `(−x, −v)` across
+`ix` and `n + 1 − ix` and places the centre cell at `v = 0`, nudged only where `f(x, 0) == 0`),
+so every `v`-even density yields zero initial total momentum to round-off for even `n`, and for
+odd `n` whenever `f` is also symmetric about `x = L/2` (up to any centre-cell nudge).
 """
 function stratified_weighted_markers(f, L::Real, V::Real, N::Integer; seed::Integer = 1234,
-        m::Real = 1.0, nq_x::Integer = 128, nq_v::Integer = 256)
+        m::Real = 1.0, nq_x::Integer = 128, nq_v::Integer = 256,
+        v_symmetric::Bool = false)
     Lf, Vf, mf = Float64(L), Float64(V), Float64(m)
     isfinite(Lf) && Lf > 0 || throw(ArgumentError(
         "stratified_weighted_markers needs finite L > 0, got L = $L"))
@@ -92,7 +100,7 @@ function stratified_weighted_markers(f, L::Real, V::Real, N::Integer; seed::Inte
 
     hx_q = Lf / nq_x
     hv_q = 2.0 * Vf / nq_v
-    M0 = 0.0
+    M0 = zero(Float64)
     for j in 1:Int(nq_v)
         vj = -Vf + (j - 0.5) * hv_q
         for i in 1:Int(nq_x)
@@ -110,25 +118,84 @@ function stratified_weighted_markers(f, L::Real, V::Real, N::Integer; seed::Inte
     xs = Vector{Float64}(undef, n * n)
     vs = Vector{Float64}(undef, n * n)
     ws = Vector{Float64}(undef, n * n)
-    idx = 0
-    for ix in 1:n
-        for iv in 1:n
-            idx += 1
-            # Keep every jittered coordinate strictly inside its cell and inside (-L/2, L/2) × (-V, V).
+    if v_symmetric
+        half = n ÷ 2
+        for ix in 1:n
+            for iv in 1:half
+                ux = 0.01 + 0.98 * rand(rng)
+                uv = 0.01 + 0.98 * rand(rng)
+                x0L = (ix - 1 + ux) * dx
+                xa = x0L - hL
+                va = -Vf + (iv - 1 + uv) * dv
+                val1 = Float64(f(x0L, va))
+                val2 = Float64(f(x0L, -va))
+                idx1 = (ix - 1) * n + iv
+                idx2 = (ix - 1) * n + (n + 1 - iv)
+                xs[idx1] = xa
+                vs[idx1] = va
+                ws[idx1] = (val1 * dx) * dv
+                xs[idx2] = xa
+                vs[idx2] = -va
+                ws[idx2] = (val2 * dx) * dv
+            end
+        end
+        if isodd(n)
+            iv_mid = half + 1
+            for ix in 1:half
+                ux = 0.01 + 0.98 * rand(rng)
+                # Keep va strictly inside (-dv/2, 0) so va and -va stay off v = 0.
+                uv = 0.01 + 0.48 * rand(rng)
+                x0L = (ix - 1 + ux) * dx
+                xa = x0L - hL
+                va = -Vf + (iv_mid - 1 + uv) * dv
+                x0L_m = Lf - x0L
+                val1 = Float64(f(x0L, va))
+                val2 = Float64(f(x0L_m, -va))
+                idx1 = (ix - 1) * n + iv_mid
+                idx2 = (n - ix) * n + iv_mid
+                xs[idx1] = xa
+                vs[idx1] = va
+                ws[idx1] = (val1 * dx) * dv
+                xs[idx2] = -xa
+                vs[idx2] = -va
+                ws[idx2] = (val2 * dx) * dv
+            end
+            ix_mid = half + 1
             ux = 0.01 + 0.98 * rand(rng)
-            uv = 0.01 + 0.98 * rand(rng)
-            x0L = (ix - 1 + ux) * dx
+            x0L = (ix_mid - 1 + ux) * dx
             xa = x0L - hL
-            va = -Vf + (iv - 1 + uv) * dv
+            va = 0.0
             val = Float64(f(x0L, va))
             if val == 0.0
-                # Avoid landing on a zero-density line (such as v = 0 in two-stream for odd n).
-                va += (va >= 0.0 ? 1e-6 : -1e-6) * dv
+                va = 1e-6 * dv
                 val = Float64(f(x0L, va))
             end
-            xs[idx] = xa
-            vs[idx] = va
-            ws[idx] = (val * dx) * dv
+            idx_c = (ix_mid - 1) * n + iv_mid
+            xs[idx_c] = xa
+            vs[idx_c] = va
+            ws[idx_c] = (val * dx) * dv
+        end
+    else
+        idx = 0
+        for ix in 1:n
+            for iv in 1:n
+                idx += 1
+                # Keep every jittered coordinate strictly inside its cell and inside (-L/2, L/2) × (-V, V).
+                ux = 0.01 + 0.98 * rand(rng)
+                uv = 0.01 + 0.98 * rand(rng)
+                x0L = (ix - 1 + ux) * dx
+                xa = x0L - hL
+                va = -Vf + (iv - 1 + uv) * dv
+                val = Float64(f(x0L, va))
+                if val == 0.0
+                    # Avoid landing on a zero-density line (such as v = 0 in two-stream for odd n).
+                    va += (va >= 0.0 ? 1e-6 : -1e-6) * dv
+                    val = Float64(f(x0L, va))
+                end
+                xs[idx] = xa
+                vs[idx] = va
+                ws[idx] = (val * dx) * dv
+            end
         end
     end
     all(w -> isfinite(w) && w > 0.0, ws) || throw(DomainError(minimum(ws),
@@ -144,7 +211,9 @@ end
 Construct one of the four realistic 1D1V Vlasov–Poisson benchmark cases (`:two_stream`,
 `:nonlinear_landau`, `:linear_landau`, `:bump_on_tail`) with a quiet-start stratified-jittered
 weighted marker ensemble on `[−L/2, L/2) × [−V, V]` and analytic distribution `f(x, v)` on
-`[0, L) × [−V, V]`.
+`[0, L) × [−V, V]`. Uses `v_symmetric = true` in [`stratified_weighted_markers`](@ref) for the
+`v`-even cases (`:two_stream`, `:nonlinear_landau`, `:linear_landau`) so their initial total
+momentum is zero to round-off.
 """
 function realistic_pic_case(name::Symbol; N::Integer = 2500, seed::Integer = 1234,
         nx::Integer = 64, dt::Real = 0.05, tfinal::Real = 200.0)
@@ -179,7 +248,8 @@ function realistic_pic_case(name::Symbol; N::Integer = 2500, seed::Integer = 123
                        (0.1 / 0.5) * exp(-(v - 4.5)^2 / (2.0 * 0.5^2))) / sqrt(2.0 * π)
     end
 
-    markers = stratified_weighted_markers(f, L, V, N; seed)
+    v_symmetric = name !== :bump_on_tail
+    markers = stratified_weighted_markers(f, L, V, N; seed, v_symmetric)
     RealisticPICCase(name, title, L, V, k, gamma, f, markers, Int(nx), dtf, tf, Int(seed))
 end
 

@@ -961,6 +961,11 @@
   - Updated `realistic_pic_method` (`src/standard/realistic_pic.jl`) to use cubic B-spline
     velocity-weighted `GaugeRezoning` (`:gauge`) and `WeightedMomentSqueeze` on `:sliced`,
     `:projection`, `:projection_charge`, `:nonseparable`, and `:nonseparable_charge`.
+  - Added `v_symmetric = false` to `stratified_weighted_markers` (`src/standard/realistic_pic.jl`),
+    enabled in `realistic_pic_case` for `:two_stream`, `:linear_landau`, and `:nonlinear_landau`
+    so `v`-even initial ensembles have zero initial total momentum to round-off for both even
+    and odd lattice sides `n`, and added `--seed` (default `1234`) to
+    `scripts/long_pic/simulate.jl`.
 
 ### Removed
 
