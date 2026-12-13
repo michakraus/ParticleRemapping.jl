@@ -1074,6 +1074,12 @@ end
     @test isapprox(tB.rstd_threshold, 1.1 * sqrt(256.0 / 50_625.0); rtol = 8 * eps(Float64))
     @test isapprox(tA.rstd_threshold / tB.rstd_threshold, sqrt(50_625.0 / 2500.0);
         rtol = 8 * eps(Float64))
+    t_kw = ParticleRemapping.adaptive_distortion_trigger(400; check_every = 7,
+        min_steps_between = 13, t_min = 2.5, poisson_factor = 1.5,
+        empty_frac_threshold = 0.12, gx = 8, gv = 10)
+    @test t_kw.check_every == 7 && t_kw.min_steps_between == 13 && t_kw.t_min == 2.5
+    @test t_kw.empty_frac_threshold == 0.12 && t_kw.gx == 8 && t_kw.gv == 10
+    @test isapprox(t_kw.rstd_threshold, 1.5 * sqrt(80.0 / 400.0); rtol = 8 * eps(Float64))
     @test occursin(r"^ArgumentError: adaptive_distortion_trigger needs N >= 1",
         shown(ArgumentError, () -> ParticleRemapping.adaptive_distortion_trigger(0)))
     @test occursin(r"^ArgumentError: adaptive_distortion_trigger needs gx >= 1",

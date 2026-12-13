@@ -1,3 +1,4 @@
+using LinearAlgebra: norm
 using ParticleRemapping
 using Random
 using Test

@@ -623,7 +623,8 @@ end
 function _post_remap_max(t::AbstractVector{<:Real}, vals::AbstractVector{<:Real},
         remap_times::AbstractVector{<:Real})
     (isempty(remap_times) || isempty(t) || isempty(vals)) && return NaN
-    t_first = Float64(remap_times[1])
+    t_first = _finite_min(remap_times)
+    isfinite(t_first) || return NaN
     best = NaN
     @inbounds for i in eachindex(t, vals)
         ti = Float64(t[i])

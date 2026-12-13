@@ -335,7 +335,7 @@ function _closed_loop_canonical_map(method, before::Markers)
     return function (z::AbstractVector)
         x = z[1:N]
         p = z[(N + 1):(2N)]
-        T = promote_type(eltype(x), eltype(p), eltype(v0), eltype(w0), typeof(mass))
+        T = float(promote_type(eltype(x), eltype(p), eltype(v0), eltype(w0), typeof(mass)))
         v = Vector{T}(undef, N)
         @inbounds for a in 1:N
             mw = T(mass) * T(w0[a])
