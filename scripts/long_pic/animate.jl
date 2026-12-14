@@ -299,12 +299,11 @@ function _plot_safe_connected_markers!(ax, t::AbstractVector{<:Real},
         y::AbstractVector{<:Real}; line_kwargs = (;), marker_kwargs = (;))
     (isempty(t) || isempty(y)) && return nothing
     n = min(length(t), length(y))
-    mask = [isfinite(t[i]) && isfinite(y[i]) for i in 1:n]
-    n_fin = count(mask)
-    n_fin == 0 && return nothing
-    ts = t[1:n][mask]
-    ys = y[1:n][mask]
-    if n_fin >= 2
+    idx = [i for i in 1:n if isfinite(t[i]) && isfinite(y[i])]
+    isempty(idx) && return nothing
+    ts = t[idx]
+    ys = y[idx]
+    if length(idx) >= 2
         lines!(ax, ts, ys; line_kwargs...)
     end
     scatter!(ax, ts, ys; marker_kwargs...)
@@ -613,6 +612,13 @@ function _populate_overview_diag!(cell, run, rel_M, rel_P, rel_E, symp_open, sym
                     color = col, marker = :xcross, markersize = 8, strokewidth = 1.3)
             end
         end
+        if p_fallback !== nothing
+            pt = _last_finite_point(run.t, symp_cum)
+            if pt !== nothing
+                scatter!(ax_diag, [pt[1]], [pt[2]];
+                    color = :teal, marker = :xcross, markersize = 8, strokewidth = 1.3)
+            end
+        end
     end
     y_note = 10.0^(log10(yl_shared[1]) +
                    0.92 * (log10(yl_shared[2]) - log10(yl_shared[1])))
@@ -680,7 +686,13 @@ function _render_overview_grid(runs::AbstractVector, outpath::AbstractString;
 
     fig = Figure(size = (460 * ncols + 110, 400 * nrows + 110), fontsize = 12)
     Label(fig[0, 1:ncols], super_title; fontsize = 17, font = :bold)
-    Legend(fig[1, 1:ncols],
+    uses_cum_fallback = !has_per_remap && any(s -> any(isfinite, s), symp_cums)
+    legend_elems = if uses_cum_fallback
+        [LineElement(color = :steelblue, linewidth = 2),
+            LineElement(color = :darkorange, linewidth = 2, linestyle = :dashdot),
+            LineElement(color = :crimson, linewidth = 2),
+            LineElement(color = :teal, linewidth = 2, linestyle = :dash)]
+    else
         [LineElement(color = :steelblue, linewidth = 2),
             LineElement(color = :darkorange, linewidth = 2, linestyle = :dashdot),
             LineElement(color = :crimson, linewidth = 2),
@@ -688,9 +700,16 @@ function _render_overview_grid(runs::AbstractVector, outpath::AbstractString;
                 MarkerElement(color = (:white, 0.0), strokecolor = :teal,
                     strokewidth = 1.5, marker = :circle, markersize = 7)],
             [LineElement(color = :purple, linewidth = 1.5, linestyle = :dot),
-                MarkerElement(color = :purple, marker = :diamond, markersize = 6)]],
+                MarkerElement(color = :purple, marker = :diamond, markersize = 6)]]
+    end
+    legend_labels = if uses_cum_fallback
         ["Mass |ΔM / M₀|", "Momentum |ΔP / P_scale|",
-            "Energy |ΔE / E₀|", "Open-loop symp. defect", "Closed-loop symp. defect"];
+            "Energy |ΔE / E₀|", "Cumulative symplectic defect"]
+    else
+        ["Mass |ΔM / M₀|", "Momentum |ΔP / P_scale|",
+            "Energy |ΔE / E₀|", "Open-loop symp. defect", "Closed-loop symp. defect"]
+    end
+    Legend(fig[1, 1:ncols], legend_elems, legend_labels;
         orientation = :horizontal, nbanks = ncols == 1 ? 2 : 1, framevisible = true,
         backgroundcolor = (:white, 0.9), tellheight = true)
 

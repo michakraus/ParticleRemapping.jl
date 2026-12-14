@@ -739,22 +739,11 @@ function render_overview_symplecticity(runs::AbstractVector, out_prefix::Abstrac
     end
     trade_uses_closed = false
     if isempty(final_symp)
-        trade_uses_closed = true
         for (i, (r, st)) in enumerate(styled)
             is_continuum_run(r) && continue
-            max_e = NaN
-            for v in rel_Es[i]
-                if isfinite(v) && (!isfinite(max_e) || v > max_e)
-                    max_e = v
-                end
-            end
+            max_e = _finite_max(rel_Es[i])
             isfinite(max_e) || continue
-            max_c = NaN
-            for v in symp_closeds[i]
-                if isfinite(v) && (!isfinite(max_c) || v > max_c)
-                    max_c = v
-                end
-            end
+            max_c = _finite_max(symp_closeds[i])
             if !isfinite(max_c) && isempty(r.remap_times)
                 max_c = TRACE_FLOOR
             end
@@ -764,6 +753,7 @@ function render_overview_symplecticity(runs::AbstractVector, out_prefix::Abstrac
                 push!(trade_styles, st)
             end
         end
+        trade_uses_closed = !isempty(final_symp)
     end
     xl_tr = log_ylimits((final_symp,))
     yl_tr = log_ylimits((max_dE,))
