@@ -966,6 +966,11 @@
     so `v`-even initial ensembles have zero initial total momentum to round-off for both even
     and odd lattice sides `n`, and added `--seed` (default `1234`) to
     `scripts/long_pic/simulate.jl`.
+  - Updated overview animations (`scripts/long_pic/animate.jl`) to plot per-remap open-loop and
+    closed-loop symplectic 2-form defects directly in each panel rather than only
+    `symp_cumulative`, so symplecticity errors stay visible on `--no-cum-symp` Tier B runs and
+    without the K78 cumulative y-scale distortion; added a closed-loop fallback to panel (d) of
+    `overview_symplecticity` in `scripts/long_pic/plot_summary.jl`.
 
 ### Removed
 
