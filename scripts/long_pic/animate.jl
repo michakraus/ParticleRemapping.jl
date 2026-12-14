@@ -295,6 +295,20 @@ function _plot_safe_scatter!(ax, t::AbstractVector{<:Real}, y::AbstractVector{<:
     scatter!(ax, t[1:n][mask], y[1:n][mask]; kwargs...)
 end
 
+function _plot_safe_connected_markers!(ax, t::AbstractVector{<:Real},
+        y::AbstractVector{<:Real}; line_kwargs = (;), marker_kwargs = (;))
+    (isempty(t) || isempty(y)) && return nothing
+    n = min(length(t), length(y))
+    idx = [i for i in 1:n if isfinite(t[i]) && isfinite(y[i])]
+    isempty(idx) && return nothing
+    ts = t[idx]
+    ys = y[idx]
+    if length(idx) >= 2
+        lines!(ax, ts, ys; line_kwargs...)
+    end
+    scatter!(ax, ts, ys; marker_kwargs...)
+end
+
 function _format_single_title(run, k::Int)
     tval = isempty(run.t) ? 0.0 : run.t[clamp(k, 1, length(run.t))]
     badge = status_badge(run)
@@ -549,8 +563,9 @@ function _select_master_run_index(runs::AbstractVector)
     argmax(i -> _master_run_key(runs[i]), eachindex(runs))
 end
 
-function _populate_overview_diag!(cell, run, rel_M, rel_P, rel_E, symp_cum, t_end::Float64,
-        yl_shared::Tuple{Float64, Float64}, yt_shared, t_obs, r::Int, nrows::Int, c::Int)
+function _populate_overview_diag!(cell, run, rel_M, rel_P, rel_E, symp_open, symp_closed,
+        symp_cum, t_end::Float64, yl_shared::Tuple{Float64, Float64}, yt_shared, t_obs,
+        r::Int, nrows::Int, c::Int)
     ax_diag = Axis(cell[2, 1];
         xlabel = r == nrows ? "t" : "",
         ylabel = c == 1 ? "Error / defect" : "",
@@ -569,15 +584,39 @@ function _populate_overview_diag!(cell, run, rel_M, rel_P, rel_E, symp_cum, t_en
     _plot_safe_trace!(ax_diag, run.t, rel_P;
         color = :darkorange, linewidth = 1.6, linestyle = :dashdot)
     _plot_safe_trace!(ax_diag, run.t, rel_E; color = :crimson, linewidth = 1.8)
-    p_s = _plot_safe_trace!(ax_diag, run.t, symp_cum;
-        color = :teal, linewidth = 1.6, linestyle = :dash)
+    p_so = _plot_safe_connected_markers!(ax_diag, run.remap_times, symp_open;
+        line_kwargs = (; color = :teal, linewidth = 1.4, linestyle = :dash),
+        marker_kwargs = (; color = (:white, 0.0), strokecolor = :teal, strokewidth = 1.5,
+            marker = :circle, markersize = 6.5))
+    p_sc = _plot_safe_connected_markers!(ax_diag, run.remap_times, symp_closed;
+        line_kwargs = (; color = :purple, linewidth = 1.3, linestyle = :dot),
+        marker_kwargs = (; color = :purple, marker = :diamond, markersize = 5.0))
+    p_fallback = nothing
+    if !is_continuum_run(run) && !isempty(run.remap_times) &&
+       p_so === nothing && p_sc === nothing
+        p_fallback = _plot_safe_trace!(ax_diag, run.t, symp_cum;
+            color = :teal, linewidth = 1.5, linestyle = :dash)
+    end
     if run.status != "success"
-        for (trace, col) in ((rel_M, :steelblue), (rel_P, :darkorange),
-            (rel_E, :crimson), (symp_cum, :teal))
+        for (trace, col) in ((rel_M, :steelblue), (rel_P, :darkorange), (rel_E, :crimson))
             pt = _last_finite_point(run.t, trace)
             if pt !== nothing
                 scatter!(ax_diag, [pt[1]], [pt[2]];
                     color = col, marker = :xcross, markersize = 8, strokewidth = 1.3)
+            end
+        end
+        for (trace, col) in ((symp_open, :teal), (symp_closed, :purple))
+            pt = _last_finite_point(run.remap_times, trace)
+            if pt !== nothing
+                scatter!(ax_diag, [pt[1]], [pt[2]];
+                    color = col, marker = :xcross, markersize = 8, strokewidth = 1.3)
+            end
+        end
+        if p_fallback !== nothing
+            pt = _last_finite_point(run.t, symp_cum)
+            if pt !== nothing
+                scatter!(ax_diag, [pt[1]], [pt[2]];
+                    color = :teal, marker = :xcross, markersize = 8, strokewidth = 1.3)
             end
         end
     end
@@ -587,9 +626,17 @@ function _populate_overview_diag!(cell, run, rel_M, rel_P, rel_E, symp_cum, t_en
         text!(ax_diag, 0.97 * t_end, y_note;
             text = "Symplecticity: N/A (continuum solver)",
             align = (:right, :top), color = :gray40, fontsize = 9.5)
-    elseif isempty(run.remap_times) && p_s !== nothing
+    elseif isempty(run.remap_times)
+        if !isempty(run.t)
+            lines!(ax_diag, [run.t[1], run.t[end]], [TRACE_FLOOR, TRACE_FLOOR];
+                color = :teal, linewidth = 1.5, linestyle = :dash)
+        end
         text!(ax_diag, 0.97 * t_end, y_note;
             text = "No remaps (defect = 0)",
+            align = (:right, :top), color = :gray40, fontsize = 9.5)
+    elseif p_so === nothing && p_sc === nothing && p_fallback === nothing
+        text!(ax_diag, 0.97 * t_end, y_note;
+            text = "Symplecticity: N/A",
             align = (:right, :top), color = :gray40, fontsize = 9.5)
     end
     vlines!(ax_diag, t_obs; color = (:black, 0.6), linestyle = :dot, linewidth = 1.3)
@@ -619,8 +666,14 @@ function _render_overview_grid(runs::AbstractVector, outpath::AbstractString;
     rel_Ms = [clamp_error_trace(r.rel_mass) for r in runs]
     rel_Ps = [clamp_error_trace(r.rel_momentum) for r in runs]
     rel_Es = [clamp_error_trace(r.rel_energy) for r in runs]
+    symp_opens = [clamp_error_trace(r.symp_open_loop) for r in runs]
+    symp_closeds = [clamp_error_trace(r.symp_closed_loop) for r in runs]
     symp_cums = [clamp_error_trace(r.symp_cumulative) for r in runs]
-    yl_shared = log_ylimits(vcat(rel_Ms, rel_Ps, rel_Es, symp_cums))
+    has_per_remap = any(s -> any(isfinite, s), symp_opens) ||
+                    any(s -> any(isfinite, s), symp_closeds)
+    yl_series = has_per_remap ? vcat(rel_Ms, rel_Ps, rel_Es, symp_opens, symp_closeds) :
+                vcat(rel_Ms, rel_Ps, rel_Es, symp_cums)
+    yl_shared = log_ylimits(yl_series)
     yt_shared = safe_ticks_log(yl_shared[1], yl_shared[2])
 
     bg_zero = Makie.to_colormap(:viridis)[1]
@@ -633,13 +686,30 @@ function _render_overview_grid(runs::AbstractVector, outpath::AbstractString;
 
     fig = Figure(size = (460 * ncols + 110, 400 * nrows + 110), fontsize = 12)
     Label(fig[0, 1:ncols], super_title; fontsize = 17, font = :bold)
-    Legend(fig[1, 1:ncols],
+    uses_cum_fallback = !has_per_remap && any(s -> any(isfinite, s), symp_cums)
+    legend_elems = if uses_cum_fallback
         [LineElement(color = :steelblue, linewidth = 2),
             LineElement(color = :darkorange, linewidth = 2, linestyle = :dashdot),
             LineElement(color = :crimson, linewidth = 2),
-            LineElement(color = :teal, linewidth = 2, linestyle = :dash)],
+            LineElement(color = :teal, linewidth = 2, linestyle = :dash)]
+    else
+        [LineElement(color = :steelblue, linewidth = 2),
+            LineElement(color = :darkorange, linewidth = 2, linestyle = :dashdot),
+            LineElement(color = :crimson, linewidth = 2),
+            [LineElement(color = :teal, linewidth = 1.6, linestyle = :dash),
+                MarkerElement(color = (:white, 0.0), strokecolor = :teal,
+                    strokewidth = 1.5, marker = :circle, markersize = 7)],
+            [LineElement(color = :purple, linewidth = 1.5, linestyle = :dot),
+                MarkerElement(color = :purple, marker = :diamond, markersize = 6)]]
+    end
+    legend_labels = if uses_cum_fallback
         ["Mass |ΔM / M₀|", "Momentum |ΔP / P_scale|",
-            "Energy |ΔE / E₀|", "Cumulative symplectic defect"];
+            "Energy |ΔE / E₀|", "Cumulative symplectic defect"]
+    else
+        ["Mass |ΔM / M₀|", "Momentum |ΔP / P_scale|",
+            "Energy |ΔE / E₀|", "Open-loop symp. defect", "Closed-loop symp. defect"]
+    end
+    Legend(fig[1, 1:ncols], legend_elems, legend_labels;
         orientation = :horizontal, nbanks = ncols == 1 ? 2 : 1, framevisible = true,
         backgroundcolor = (:white, 0.9), tellheight = true)
 
@@ -708,7 +778,8 @@ function _render_overview_grid(runs::AbstractVector, outpath::AbstractString;
         end
 
         _populate_overview_diag!(cell, run, rel_Ms[idx], rel_Ps[idx], rel_Es[idx],
-            symp_cums[idx], t_end, yl_shared, yt_shared, t_obs, r, nrows, c)
+            symp_opens[idx], symp_closeds[idx], symp_cums[idx], t_end, yl_shared,
+            yt_shared, t_obs, r, nrows, c)
 
         rowsize!(cell, 1, Relative(0.62))
         rowsize!(cell, 2, Relative(0.38))

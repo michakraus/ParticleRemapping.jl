@@ -737,6 +737,24 @@ function render_overview_symplecticity(runs::AbstractVector, out_prefix::Abstrac
             push!(trade_styles, st)
         end
     end
+    trade_uses_closed = false
+    if isempty(final_symp)
+        for (i, (r, st)) in enumerate(styled)
+            is_continuum_run(r) && continue
+            max_e = _finite_max(rel_Es[i])
+            isfinite(max_e) || continue
+            max_c = _finite_max(symp_closeds[i])
+            if !isfinite(max_c) && isempty(r.remap_times)
+                max_c = TRACE_FLOOR
+            end
+            if isfinite(max_c)
+                push!(final_symp, max_c)
+                push!(max_dE, max_e)
+                push!(trade_styles, st)
+            end
+        end
+        trade_uses_closed = !isempty(final_symp)
+    end
     xl_tr = log_ylimits((final_symp,))
     yl_tr = log_ylimits((max_dE,))
 
@@ -755,8 +773,12 @@ function render_overview_symplecticity(runs::AbstractVector, out_prefix::Abstrac
         xlabel = "t", ylabel = "Closed-loop defect", yscale = log10,
         limits = ((0.0, t_end), yl_closed),
         yticks = safe_ticks_log(yl_closed[1], yl_closed[2]))
-    ax_trade = Axis(fig[2, 2]; title = "(d) Energy Error vs Cumulative Defect",
-        xlabel = "Final cumulative defect", ylabel = "max |ΔE / E₀|",
+    trade_title = trade_uses_closed ? "(d) Energy Error vs Max Closed-Loop Defect" :
+                  "(d) Energy Error vs Cumulative Defect"
+    trade_xlabel = trade_uses_closed ? "Max per-remap closed-loop defect" :
+                   "Final cumulative defect"
+    ax_trade = Axis(fig[2, 2]; title = trade_title,
+        xlabel = trade_xlabel, ylabel = "max |ΔE / E₀|",
         xscale = log10, yscale = log10,
         limits = (xl_tr, yl_tr),
         xticks = safe_ticks_log(xl_tr[1], xl_tr[2]),
