@@ -2,8 +2,7 @@
 # the checkerboard and the long-time run in a two-wave electric field.
 
 using .Remapping: CurrentQuantileMatching, DensityTarget, GaugeRezoning
-using .Projection: ChargeConservingReweighting, HatProjection, KickDriftRemap,
-                   NonSeparableRemap
+using .Projection: HatProjection, KickDriftRemap, NonSeparableRemap
 using .Redistribution: SplineRedistribution
 using .SlicedRedistribution: SlicedQuantileRemap, _into_box, cell_count_history,
                              checkerboard_markers, electric_wave_markers,
