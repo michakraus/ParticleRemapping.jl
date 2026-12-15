@@ -522,6 +522,55 @@ Four structural conclusions emerge from these 17 runs:
    ``0.0644``). `gauge` preserves symplecticity and keeps bump-on-tail momentum drift near the
    baseline (``0.0659``), but inflates the late-time field energy mean (``1.48``).
 
+### [Realistic long-time Vlasov–Poisson benchmark suite](@id standard-realistic-long-pic)
+
+For high-resolution comparisons over ``T = 200`` (4000 leapfrog steps at ``\Delta t = 0.05`` on
+``n_x = 64`` periodic cubic B-spline cells) at Tier A (``N = 2500``) and Tier B (``N = 50\,625``),
+`ParticleRemapping.realistic_pic_case`, `ParticleRemapping.realistic_pic_method`, and
+`ParticleRemapping.run_realistic_pic` pair four canonical benchmark cases (`:two_stream`,
+`:linear_landau`, `:nonlinear_landau`, `:bump_on_tail`) with a high-resolution continuum
+`spline_galerkin` reference (`run_continuum_reference`). The workflow is decoupled into four
+scripts under `scripts/long_pic/`: `simulate.jl` (HDF5 trajectories), `plot_summary.jl`
+(conservation, symplecticity, and sampling figures), `problem_diagnostics.jl` (electrostatic
+physics and literature comparisons), and `animate.jl` (single-method and multi-panel overview
+animations).
+
+**Quiet-start symmetric sampling and shared seeds.** `ParticleRemapping.stratified_weighted_markers`
+places one jittered marker inside each cell of an ``n \times n`` stratified lattice covering
+``[-L/2, L/2) \times [-V, V]`` and weights it by ``w_a \propto f_0(x_a, v_a) \Delta x \Delta v``.
+On ``v``-even initial distributions (`:two_stream`, `:linear_landau`, `:nonlinear_landau`),
+unpaired random jitter inside each cell produces an ``O(1/\sqrt{N})`` initial total momentum
+``P_0 \neq 0`` and extra initial density noise; in the two-stream instability, a non-zero ``P_0``
+drives immediate secular drift of the saturated BGK electron hole. Enabling `v_symmetric = true`
+samples antithetic pairs ``(x, v)`` and ``(x, -v)`` across conjugate velocity rows (and pairs
+``(x, v)`` with ``(-x, -v)`` along the centre velocity row when ``n`` is odd), guaranteeing
+``P_0 = 0`` to round-off for both even and odd ``n``. Passing an explicit shared `--seed` (default
+`1234`) in `scripts/long_pic/simulate.jl` ensures every method starts from the identical marker
+ensemble so post-saturation differences reflect remapping behaviour rather than sampling variance.
+
+**Method configurations for physical accuracy.** In `realistic_pic_method`, every symplectic
+construction aligns its moment constraints with the periodic cubic B-spline Poisson solver so
+that remapping does not inject spurious charge or current perturbations:
+
+- `:gauge` uses [`GaugeRezoning`](@ref ParticleRemapping.Remapping.GaugeRezoning) with periodic
+  cubic B-splines (`shape_order = 3`), velocity-weighted objective (`vel_weight = 1.0`), damped
+  targets (`target_relax = 0.25`), and tight velocity-box caps (`V_box = case.V`,
+  `μ_up_cap = μ_dn_cap = 0.25`) so constraints match the field basis without over-stretching tail
+  or resonant-band markers ([gauge rezoning](@ref remap-gauge)).
+- `:sliced` combines state-anchored ``\Psi_q`` and velocity-ordered local momentum-conserving
+  ``\Psi_p`` (`velocity_momentum_lift = true`, `iterations = 0`) with
+  `ParticleRemapping.WeightedMomentSqueeze` onto cubic B-spline ``(M^{(0)}, M^{(1)}, M^{(2)})``,
+  eliminating tail velocity blow-up and spurious remap currents
+  ([velocity-ordered lift](@ref sliced-algorithm), [weighted moment squeeze](@ref remap-weighted-moment-squeeze)).
+- `:projection`, `:projection_charge`, `:nonseparable`, and `:nonseparable_charge` pair uniform
+  clamped Moser targets (`target_exponent = 0.0`, `clamp_box = true`) and weight-consistent fitting
+  (`fit_weights = :input`) with `ParticleRemapping.WeightedMomentSqueeze` onto cubic B-spline
+  ``(M^{(0)}, M^{(1)}, M^{(2)})``, avoiding ``w_a / w^*_a`` fit stiffness and conserving local
+  current alongside charge and kinetic energy ([weight-consistent fitting](@ref projection-fit)).
+- Non-symplectic baselines (`:grid_lumped`, `:grid_m4prime`, `:fe_projection`,
+  `:moment_merge_split`) and the unremapped baseline (`:none`) run on the identical initial state
+  and trigger schedule (`FixedCadenceTrigger` and `adaptive_distortion_trigger(N)`).
+
 ### The cost of one remap
 
 Wall-clock seconds for a single remap on W at ``T = 5``, seed 0, and ``V = 3`` with the positive

@@ -178,11 +178,23 @@ lower axis limit by ``0.5`` decades below the floor (to ``10^{-16.5}``) with int
 starting at ``10^{-16}`` and a dotted reference line at ``10^{-16}``. As a result:
 
 - Floor-clamped zero traces sit visibly above the bottom axis spine rather than merging into it.
-- Runs with zero remap events carry an explicit annotation (`No remap events (defect = 0, plotted at 10⁻¹⁶ floor)`).
+- Runs with zero remap events carry an explicit annotation (`No remap events (defect = 0, plotted at 10⁻¹⁶ floor)` in single-method figures, and `No remaps (defect = 0)` with a floor trace in overview animations).
 - Continuum reference solvers (`spline_galerkin`, `grid_arakawa`) do not evolve discrete marker
   coordinates and display `Symplecticity: N/A (continuum solver)`.
 - Coincident open-loop and closed-loop values are rendered with larger outlined open-loop circles
   around filled closed-loop diamonds so both series remain distinguishable.
+- **Overview animations plot per-remap open-loop and closed-loop defects directly** (falling back
+  to `symp_cumulative` only when no per-remap data exists). Plotting only `symp_cumulative` hides
+  symplecticity whenever cumulative tracking is disabled (`--no-cum-symp`), pins exact-identity
+  constructions such as [`GaugeRezoning`](@ref) onto the ``10^{-16}`` floor behind the mass trace,
+  and stretches the shared vertical scale across dozens of decades whenever closed-loop
+  finite-difference discontinuities amplify tangent norms geometrically (see `K78` in
+  [Known issues](@ref verification-known-issues)). Plotting `symp_open_loop` (teal dashed line with
+  open circles) alongside `symp_closed_loop` (purple dotted line with filled diamonds) separates
+  algebraic map symplecticity (``\sim 10^{-10}`` for symplectic maps versus ``O(1)`` for
+  non-symplectic baselines) from closed-loop state dependence on a compact shared scale. Likewise,
+  panel `(d)` of `overview_symplecticity` in `scripts/long_pic/plot_summary.jl` falls back to the
+  maximum per-remap closed-loop defect when no run carries finite `symp_cumulative`.
 
 ## [Conservation diagnostics](@id verification-diagnostics-conservation)
 
@@ -284,6 +296,31 @@ runners record:
   ``L^2`` Casimir ``C_2(t) = \tfrac{1}{2} \iint f(x, v, t)^2 \, \mathrm{d}x \, \mathrm{d}v`` and
   the masked Boltzmann entropy
   ``S_B(t) = -\iint_{f > 0} f(x, v, t) \ln f(x, v, t) \, \mathrm{d}x \, \mathrm{d}v``.
+- **Problem-specific physics diagnostics (`scripts/long_pic/problem_diagnostics.jl`):** total
+  energy conservation alone cannot distinguish a physically accurate simulation from one in which a
+  remap injects spurious electrostatic energy ``W(t)`` at the expense of kinetic energy ``K(t)`` or
+  damps resonant trapping oscillations. To evaluate physical fidelity quantitatively against
+  analytical dispersion theory and the continuum `spline_galerkin` reference,
+  `scripts/long_pic/problem_diagnostics.jl` computes per-case field-energy diagnostics and writes
+  `problem_diagnostics.{png,pdf}`, `problem_metrics.csv`, cross-tier literature comparisons, and
+  `problem_metrics_summary.csv`:
+  - **Electrostatic field-energy evolution ``W(t)`` and fitted rates:** linear Landau damping rate
+    and oscillation frequency (``\gamma = -0.1534``, ``\omega_r = 1.4157``) with noise-floor
+    crossover time ``t_{\mathrm{noise}}``; nonlinear Landau initial damping and trapping regrowth
+    envelopes (``\gamma_1 = -0.2812``, ``\gamma_2 = +0.0815``) and ``\lVert E(t) \rVert_2``;
+    two-stream and bump-on-tail linear growth rates (``\gamma = 0.2592`` and ``0.1981``), peak
+    saturation energy ``W_{\max}``, and late-time mean ``\overline{W}_{\mathrm{late}}``.
+  - **BGK electron-hole centre drift ``\Delta x_{\mathrm{hole}}(t)`` (`two_stream`):** tracks the
+    periodic centre of the saturated vortex trough relative to ``x = L/2``. A non-zero initial total
+    momentum drives immediate secular drift of the hole, whereas zero-momentum symmetric sampling
+    keeps the hole stationary through saturation and isolates finite-``N`` or remap-induced drift.
+  - **Spatially averaged velocity distribution ``\langle f \rangle_x(v, T)``:** measures the ``L^1``
+    deviation from the continuum reference (and the bump plateau profile in `bump_on_tail`),
+    exposing velocity-space ringing, tail distortion, or diffusive smearing hidden in global norms.
+  - **Post-remap energy error (`post_remap_max_rel_energy`):** evaluates
+    ``\max_{t \ge t_{\mathrm{remap},1}} \varepsilon_E(t)``, separating remap-induced energy drift
+    from pre-remap initial leapfrog transients (such as the large-amplitude ``t \approx 1.5`` peak
+    in nonlinear Landau damping).
 
 ## Summary of diagnostics and verification tests
 
