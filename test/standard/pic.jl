@@ -848,9 +848,8 @@ end
 
 @testset "REALISTIC_PIC_METHODS and realistic_pic_method" begin
     @test ParticleRemapping.REALISTIC_PIC_METHODS ==
-          (:none, :gauge, :sliced, :projection, :projection_charge, :nonseparable,
-        :nonseparable_charge, :grid_lumped, :grid_m4prime, :fe_projection,
-        :moment_merge_split)
+          (:none, :gauge, :sliced, :projection, :nonseparable, :grid_lumped, :grid_m4prime,
+        :fe_projection, :moment_merge_split)
 
     for (N, nx) in ((100, 8), (2500, 64))
         c = ParticleRemapping.realistic_pic_case(:two_stream; N, nx)
@@ -860,16 +859,18 @@ end
         @test m_gauge isa GaugeRezoning
         @test m_gauge.grid.L ≈ c.L
         @test m_gauge.grid.Ng == nx
+        @test m_gauge.K == (0, 2, 3)
         @test m_gauge.V_box == c.V
         @test m_gauge.shape_order == 3
         @test m_gauge.vel_weight == 1.0
         @test m_gauge.target_relax == 0.25
+        @test m_gauge.gap_threshold == 2.0
         @test m_gauge.μ_up_cap == 0.25 && m_gauge.μ_dn_cap == 0.25
 
         m_sliced_wms = ParticleRemapping.realistic_pic_method(:sliced, c)
         @test m_sliced_wms isa ParticleRemapping.WeightedMomentSqueeze
         @test m_sliced_wms.V_box == c.V
-        @test m_sliced_wms.K_mom == (0, 1, 2)
+        @test m_sliced_wms.K_mom == (0, 1, 2, 3)
         m_sliced = m_sliced_wms.method
         @test m_sliced isa SlicedQuantileRemap
         @test m_sliced.Lx ≈ c.L / 2
@@ -880,12 +881,12 @@ end
         m_proj_wms = ParticleRemapping.realistic_pic_method(:projection, c)
         @test m_proj_wms isa ParticleRemapping.WeightedMomentSqueeze
         @test m_proj_wms.V_box == c.V
-        @test m_proj_wms.K_mom == (0, 1, 2)
+        @test m_proj_wms.K_mom == (0, 1, 2, 3)
         m_proj = m_proj_wms.method
         @test m_proj isa ShiftedRemap
         @test m_proj.shift ≈ c.L / 2 && m_proj.L ≈ c.L
         @test m_proj.method isa KickDriftRemap
-        @test m_proj.method.variant === :control_B
+        @test m_proj.method.variant === :weight_dependent
         @test m_proj.method.nξ == 12 && m_proj.method.nv == 14 && m_proj.method.nw == 6
         @test m_proj.method.β == 1e-2
         @test m_proj.method.maxit == 10
@@ -894,25 +895,9 @@ end
         @test m_proj.method.fit_weights === :input
         @test m_proj.method.charge === nothing
 
-        # Charge-conserving variant carries ChargeConservingReweighting(L, nx)
-        m_proj_c_wms = ParticleRemapping.realistic_pic_method(:projection_charge, c)
-        @test m_proj_c_wms isa ParticleRemapping.WeightedMomentSqueeze
-        m_proj_c = m_proj_c_wms.method
-        @test m_proj_c isa ShiftedRemap
-        @test m_proj_c.method isa KickDriftRemap
-        @test m_proj_c.method.variant === :control_B
-        @test m_proj_c.method.nξ == 12 && m_proj_c.method.nv == 14 &&
-              m_proj_c.method.nw == 6
-        @test m_proj_c.method.maxit == 10
-        @test m_proj_c.method.target_exponent == 0.0
-        @test m_proj_c.method.clamp_box
-        @test m_proj_c.method.fit_weights === :input
-        @test m_proj_c.method.charge isa ChargeConservingReweighting
-        @test m_proj_c.method.charge.basis.n == nx
-        @test isapprox(m_proj_c.method.charge.basis.h * nx, c.L; rtol = 1e-13)
-
         m_ns_wms = ParticleRemapping.realistic_pic_method(:nonseparable, c)
         @test m_ns_wms isa ParticleRemapping.WeightedMomentSqueeze
+        @test m_ns_wms.K_mom == (0, 1, 2, 3)
         m_ns = m_ns_wms.method
         @test m_ns isa ShiftedRemap
         @test m_ns.method isa NonSeparableRemap
@@ -921,19 +906,6 @@ end
         @test m_ns.method.clamp_box
         @test m_ns.method.fit_weights === :input
         @test m_ns.method.charge === nothing
-
-        m_ns_c_wms = ParticleRemapping.realistic_pic_method(:nonseparable_charge, c)
-        @test m_ns_c_wms isa ParticleRemapping.WeightedMomentSqueeze
-        m_ns_c = m_ns_c_wms.method
-        @test m_ns_c isa ShiftedRemap
-        @test m_ns_c.method isa NonSeparableRemap
-        @test m_ns_c.method.maxit == 10
-        @test m_ns_c.method.target_exponent == 0.0
-        @test m_ns_c.method.clamp_box
-        @test m_ns_c.method.fit_weights === :input
-        @test m_ns_c.method.charge isa ChargeConservingReweighting
-        @test m_ns_c.method.charge.basis.n == nx
-        @test isapprox(m_ns_c.method.charge.basis.h * nx, c.L; rtol = 1e-13)
 
         m_grid = ParticleRemapping.realistic_pic_method(:grid_lumped, c)
         @test m_grid isa GridResample
@@ -955,15 +927,21 @@ end
         @test m_mms.nx == nx && m_mms.nv == 16
         @test m_mms.max_per_cell == max(2, ceil(Int, 2.5 * N / (nx * 16)))
 
-        @test occursin(r"^ArgumentError: unknown realistic PIC method :bogus",
-            shown(ArgumentError, () -> ParticleRemapping.realistic_pic_method(:bogus, c)))
+        for bad_key in (:bogus, :projection_charge, :nonseparable_charge)
+            @test occursin(Regex("^ArgumentError: unknown realistic PIC method :$bad_key"),
+                shown(ArgumentError,
+                    () -> ParticleRemapping.realistic_pic_method(bad_key, c)))
+        end
     end
 
-    # Large-N (N = 50_625) MomentMergeSplit max_per_cell scaling
+    # Large-N (N = 50_625): MomentMergeSplit scaling and fast :control_B for :projection
     c_big = ParticleRemapping.realistic_pic_case(:two_stream; N = 50_625, nx = 64)
     m_mms_big = ParticleRemapping.realistic_pic_method(:moment_merge_split, c_big)
     @test m_mms_big.max_per_cell == ceil(Int, 2.5 * 50_625 / (64 * 16))
     @test m_mms_big.max_per_cell > 2
+    m_proj_big = ParticleRemapping.realistic_pic_method(:projection, c_big)
+    @test m_proj_big.method.method.variant === :control_B
+    @test m_proj_big.K_mom == (0, 1, 2, 3)
 end
 
 @testset "FixedCadenceTrigger and AdaptiveDistortionTrigger" begin
@@ -1218,32 +1196,39 @@ end
     @test occursin(r"^ArgumentError: fit_weights must be :target or :input",
         shown(ArgumentError, () -> NonSeparableRemap(; fit_weights = :bogus)))
 
-    # 5. WeightedMomentSqueeze on :sliced, :projection, :projection_charge, :nonseparable
-    for key in (:sliced, :projection, :projection_charge, :nonseparable)
+    # 5. WeightedMomentSqueeze on :sliced, :projection, :nonseparable with k = 3 heat flux
+    A_cub0123 = ParticleRemapping._wms_cubic_moment_matrix(
+        case.L, case.nx, mk.x, mk.v, [0, 1, 2, 3])
+    m_before0123 = A_cub0123 * mk.w
+    for key in (:sliced, :projection, :nonseparable)
         meth = ParticleRemapping.realistic_pic_method(key, case)
         res = remap(meth, mk)
         @test res.info.ok
         @test maximum(abs, res.markers.v) <= case.V * (1 + 1e-11)
         A_after = ParticleRemapping._wms_cubic_moment_matrix(
-            case.L, case.nx, res.markers.x, res.markers.v, [0, 1, 2])
-        @test maximum(abs, A_after * res.markers.w .- m_before) /
-              maximum(abs, m_before) < 1e-10
+            case.L, case.nx, res.markers.x, res.markers.v, [0, 1, 2, 3])
+        @test maximum(abs, A_after * res.markers.w .- m_before0123) /
+              maximum(abs, m_before0123) < 1e-10
         def = ParticleRemapping.remap_symplecticity_defects(meth, mk, res;
             n_pairs = 2, seed = 11)
         @test isfinite(def.open_loop) && def.open_loop < 1e-8
     end
 
-    # Negative control: on a state with non-zero local current J(x), dropping k = 1 from K_mom
-    # leaves a large cubic B-spline current error, whereas K_mom = (0, 1, 2) preserves it
+    # Negative controls: on a state with non-zero local current J(x) and heat flux Q(x),
+    # dropping k = 1 leaves a large cubic B-spline current error, and dropping k = 3 leaves
+    # a large heat-flux error, whereas K_mom = (0, 1, 2, 3) preserves both
     mk_cur = Markers(copy(mk.x), clamp.(mk.v .+ 0.3 .* sin.(0.5 .* mk.x), -case.V, case.V),
         copy(mk.w); m = mk.m)
     wms_with_J = ParticleRemapping.WeightedMomentSqueeze(sl_v, case.L, case.V, case.nx;
-        K_mom = (0, 1, 2))
+        K_mom = (0, 1, 2, 3))
     r_with_J = remap(wms_with_J, mk_cur)
     wms_no_J = ParticleRemapping.WeightedMomentSqueeze(sl_v, case.L, case.V, case.nx;
         K_mom = (0, 2))
     r_no_J = remap(wms_no_J, mk_cur)
-    @test r_with_J.info.ok && r_no_J.info.ok
+    wms_no_Q = ParticleRemapping.WeightedMomentSqueeze(sl_v, case.L, case.V, case.nx;
+        K_mom = (0, 1, 2))
+    r_no_Q = remap(wms_no_Q, mk_cur)
+    @test r_with_J.info.ok && r_no_J.info.ok && r_no_Q.info.ok
     A1_b = ParticleRemapping._wms_cubic_moment_matrix(
         case.L, case.nx, mk_cur.x, mk_cur.v, [1])
     A1_w = ParticleRemapping._wms_cubic_moment_matrix(
@@ -1253,6 +1238,17 @@ end
     J_scale = maximum(abs, abs.(A1_b) * mk_cur.w)
     @test maximum(abs, A1_w * r_with_J.markers.w .- A1_b * mk_cur.w) / J_scale < 1e-11
     @test maximum(abs, A1_a * r_no_J.markers.w .- A1_b * mk_cur.w) / J_scale > 1e-2
+    A3_cur_b = ParticleRemapping._wms_cubic_moment_matrix(
+        case.L, case.nx, mk_cur.x, mk_cur.v, [3])
+    A3_cur_w = ParticleRemapping._wms_cubic_moment_matrix(
+        case.L, case.nx, r_with_J.markers.x, r_with_J.markers.v, [3])
+    A3_cur_a = ParticleRemapping._wms_cubic_moment_matrix(
+        case.L, case.nx, r_no_Q.markers.x, r_no_Q.markers.v, [3])
+    Q_scale = maximum(abs, abs.(A3_cur_b) * mk_cur.w)
+    @test maximum(abs, A3_cur_w * r_with_J.markers.w .- A3_cur_b * mk_cur.w) / Q_scale <
+          1e-11
+    @test maximum(abs, A3_cur_a * r_no_Q.markers.w .- A3_cur_b * mk_cur.w) / Q_scale >
+          1e-3
 
     # Guards on WeightedMomentSqueeze
     @test occursin(r"^ArgumentError: WeightedMomentSqueeze needs finite L > 0",

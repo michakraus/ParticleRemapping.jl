@@ -26,9 +26,8 @@ const VALID_TIERS = ("A", "B")
 const VALID_TRIGGERS = ("fixed", "adaptive")
 const VALID_ANIMATE_MODES = ("projection", "particles", "both")
 const DEFAULT_PIC_METHOD_ORDER = (
-    "none", "gauge", "sliced", "projection", "projection_charge",
-    "nonseparable", "nonseparable_charge", "grid_lumped", "grid_m4prime", "fe_projection",
-    "moment_merge_split")
+    "none", "gauge", "sliced", "projection", "nonseparable", "grid_lumped", "grid_m4prime",
+    "fe_projection", "moment_merge_split")
 const TIER_B_ROW1_METHODS = ("none", "gauge", "sliced", "projection")
 const TIER_B_ROW2_PIC_METHODS = ("grid_m4prime", "fe_projection", "moment_merge_split")
 const REFERENCE_SOLVERS = ("spline_galerkin", "grid_arakawa")

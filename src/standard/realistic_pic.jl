@@ -1,5 +1,5 @@
 # Realistic long-time 1D1V Vlasov–Poisson benchmark cases, quiet-start stratified-jittered
-# weighted loader, fixed and adaptive remap triggers, 11-method factory, open/closed-loop
+# weighted loader, fixed and adaptive remap triggers, 9-method factory, open/closed-loop
 # canonical map hooks, and extension runner stubs. All names here remain module-qualified
 # under `ParticleRemapping` (no top-level exports).
 
@@ -833,33 +833,32 @@ end
 """
     REALISTIC_PIC_METHODS
 
-The eleven method keys accepted by `realistic_pic_method`: `:none`, `:gauge`, `:sliced`,
-`:projection`, `:projection_charge`, `:nonseparable`, `:nonseparable_charge`,
-`:grid_lumped`, `:grid_m4prime`, `:fe_projection`, and `:moment_merge_split`.
+The nine method keys accepted by `realistic_pic_method`: `:none`, `:gauge`, `:sliced`,
+`:projection`, `:nonseparable`, `:grid_lumped`, `:grid_m4prime`, `:fe_projection`, and
+`:moment_merge_split`.
 """
-const REALISTIC_PIC_METHODS = (:none, :gauge, :sliced, :projection, :projection_charge,
-    :nonseparable, :nonseparable_charge, :grid_lumped, :grid_m4prime, :fe_projection,
-    :moment_merge_split)
+const REALISTIC_PIC_METHODS = (:none, :gauge, :sliced, :projection, :nonseparable,
+    :grid_lumped, :grid_m4prime, :fe_projection, :moment_merge_split)
 
 """
     realistic_pic_method(key::Symbol, case::RealisticPICCase)
 
 Build the remap method for `key` (one of `REALISTIC_PIC_METHODS`) sized to `case`. Returns
-`nothing` for `:none`. `:gauge` uses periodic cubic B-spline moment constraints
-(`shape_order = 3`), velocity-weighted objective (`vel_weight = 1.0`), damped targets
-(`target_relax = 0.25`), and tight velocity-box barrier (`V_box = case.V`,
-`μ_up_cap = μ_dn_cap = 0.25`); `:sliced` uses state-anchored `Ψ_q` and velocity-ordered local
-momentum-conserving `Ψ_p` (`velocity_momentum_lift = true`) wrapped in
-`WeightedMomentSqueeze` onto cubic B-spline `(M⁽⁰⁾, M⁽¹⁾, M⁽²⁾)`; `:projection`,
-`:projection_charge`, `:nonseparable`, and `:nonseparable_charge` wrap `[0, L)` methods with
+`nothing` for `:none`. `:gauge` uses periodic cubic B-spline moment constraints on charge,
+kinetic energy, and heat flux (`K = (0, 2, 3)`, `shape_order = 3`), velocity-weighted objective
+(`vel_weight = 1.0`), selective damped targets (`target_relax = 0.25`, `gap_threshold = 2.0`),
+and tight velocity-box barrier (`V_box = case.V`, `μ_up_cap = μ_dn_cap = 0.25`); `:sliced` uses
+state-anchored `Ψ_q` and velocity-ordered local momentum-conserving `Ψ_p`
+(`velocity_momentum_lift = true`) wrapped in `WeightedMomentSqueeze` onto cubic B-spline
+`(M⁽⁰⁾, M⁽¹⁾, M⁽²⁾, M⁽³⁾)`; `:projection` and `:nonseparable` wrap `[0, L)` methods with
 uniform-density Moser targets (`target_exponent = 0.0`, `clamp_box = true`) and weight-consistent
 fitting (`fit_weights = :input`, `β = 1e-2`, `maxit = 10`) in
-`WeightedMomentSqueeze(ShiftedRemap(method, L/2, L), L, V, nx)` (`:projection` and
-`:projection_charge` use `:control_B` with `nξ = 12, nv = 14, nw = 6`; `:nonseparable` and
-`:nonseparable_charge` use `nξ = 6, nv = 7, nℓ = 3`; `*_charge` variants attach
-`ChargeConservingReweighting(L, nx)`); `:grid_m4prime` uses 4th-order `M4PrimeGridResample`;
-`:moment_merge_split` scales `max_per_cell = max(2, ceil(Int, 2.5 * N / (nx * 16)))` so
-large-`N` runs stay `O(N)`.
+`WeightedMomentSqueeze(ShiftedRemap(method, L/2, L), L, V, nx; K_mom = (0, 1, 2, 3))`
+(`:projection` uses `:weight_dependent` for `N ≤ 10_000` so phase-space holes can compress at
+Tier A and `:control_B` for larger `N` so Tier B stays fast, with `nξ = 12, nv = 14, nw = 6`;
+`:nonseparable` uses `nξ = 6, nv = 7, nℓ = 3`); `:grid_m4prime` uses 4th-order
+`M4PrimeGridResample`; `:moment_merge_split` scales
+`max_per_cell = max(2, ceil(Int, 2.5 * N / (nx * 16)))` so large-`N` runs stay `O(N)`.
 """
 function realistic_pic_method(key::Symbol, case::RealisticPICCase)
     L, V, nx = case.L, case.V, case.nx
@@ -872,8 +871,9 @@ function realistic_pic_method(key::Symbol, case::RealisticPICCase)
     if key === :none
         return nothing
     elseif key === :gauge
-        return GaugeRezoning(grid; K = (0, 2), shape_order = 3, vel_weight = 1.0,
-            target_relax = 0.25, V_box = V, μ_up_cap = 0.25, μ_dn_cap = 0.25, dτ0 = 0.5)
+        return GaugeRezoning(grid; K = (0, 2, 3), shape_order = 3, vel_weight = 1.0,
+            target_relax = 0.25, gap_threshold = 2.0, V_box = V, μ_up_cap = 0.25,
+            μ_dn_cap = 0.25, dτ0 = 0.5)
     elseif key === :sliced
         B_v = _nearest_divisor(N, 15 * sqrt(N / 900))
         B_x = _nearest_divisor(N, 90 * sqrt(N / 900))
@@ -883,36 +883,22 @@ function realistic_pic_method(key::Symbol, case::RealisticPICCase)
         inner = SlicedQuantileRemap(; Lx = L / 2, Vmax, B_v, B_x, β_mean_q = 0.25,
             β_intra_q = 0.25, β_mean_p = 0.15, β_intra_p = 0.15, iterations = 0,
             state_anchors = true, velocity_momentum_lift = true)
-        return WeightedMomentSqueeze(inner, L, V, nx; K_mom = (0, 1, 2))
+        return WeightedMomentSqueeze(inner, L, V, nx; K_mom = (0, 1, 2, 3))
     elseif key === :projection
+        variant = N <= 10_000 ? :weight_dependent : :control_B
         inner = ShiftedRemap(
-            KickDriftRemap(; variant = :control_B, L, V, nξ = 12, nv = 14, nw = 6,
+            KickDriftRemap(; variant, L, V, nξ = 12, nv = 14, nw = 6,
                 projection = hats, β = 1e-2, maxit = 10, target_exponent = 0.0,
                 clamp_box = true, fit_weights = :input),
             shift, L)
-        return WeightedMomentSqueeze(inner, L, V, nx; K_mom = (0, 1, 2))
-    elseif key === :projection_charge
-        inner = ShiftedRemap(
-            KickDriftRemap(; variant = :control_B, L, V, nξ = 12, nv = 14, nw = 6,
-                projection = hats, β = 1e-2, maxit = 10, target_exponent = 0.0,
-                clamp_box = true, fit_weights = :input,
-                charge = ChargeConservingReweighting(L, nx)),
-            shift, L)
-        return WeightedMomentSqueeze(inner, L, V, nx; K_mom = (0, 1, 2))
+        return WeightedMomentSqueeze(inner, L, V, nx; K_mom = (0, 1, 2, 3))
     elseif key === :nonseparable
         inner = ShiftedRemap(
             NonSeparableRemap(; L, V, nξ = 6, nv = 7, nℓ = 3, projection = hats,
                 β = 1e-2, maxit = 10, target_exponent = 0.0, clamp_box = true,
                 fit_weights = :input),
             shift, L)
-        return WeightedMomentSqueeze(inner, L, V, nx; K_mom = (0, 1, 2))
-    elseif key === :nonseparable_charge
-        inner = ShiftedRemap(
-            NonSeparableRemap(; L, V, nξ = 6, nv = 7, nℓ = 3, projection = hats,
-                β = 1e-2, maxit = 10, target_exponent = 0.0, clamp_box = true,
-                fit_weights = :input, charge = ChargeConservingReweighting(L, nx)),
-            shift, L)
-        return WeightedMomentSqueeze(inner, L, V, nx; K_mom = (0, 1, 2))
+        return WeightedMomentSqueeze(inner, L, V, nx; K_mom = (0, 1, 2, 3))
     elseif key === :grid_lumped
         return GridResample(; L, V, projection = hats)
     elseif key === :grid_m4prime
