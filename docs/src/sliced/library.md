@@ -30,6 +30,7 @@ per_axis_sliced_lift
 
 ```@docs
 canonical_weight_squeeze
+weighted_canonical_squeeze
 kernel_density_ratio
 squeeze_multipliers
 ```

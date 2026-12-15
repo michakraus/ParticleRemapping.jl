@@ -971,6 +971,10 @@
     `symp_cumulative`, so symplecticity errors stay visible on `--no-cum-symp` Tier B runs and
     without the K78 cumulative y-scale distortion; added a closed-loop fallback to panel (d) of
     `overview_symplecticity` in `scripts/long_pic/plot_summary.jl`.
+  - Documented `weighted_canonical_squeeze`, `velocity_momentum_lift`, cubic B-spline
+    velocity-weighted `GaugeRezoning`, `WeightedMomentSqueeze`, `fit_weights = :input`,
+    `v_symmetric` sampling, problem-specific diagnostics, and overview symplecticity plotting
+    conventions across `docs/src/`.
 
 ### Removed
 

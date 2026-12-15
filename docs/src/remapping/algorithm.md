@@ -60,15 +60,26 @@ from ``\tau = 0`` toward the full targets at ``\tau = 1``.
 The method type is [`GaugeRezoning`](@ref) with default parameters `K = (0, 2)`, `s = 1`,
 `dτ0 = 0.05`, `dτmin = 1e-3` (``10^{-3}``), `tol = 1e-13` (``10^{-13}``), `steptol = 1e-10`
 (``10^{-10}``), `maxit = 30`, `solver = :schur`, `V_box = nothing`, `barrier = 1e-5`,
-`μ_up_cap = 1.0`, and `μ_dn_cap = 3.0`. Step 2 is [`gauge_newton`](@ref), step 2.3 is
-[`gauge_newton_step`](@ref), and steps 2–4 are [`gauge_homotopy`](@ref). Because `solver = :schur`
-applies Jacobi-equilibrated `pinv` (`rtol = 1e-10`, with a `LinearAlgebra.QRIteration()` SVD
-fallback on `LAPACKException`), a rank-deficient constraint Jacobian ``\mathsf{G}`` whose nodes all
-have non-zero scale still produces a well-defined minimum-norm step that is invariant to
-constraint-row scaling. When `V_box` is finite, the homotopy runs on the boxed barrier objective
-``J_{\mathrm{box}}`` with fraction-to-the-boundary damping (``0.99`` of the step to the nearest
-bound ``\mu_{\min, a}`` or ``\mu_{\max, a}``) so every velocity stays bounded while preserving the
-diagonal Hessian and exact closed-loop symplecticity.
+`μ_up_cap = 1.0`, `μ_dn_cap = 3.0`, `shape_order = 1`, `vel_weight = 0.0`, and
+`target_relax = 1.0`. For the default unconstrained linear-hat problem (`V_box = nothing`,
+`shape_order = 1`, `vel_weight = 0`, `target_relax = 1`), step 2 is [`gauge_newton`](@ref), step
+2.3 is [`gauge_newton_step`](@ref), and steps 2–4 are [`gauge_homotopy`](@ref), where
+`solver = :schur` solves the Jacobi-equilibrated system ``D^{-1} S D^{-1}`` by `pinv`
+(`rtol = 1e-10`, with a `LinearAlgebra.QRIteration()` SVD fallback on `LAPACKException`) so
+rank-deficient constraint Jacobians still yield a minimum-norm step. When
+`shape_order = 3`, `vel_weight > 0`, `target_relax != 1`, or `V_box` is finite with
+`solver = :schur` (and `compare_solvers = false`), `remap` uses a direct Schur-complement homotopy
+that accumulates ``S`` per marker into pre-allocated buffers (without assembling a sparse
+``\mathsf{G}`` matrix on every Newton iteration) and solves ``D^{-1} S D^{-1}`` by Cholesky
+factorisation first—falling back to equilibrated `pinv` when Cholesky fails, curvature is
+non-positive, or the relative residual exceeds ``10^{-6}``—so large-``N`` cubic B-spline solves
+avoid both sparse allocation overhead and unnecessary dense SVD calls while staying invariant to
+constraint-row scaling. When `V_box` is finite, the homotopy runs on the boxed barrier objective ``J_{\mathrm{box}}``
+with fraction-to-the-boundary damping (``0.99`` of the step to the nearest bound ``\mu_{\min, a}``
+or ``\mu_{\max, a}``) so every velocity stays bounded while preserving the diagonal Hessian and
+exact closed-loop symplecticity. Setting `shape_order = 3`, `vel_weight > 0`, and
+`target_relax < 1` aligns the constraints with cubic B-spline field solvers, prevents tail-marker
+over-stretching, and bounds resonant-band velocity shifts ([basis alignment and velocity weighting](@ref remap-gauge)).
 
 ```@example gauge
 using ParticleRemapping, CairoMakie, Random
