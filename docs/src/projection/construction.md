@@ -228,7 +228,11 @@ which vanishes at the shifted fold speed
 
 Increasing ``a`` from ``0`` toward ``1`` pushes the fold outward from ``v_{\mathrm{th}}`` toward
 ``\infty`` (the equal-weight importance-sampling limit ``a \to 1^-``) and compresses the dynamic
-range of the target weights.
+range of the target weights. Conversely, on a uniformly loaded weighted PIC ensemble whose marker
+density ``g_h`` is already close to uniform across ``[-V, V]``, choosing ``a > 0`` pulls markers
+out of the tails into the core and requires a positivity floor `moser_floor` that inflates tail
+weights by orders of magnitude; keeping `target_exponent = 0` with `clamp_box = true` matches the
+natural uniform marker density of the ensemble without introducing tail-weight distortion.
 
 ### Worked example: consistent power-law weights and fold shift
 
@@ -532,8 +536,28 @@ where ``\gamma_K = \texttt{energy\_weight} \ge 0`` (default ``0``, omitting the 
 For the default `HatProjection(32, 33)`, both denominators equal ``32``; for any other hat
 grid (such as `HatProjection(16, 17)` in the overview example), [`remap`](@ref) passes the actual
 cell widths of `method.projection` to [`fit_remap_parameters`](@ref). Measuring the momentum
-residual in velocity units using the target weight ``w^*_a`` avoids the implicit fold equation
-while scaling position and velocity errors identically to the hat mesh.
+residual in velocity units using the target weight ``w^*_a`` (`fit_weights = :target`, the default)
+avoids the implicit fold equation while scaling position and velocity errors identically to the hat
+mesh.
+
+### Weight-consistent fitting (`fit_weights = :input`)
+
+Because the canonical stages ``R_\theta`` act at the incoming marker weights ``w_a``, their output
+momenta scale as ``p^S_a(\theta) = m w_a V^S_a(\theta)``. Under `fit_weights = :target`, dividing
+by the target weight ``m w^*_a`` produces the velocity residual
+``(w_a / w^*_a) V^S_a(\theta) - v^*_a``. Whenever incoming and target weights differ by orders of
+magnitude in the Maxwellian tails (for instance under coarse hat projections or Moser positivity
+floors), that ratio demands ``10^3\text{–}10^6\times`` velocity jumps that no smooth cubic B-spline
+Hamiltonian can represent, stalling the Gauss–Newton fit near ``F / F_0 \approx 1`` while injecting
+large spurious currents into ``p^S``.
+
+Setting `fit_weights = :input` on [`KickDriftRemap`](@ref) or [`NonSeparableRemap`](@ref) replaces
+``w^*_a`` by the marker's own incoming weight ``w_a`` in the velocity residual and kinetic-energy
+term, fitting ``p^S_a(\theta) / (m w_a) - v^*_a`` in consistent velocity units. This pairs directly
+with a trailing [variable-weight cubic B-spline moment squeeze](@ref remap-weighted-moment-squeeze)
+(`ParticleRemapping.WeightedMomentSqueeze`), which reconstructs positive phase-space-consistent
+weights and exact cubic B-spline moments ``(M^{(0)}, M^{(1)}, M^{(2)})`` at ``(X, V)`` without
+altering the fitted velocities.
 
 ### Gauss–Newton normal equations, QR step, and Powell's dogleg trust region
 
@@ -636,14 +660,18 @@ Hessian is block-diagonal plus a rank-``d`` centroid term, so one forward and on
 costs ``O(N)`` operations independent of ``n_\theta`` — the natural route for ``3\text{D}3\text{V}``
 fits ([higher dimensions](@ref projection-cost-3d3v)).
 
-To enforce exact kinetic-energy and linear-hat grid-charge conservation alongside velocity-box
-containment in long-time self-consistent runs, the fitted canonical map ``R_\theta`` composes
-directly with a trailing [convex KL-entropy gauge projection](@ref remap-moment-project)
-(`ParticleRemapping.GaugeProjectedRemap`), using ``w^*`` (or the `ChargeConservingReweighting`
-weights when attached) as the KL prior. If the full fitted parameter vector ``\theta`` violates the
-Cauchy–Schwarz feasibility bound ``K_{\min}(P) < 0.98\, K_0``, the wrapper backtracks along the
-canonical ray ``s \cdot \theta`` (``s = 2^{-k}``) until exact charge and kinetic-energy projection
-converges, preserving exact momentum and open-loop symplecticity for every accepted ``s``.
+To enforce exact moment conservation alongside velocity-box containment in long-time
+self-consistent runs, the fitted canonical map ``R_\theta`` composes with either:
+
+- a trailing [convex KL-entropy gauge projection](@ref remap-moment-project)
+  (`ParticleRemapping.GaugeProjectedRemap`), which holds ``(X, P)`` fixed and projects weights onto
+  exact linear-hat grid charge and global kinetic energy, backtracking along ``s \cdot \theta``
+  (``s = 2^{-k}``) whenever ``K_{\min}(P) \ge 0.98\, K_0`` or projection fails to converge; or
+- a trailing [variable-weight cubic B-spline moment squeeze](@ref remap-weighted-moment-squeeze)
+  (`ParticleRemapping.WeightedMomentSqueeze`, paired with `fit_weights = :input`), which
+  additionally constrains periodic cubic B-spline local current ``M^{(1)}`` and local kinetic
+  energy ``M^{(2)}`` so that remap-induced currents cannot excite spurious Langmuir oscillations,
+  while preserving exact velocities, positive weights, and open-loop symplecticity.
 
 ## [Reweighting](@id projection-final-reweighting)
 

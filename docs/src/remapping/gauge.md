@@ -102,6 +102,19 @@ Higher moments—for instance heat flux ``k = 3``—enter identically via an ind
 ``\mathcal{K} \subset \{0, 2, 3, \dots\}``; ``k = 1`` is never included because it is already
 satisfied. Moments outside ``\mathcal{K}`` are unconstrained and change according to identity (3).
 
+### Basis alignment (`shape_order = 3`)
+
+When a Vlasov–Poisson field solver deposits charge with periodic cubic B-splines (as in
+`VlasovMethods.PoissonField`), constraining only linear hat moments (`shape_order = 1`) leaves a
+non-zero cubic B-spline charge perturbation ``\delta\rho_{\mathrm{cub}}`` at every remap. Even
+when total energy is conserved, this basis mismatch injects spurious electrostatic field energy
+into the plasma. Setting `shape_order = 3` on [`GaugeRezoning`](@ref) and
+[`GaugeRezoningProblem`](@ref) evaluates the moment constraints ``c_i^{(k)}(\mu)`` on the periodic
+cubic B-spline basis (``4`` active nodes per marker instead of ``2``), matching the field solver's
+deposition basis and keeping the electrostatic field energy unchanged across every remap. The
+explicit optimality and sparsity expressions below are written for `shape_order = 1` (``2`` active
+nodes) and extend identically to ``4`` active nodes per marker for `shape_order = 3`.
+
 ## Targets
 
 To relieve velocity clustering, group markers by spatial cell ``C_c = [x_c, x_{c+1})`` and by the
@@ -116,7 +129,11 @@ markers, sort the speeds ``|v_{(1)}| \le \dots \le |v_{(n)}|`` and set equispace
 
 These default targets ([`gauge_targets`](@ref)) preserve the speed ordering and range of each group:
 the slowest and fastest markers carry ``\mu^*_{(1)} = \mu^*_{(n)} = 0``. Groups with fewer than
-three markers receive ``\mu^* = 0``. Alternative targets—such as matched velocities from
+three markers receive ``\mu^* = 0``. Scaling the targets by a damping factor
+``\alpha_{\mathrm{relax}} \in (0, 1]`` (`target_relax`, default `1`) limits how far resonant-band
+markers move in a single remap; undamped equispacing (`target_relax = 1`) with loose stretch caps
+can shift resonant particles strongly enough to damp nonlinear trapping oscillations and increase
+phase-space distortion. Alternative targets—such as matched velocities from
 [current-quantile matching](@ref remap-matching)—enter the exact same optimisation problem.
 
 Because unconstrained targets generally violate the moment constraints, gauge rezoning solves the
@@ -124,16 +141,26 @@ equality-constrained nonlinear programme [NocedalWright:2006](@cite)
 
 ```math
 \min_{\mu \in \mathbb{R}^N} \;
-J(\mu) = \sum_{a=1}^{N} \frac{w_a}{2 s^2} \big( \mu_a - \mu_a^* \big)^2
+J(\mu) = \sum_{a=1}^{N} \frac{\tilde{w}_a}{2 s^2} \big( \mu_a - \mu_a^* \big)^2 ,
+\qquad
+\tilde{w}_a = w_a \big(1 + \gamma_v \, v_a^2\big) ,
 \qquad \text{subject to} \qquad
 c_i^{(k)}(\mu) = 0 , \quad i = 1, \dots, N_g , \; k \in \mathcal{K} .
 ```
 
 The logarithmic variable ``\mu_a`` enforces ``\lambda_a > 0`` automatically. Weighting the
 quadratic penalty by ``w_a`` penalises deviations of heavy markers more strongly and makes the
-stationarity equation below invariant under a uniform rescaling of all weights. The scalar ``s > 0``
-only rescales the Lagrange multipliers. The problem structure is [`GaugeRezoningProblem`](@ref) and
-its objective is [`gauge_objective`](@ref).
+stationarity equation below invariant under a uniform rescaling of all weights. Adding the
+velocity-weight factor ``\gamma_v = \texttt{vel\_weight} \ge 0`` (default ``0``) is important
+whenever the kinetic-energy constraint ``c^{(2)}`` acts on variable-weight ensembles with light
+Maxwellian tails: because ``c^{(2)}`` carries ``v_a^2`` leverage, weighting ``J`` by ``w_a`` alone
+lets the optimiser satisfy local kinetic energy by dumping disproportionate stretches onto
+low-weight, high-``|v_a|`` tail markers. Setting ``\gamma_v > 0`` (such as `vel_weight = 1.0`)
+balances that leverage across core and tail while keeping the Lagrangian Hessian strictly diagonal.
+The scalar ``s > 0`` only rescales the Lagrange multipliers. `vel_weight` is a parameter on
+[`GaugeRezoning`](@ref) applied by `remap` to both the quadratic and barrier terms;
+[`GaugeRezoningProblem`](@ref), [`gauge_objective`](@ref), and the explicit optimality equations
+below correspond to the default ``\gamma_v = 0`` (``\tilde{w}_a = w_a``) case.
 
 ## Optimality conditions
 
@@ -666,6 +693,59 @@ state-anchored quantile lifts in [sliced redistribution](@ref sliced-algorithm) 
 fits and parameter backtracking in [Hamiltonian particle projection](@ref projection-algorithm)—guarantees
 that [`gauge_moment_project`](@ref) reaches ``\tau = 1`` with exact mass, momentum, grid charge,
 kinetic energy, and velocity-box containment.
+
+## [Variable-weight cubic B-spline moment squeeze (`WeightedMomentSqueeze`)](@id remap-weighted-moment-squeeze)
+
+Holding ``(X_a, P_a)`` fixed in `GaugeProjectedRemap` while projecting only nodal charge
+``M_i^{(0)}`` and global kinetic energy ``K`` leaves local grid-current errors
+``\delta J_i = \sum_a P_a S_i(X_a) - \sum_a p_a S_i(x_a)`` uncorrected whenever the preceding
+canonical map moves particles spatially. In a self-consistent Vlasov–Poisson simulation, charge
+continuity ``\partial_t \rho = -\partial_x J`` immediately converts any spurious local current
+``\delta J`` into unphysical Langmuir oscillations of amplitude ``W \sim O(1)`` even though total
+energy ``H = K + W`` stays conserved. Moreover, reweighting at fixed ``P`` alters velocities via
+``\bar{v}_a = P_a / (m \bar{w}_a)`` and can amplify errors wherever ``\bar{w}_a`` differs from
+``w_a``.
+
+`ParticleRemapping.WeightedMomentSqueeze` resolves both mechanisms simultaneously by pairing
+strictly convex cubic B-spline maximum-entropy moment reweighting with the
+[variable-weight canonical squeeze](@ref sliced-weighted-squeeze-structure):
+
+1. **Consistent target weights ``w^* > 0``:** at the post-map coordinates ``(X_a, V_a)`` with
+   ``V_a = P_a / (m w_a)`` (evaluated at the incoming weights ``w_a``, avoiding ``w_a / w^*_a``
+   velocity jumps), estimate phase-space-consistent target weights ``w^*_a`` from a periodic-``x`` /
+   clamped-``v`` cubic B-spline density ratio (`:control_variate` by default, or `:direct` /
+   `:keep_weights`).
+2. **Cubic B-spline maximum-entropy reweighting:** solve the strictly convex unconstrained dual
+   Newton problem for Lagrange multipliers ``\lambda`` so that the strictly positive weights
+   ```math
+   \bar{w}_a = w^*_a \exp\!\left( \sum_{k \in \mathcal{K}} V_a^k \sum_i \lambda_i^{(k)} B_i^{(3)}(X_a) \right) > 0
+   ```
+   match the pre-remap periodic cubic B-spline moments ``\mathcal{M}_i^{(k)}`` for
+   ``\mathcal{K} = \{0, 1, 2\}`` (charge, local current, and local kinetic energy, with optional
+   heat flux ``k = 3``) to ``10^{-12}``.
+3. **State-anchored variable-weight canonical squeeze:** set ``\mu_a = \bar{w}_a / w_a``
+   (normalised so ``\sum_a w_a \mu_a = W_{\mathrm{tot}}``) and apply
+   [`weighted_canonical_squeeze`](@ref ParticleRemapping.SlicedRedistribution.weighted_canonical_squeeze)
+   with anchor ``x^{\mathrm{anc}} = X``.
+
+This three-step coupling has three decisive consequences:
+
+- **Exact velocity and box preservation:** summing the ``k = 1`` grid-current constraint over all
+  nodes ``i`` using partition of unity ``\sum_i B_i^{(3)} \equiv 1`` forces
+  ``\sum_a \mu_a P_a = \sum_a P_a``. Consequently, the rank-one momentum shift ``c_w`` in
+  `weighted_canonical_squeeze` vanishes identically at the remapped state, giving
+  ``\bar{p}_a = \mu_a P_a`` and ``\bar{v}_a = \bar{p}_a / (m \bar{w}_a) \equiv V_a``. Because
+  ``x^{\mathrm{anc}} = X``, positions stay ``\bar{x}_a = X_a`` as well, every weight stays
+  strictly positive, and no marker is pushed outside ``[-V_{\mathrm{box}}, V_{\mathrm{box}}]``.
+- **Exact cubic B-spline charge, current, and local kinetic energy:** matching the cubic B-spline
+  basis of `VlasovMethods.PoissonField` eliminates basis-mismatch field-energy jumps, spurious
+  Langmuir currents, and local thermal-energy drift to the dual Newton tolerance
+  (``\lesssim 10^{-12}``).
+- **Exact open-loop symplecticity and momentum conservation:** for frozen ``(w, \mu, x^{\mathrm{anc}})``,
+  the composition with any open-loop symplectic spatial map (`SlicedQuantileRemap`,
+  `KickDriftRemap`, `NonSeparableRemap`) preserves ``\omega_N`` and total momentum to round-off.
+  For parametrised projection maps, backtracking along ``s \cdot \theta`` (``s = 2^{-k}``) guarantees
+  feasibility if the full step exits the velocity box or fails moment convergence.
 
 ## Exercises
 

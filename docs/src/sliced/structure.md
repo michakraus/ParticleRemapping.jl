@@ -458,6 +458,63 @@ far from its anchor in Euclidean ``\mathbb{R}^N``. The [verification ledger](@re
 documents the unit tests comparing the ``O(N)`` formula against dense ``M``, ``\det M``, and the
 momentum defect for ``\sum_a \mu_a \ne N``.
 
+### [Variable-weight canonical squeeze](@id sliced-weighted-squeeze-structure)
+
+The uniform-weight squeeze above assumes that every marker carries the common reference weight
+``w_{\mathrm{ref}}`` before reweighting. When incoming markers carry variable weights ``w_a > 0``
+spanning several orders of magnitude — as in stratified weighted PIC initialisations — assigning
+``\bar{w}_a = w_{\mathrm{ref}} \mu_a`` rescales each velocity by ``w_a / w_{\mathrm{ref}}`` even
+when ``\mu = \mathbf{1}``, distorting the velocity distribution and ejecting low-weight tail
+markers past the velocity box boundary.
+
+To reweight variable-weight markers from ``w_a`` to ``\bar{w}_a = \mu_a w_a`` while conserving
+total mass ``W_{\mathrm{tot}} = \sum_{a=1}^{N} w_a = \sum_{a=1}^{N} w_a \mu_a`` and total
+momentum ``\sum_{a=1}^{N} \bar{p}_a = \sum_{a=1}^{N} p_a``, generalise the momentum scaling to
+[`weighted_canonical_squeeze`](@ref SlicedRedistribution.weighted_canonical_squeeze):
+
+```math
+M = \operatorname{diag}(\mu) + \frac{1}{W_{\mathrm{tot}}} (\mu \odot w)(\mathbf{1} - \mu)^\top ,
+\qquad
+\bar{p} = M p ,
+\qquad
+\bar{x} = x^{\mathrm{anc}} + M^{-\top}(x - x^{\mathrm{anc}}) .
+```
+
+Because ``(\mathbf{1} - \mu)^\top w = W_{\mathrm{tot}} - \sum_a w_a \mu_a = 0``, the matrix
+determinant lemma and Sherman–Morrison formula give both the determinant and the dual inverse in
+closed ``O(N)`` form:
+
+```math
+\det M = \prod_{a=1}^{N} \mu_a > 0 ,
+\qquad
+M^{-\top} u = \operatorname{diag}(\mu)^{-1} \left( u - \frac{w^\top u}{W_{\mathrm{tot}}} (\mathbf{1} - \mu) \right) .
+```
+
+In components, letting ``c_w = \frac{1}{W_{\mathrm{tot}}} \sum_{c=1}^{N} (1 - \mu_c) p_c`` and
+``s_w = \frac{1}{W_{\mathrm{tot}}} \sum_{c=1}^{N} w_c (x_c - x^{\mathrm{anc}}_c)``:
+
+```math
+\bar{p}_a = \mu_a \bigl( p_a + w_a c_w \bigr) ,
+\qquad
+\bar{x}_a = x^{\mathrm{anc}}_a + \frac{1}{\mu_a} \Bigl( (x_a - x^{\mathrm{anc}}_a) - s_w (1 - \mu_a) \Bigr) .
+```
+
+For frozen ``(w, \mu, x^{\mathrm{anc}})`` with ``\sum_a w_a \mu_a = W_{\mathrm{tot}}``, this map has
+four exact properties:
+
+1. **Exact open-loop symplecticity:** ``M^\top M^{-\top} = I`` holds identically, so
+   ``(x, p) \mapsto (\bar{x}, \bar{p})`` preserves ``\sum_a \mathrm{d}x_a \wedge \mathrm{d}p_a``.
+2. **Exact open-loop momentum conservation:** ``\mathbf{1}^\top M = \mu^\top + \frac{\sum_a w_a \mu_a}{W_{\mathrm{tot}}}(\mathbf{1} - \mu)^\top = \mathbf{1}^\top``, so ``\sum_a \bar{p}_a = \sum_a p_a`` for every ``p \in \mathbb{R}^N``.
+3. **Uniform-weight limit:** when ``w_a \equiv w_{\mathrm{ref}}``, ``W_{\mathrm{tot}} = N w_{\mathrm{ref}}``
+   and ``M`` reduces identically to [`canonical_weight_squeeze`](@ref).
+4. **Exact velocity and position preservation at state anchors:** setting ``x^{\mathrm{anc}} = x``
+   gives ``\bar{x} = x`` regardless of ``\mu``. Furthermore, whenever the new weights
+   ``\bar{w}_a = \mu_a w_a`` satisfy the global current balance ``\sum_a \mu_a p_a = \sum_a p_a``
+   (as guaranteed when local grid current ``k = 1`` is constrained in
+   [variable-weight cubic B-spline moment squeeze](@ref remap-weighted-moment-squeeze)), the shift
+   ``c_w`` vanishes identically at the state, so ``\bar{p}_a = \mu_a p_a`` and every velocity stays
+   unchanged: ``\bar{v}_a = \bar{p}_a / (m \bar{w}_a) = p_a / (m w_a) = v_a``.
+
 ## [The composed map](@id sliced-composed-map)
 
 !!! info "Theorem (sliced redistribution)"

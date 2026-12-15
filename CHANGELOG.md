@@ -982,6 +982,10 @@
     Tier B), and remove the redundant `:projection_charge` and `:nonseparable_charge` presets
     whose inner `ChargeConservingReweighting` weights were overwritten by `WeightedMomentSqueeze`
     (which already enforces exact cubic B-spline charge alongside current, energy, and heat flux).
+  - Documented `weighted_canonical_squeeze`, `velocity_momentum_lift`, cubic B-spline
+    velocity-weighted `GaugeRezoning`, `WeightedMomentSqueeze`, `fit_weights = :input`,
+    `v_symmetric` sampling, problem-specific diagnostics, and overview symplecticity plotting
+    conventions across `docs/src/`.
 
 ### Removed
 

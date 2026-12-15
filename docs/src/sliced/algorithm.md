@@ -107,8 +107,47 @@ momenta strictly inside this feasible region without altering open-loop symplect
 3. **Pure-lift mode (`iterations = 0`):** skips the KDE predictor–corrector loop and keeps unit
    multipliers ``\mu = \mathbf{1}`` (so ``T_\mu = \mathrm{id}``), delegating exact weight
    reconstruction, nodal grid-charge conservation, kinetic-energy conservation, and velocity-box
-   containment to the trailing [`gauge_moment_project`](@ref ParticleRemapping.gauge_moment_project)
-   step.
+   containment to a trailing moment projection such as
+   [`gauge_moment_project`](@ref ParticleRemapping.gauge_moment_project) or
+   [variable-weight cubic B-spline moment squeeze](@ref remap-weighted-moment-squeeze).
+
+### Velocity-ordered momentum lift for variable-weight ensembles (`velocity_momentum_lift`)
+
+On variable-weight PIC ensembles whose weights span several orders of magnitude between core and
+tail, sorting each position slice by canonical momentum ``\tilde{p}_a = m w_a \tilde{v}_a``
+interleaves high-speed tail markers (``w_a \ll w_{\mathrm{ref}}``, hence small ``|\tilde{p}_a|``)
+with core markers near ``v \approx 0``. Applying a core-scale momentum shift ``\Delta p`` to a
+tail marker divides by ``m w_a`` and produces huge post-lift velocities ``\hat{v}_a \gg V_{\max}``,
+forcing any trailing weight projection to inflate tail weights by orders of magnitude. At the same
+time, pulling every position slice toward global empirical momentum quantiles erases spatial
+modulations ``\delta f(x, v)``.
+
+Setting `velocity_momentum_lift = true` on [`SlicedQuantileRemap`](@ref) (with ``0 \le \beta_{\mathrm{intra}, p} < 1``)
+avoids both failure modes in steps 3–4 (both in 1D and per axis for ``d > 1``):
+
+1. Sort each position slice ``b`` by the lifted velocity ``\tilde{v}_a = \tilde{p}_a / (m w_a)``
+   rather than by ``\tilde{p}_a``.
+2. Within each slice of ``n_b \ge 3`` markers, build equispaced target velocities spanning the
+   slice's own velocity range ``[\tilde{v}_{(1)}, \tilde{v}_{(n_b)}]``, shift them by the unique
+   constant ``\Delta v_b`` that conserves local slice momentum
+   ``\sum_{a \in b} w_a v^*_a = \sum_{a \in b} w_a \tilde{v}_a``, clamp to ``[-V_{\max}, V_{\max}]``,
+   and form frozen momentum targets ``p^{\mathrm{tgt}}_a = m w_a v^*_a`` (adjusted globally so
+   ``\sum_a p^{\mathrm{tgt}}_a = \sum_a \tilde{p}_a``).
+3. Apply the linear symplectic lift around the frozen anchors ``x^{\mathrm{anc}}``:
+   ```math
+   \hat{p}_a = (1 - \beta_{\mathrm{intra}, p}) \, \tilde{p}_a + \beta_{\mathrm{intra}, p} \, p^{\mathrm{tgt}}_a ,
+   \qquad
+   \hat{x}_a = x^{\mathrm{anc}}_a + \frac{\tilde{x}_a - x^{\mathrm{anc}}_a}{1 - \beta_{\mathrm{intra}, p}} .
+   ```
+
+For frozen ``(p^{\mathrm{tgt}}, x^{\mathrm{anc}})``, the Jacobian is diagonal with reciprocal
+factors ``(1 - \beta_{\mathrm{intra}, p})^{-1}`` on ``x`` and ``(1 - \beta_{\mathrm{intra}, p})``
+on ``p``, so the lift is an exact linear symplectic diffeomorphism on ``\mathbb{R}^{2N}`` that
+conserves total momentum, keeps velocity targets inside ``[-V_{\max}, V_{\max}]``, and preserves
+spatial variations across slices. When `state_anchors = true`, ``x^{\mathrm{anc}} = \tilde{x}``
+keeps positions unchanged during the velocity lift; pairing `velocity_momentum_lift = true` with
+`iterations = 0` also skips the uniform weight squeeze and preserves the incoming weights ``w`` for
+a trailing [variable-weight cubic B-spline moment squeeze](@ref remap-weighted-moment-squeeze).
 
 ## Worked example: four markers on a mini-checkerboard
 
