@@ -20,22 +20,46 @@ function velocity_groups(grid::PeriodicGrid, x::AbstractVector, v::AbstractVecto
 end
 
 """
-    gauge_targets(grid::PeriodicGrid, x, v)
+    gauge_targets(grid::PeriodicGrid, x, v; gap_threshold = 0)
 
 The target log-stretches `μ*` of the gauge rezoning. In each group of
-[`velocity_groups`](@ref) with `n ≥ 3` markers the speeds are sorted and mapped onto the `n`
-equispaced speeds between the smallest and the largest speed of the group, keeping their order;
-`μ*_a = ln(|V*_a| / |v_a|)`. Markers in smaller groups get `μ*_a = 0`.
+[`velocity_groups`](@ref) with `n ≥ 3` markers the speeds are sorted. When `gap_threshold == 0`
+(the default), the speeds are mapped onto the `n` equispaced speeds between the smallest and the
+largest speed of the group, keeping their order, with `μ*_a = ln(|V*_a| / |v_a|)`. When
+`gap_threshold > 0`, only interior markers bordering a velocity gap larger than
+`gap_threshold * (|v_max| − |v_min|) / (n − 1)` receive a non-zero target, nudging each such
+marker towards the midpoint of its two neighbours; endpoints and well-spaced markers keep
+`μ*_a = 0`. Markers in smaller groups get `μ*_a = 0`.
 """
-function gauge_targets(grid::PeriodicGrid, x::AbstractVector, v::AbstractVector)
-    μstar = zeros(float(eltype(v)), length(v))
+function gauge_targets(grid::PeriodicGrid, x::AbstractVector, v::AbstractVector;
+        gap_threshold::Real = 0)
+    (isfinite(gap_threshold) && gap_threshold >= 0) || throw(ArgumentError(
+        "gap_threshold must be finite and non-negative, got $gap_threshold"))
+    T = float(eltype(v))
+    μstar = zeros(T, length(v))
+    gt = T(gap_threshold)
+    selective = gt > zero(T)
     for (_, idx) in velocity_groups(grid, x, v)
-        length(idx) < 3 && continue
+        n = length(idx)
+        n < 3 && continue
         o = idx[sortperm(abs.(v[idx]))]
-        lo, hi = abs(v[o[1]]), abs(v[o[end]])
-        n = length(o)
-        for (r, a) in enumerate(o)
-            μstar[a] = log((lo + (r - 1) * (hi - lo) / (n - 1)) / abs(v[a]))
+        lo, hi = abs(T(v[o[1]])), abs(T(v[o[end]]))
+        hi > lo || continue
+        if selective
+            thresh = gt * (hi - lo) / T(n - 1)
+            @inbounds for r in 2:(n - 1)
+                a = o[r]
+                sr = abs(T(v[a]))
+                sm = abs(T(v[o[r - 1]]))
+                sp = abs(T(v[o[r + 1]]))
+                if max(sr - sm, sp - sr) > thresh && sr > zero(T)
+                    μstar[a] = log((T(0.5) * (sm + sp)) / sr)
+                end
+            end
+        else
+            for (r, a) in enumerate(o)
+                μstar[a] = log((lo + T(r - 1) * (hi - lo) / T(n - 1)) / abs(T(v[a])))
+            end
         end
     end
     μstar
@@ -467,12 +491,14 @@ end
     GaugeRezoning(grid; K = (0, 2), s = 1, dτ0 = 0.05, dτmin = 1e-3, tol = 1e-13,
                   steptol = 1e-10, maxit = 30, solver = :schur, V_box = nothing,
                   barrier = 1e-5, μ_up_cap = 1.0, μ_dn_cap = 3.0, shape_order = 1,
-                  vel_weight = 0, target_relax = 1)
+                  vel_weight = 0, target_relax = 1, gap_threshold = 0)
 
 The velocity rezoning by the gauge step on the [`PeriodicGrid`](@ref) `grid`: every marker keeps
 its position and its momentum, its velocity is stretched by `λ_a = e^{μ_a}` and its weight divided
-by `λ_a`. The stretches move the speeds of each group of cell and sign towards an equispaced set
-([`gauge_targets`](@ref)), scaled by `target_relax` (default `1`), subject to the conservation of
+by `λ_a`. The stretches move the speeds of each group of cell and sign towards target speeds
+([`gauge_targets`](@ref) with `gap_threshold`, default `0` for global equispacing and `> 0` for
+selective local midpoint targets at gaps exceeding `gap_threshold` times the group mean gap),
+scaled by `target_relax` (default `1`), subject to the conservation of
 the grid moments `k ∈ K` (`0`: charge, `2`: kinetic energy, `3`: heat flux). With
 `shape_order = 1` (the default) moments are deposited on the linear hats of `grid`; with
 `shape_order = 3` moments are deposited on periodic cubic B-splines on `[0, L)` shifted by `L/2`
@@ -504,11 +530,13 @@ struct GaugeRezoning{G <: PeriodicGrid, KT <: Tuple, T <: Real} <: AbstractRemap
     shape_order::Int
     vel_weight::T
     target_relax::T
+    gap_threshold::T
 
     function GaugeRezoning(grid::G, K::KT, s::T, dτ0::T, dτmin::T, tol::T, steptol::T,
             maxit::Int, solver::Symbol, V_box::T, barrier::T, μ_up_cap::T,
             μ_dn_cap::T, shape_order::Int, vel_weight::T,
-            target_relax::T) where {G <: PeriodicGrid, KT <: Tuple, T <: Real}
+            target_relax::T, gap_threshold::T) where {
+            G <: PeriodicGrid, KT <: Tuple, T <: Real}
         solver in (:schur, :kkt) ||
             throw(ArgumentError("solver must be :schur or :kkt, got :$solver"))
         (V_box > zero(T) && !isnan(V_box)) ||
@@ -527,8 +555,11 @@ struct GaugeRezoning{G <: PeriodicGrid, KT <: Tuple, T <: Real} <: AbstractRemap
         (isfinite(target_relax) && target_relax >= zero(T)) ||
             throw(ArgumentError(
                 "target_relax must be finite and non-negative, got $target_relax"))
+        (isfinite(gap_threshold) && gap_threshold >= zero(T)) ||
+            throw(ArgumentError(
+                "gap_threshold must be finite and non-negative, got $gap_threshold"))
         new{G, KT, T}(grid, K, s, dτ0, dτmin, tol, steptol, maxit, solver, V_box, barrier,
-            μ_up_cap, μ_dn_cap, shape_order, vel_weight, target_relax)
+            μ_up_cap, μ_dn_cap, shape_order, vel_weight, target_relax, gap_threshold)
     end
 end
 
@@ -537,15 +568,16 @@ function GaugeRezoning(
         dτmin::Real = 1e-3, tol::Real = 1e-13, steptol::Real = 1e-10, maxit::Integer = 30,
         solver::Symbol = :schur, V_box::Union{Nothing, Real} = nothing,
         barrier::Real = 1e-5, μ_up_cap::Real = 1.0, μ_dn_cap::Real = 3.0,
-        shape_order::Integer = 1, vel_weight::Real = 0, target_relax::Real = 1)
+        shape_order::Integer = 1, vel_weight::Real = 0, target_relax::Real = 1,
+        gap_threshold::Real = 0)
     V_val = V_box === nothing ? Inf : V_box
     T = float(promote_type(
         typeof(s), typeof(dτ0), typeof(dτmin), typeof(tol), typeof(steptol),
         typeof(V_val), typeof(barrier), typeof(μ_up_cap), typeof(μ_dn_cap),
-        typeof(vel_weight), typeof(target_relax)))
+        typeof(vel_weight), typeof(target_relax), typeof(gap_threshold)))
     GaugeRezoning(grid, K, T(s), T(dτ0), T(dτmin), T(tol), T(steptol), Int(maxit), solver,
         T(V_val), T(barrier), T(μ_up_cap), T(μ_dn_cap), Int(shape_order), T(vel_weight),
-        T(target_relax))
+        T(target_relax), T(gap_threshold))
 end
 
 # Diagonal log-barrier objective, gradient, and Lagrangian Hessian for boxed gauge rezoning.
@@ -1055,7 +1087,8 @@ end
 The problem of the gauge rezoning `method` for `markers`.
 """
 function GaugeRezoningProblem(method::GaugeRezoning, mk::Markers;
-        targets::AbstractVector = gauge_targets(method.grid, mk.x, mk.v))
+        targets::AbstractVector = gauge_targets(
+            method.grid, mk.x, mk.v; gap_threshold = method.gap_threshold))
     GaugeRezoningProblem(method.grid, mk; K = method.K, s = method.s, targets,
         shape_order = method.shape_order)
 end
@@ -1080,7 +1113,8 @@ that no marker reaches, negative, as at a node where negative weights dominate, 
 `ArgumentError` is also thrown where the Schur matrix has a non-finite entry.
 """
 function remap(method::GaugeRezoning, mk::Markers;
-        targets::AbstractVector = gauge_targets(method.grid, mk.x, mk.v),
+        targets::AbstractVector = gauge_targets(
+            method.grid, mk.x, mk.v; gap_threshold = method.gap_threshold),
         compare_solvers::Bool = false)
     has_box = isfinite(method.V_box)
     plain_options = method.shape_order == 1 && iszero(method.vel_weight) &&

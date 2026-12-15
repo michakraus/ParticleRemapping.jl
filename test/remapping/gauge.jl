@@ -41,6 +41,29 @@ end
     @test speed_gap_ratio([-1.0, 0.5, 2.0]) ≈ 4 / 3     # speeds 0.5, 1, 2
     @test mean_gap_ratio(grid, mk.x, V) ≈ 1 rtol=1e-12
     @test mean_gap_ratio(grid, mk.x, mk.v) > 1
+
+    # Selective gap_threshold targets: equispaced speeds stay at zero, and only interior
+    # markers bordering a gap above gap_threshold * mean_gap move towards neighbour midpoints
+    grid1 = PeriodicGrid(4.0, 2)
+    x_sel = fill(0.5, 5)
+    v_eq = [1.0, 2.0, 3.0, 4.0, 5.0]
+    @test all(iszero, gauge_targets(grid1, x_sel, v_eq; gap_threshold = 1.5))
+    # Speeds [0.5, 1.0, 1.5, 5.5]: mean_gap = 5/3; gaps are 0.5, 0.5, 4.0.
+    # At gap_threshold = 2.0 (thresh = 10/3): only marker 3 (v = 1.5) borders gap 4.0 > 10/3.
+    v_gap = [0.5, 1.0, 1.5, 5.5]
+    μ_sel = gauge_targets(grid1, fill(0.5, 4), v_gap; gap_threshold = 2.0)
+    @test μ_sel[1] == 0.0 && μ_sel[2] == 0.0 && μ_sel[4] == 0.0
+    @test isapprox(μ_sel[3], log((0.5 * (1.0 + 5.5)) / 1.5); rtol = 8 * eps(Float64))
+    # Float32 element type is preserved
+    μ_f32 = gauge_targets(grid1, fill(0.5f0, 4), Float32.(v_gap); gap_threshold = 2.0)
+    @test eltype(μ_f32) === Float32
+    tol32 = 8 * eps(Float32)
+    @test isapprox(μ_f32[3], log((0.5f0 * (1.0f0 + 5.5f0)) / 1.5f0); rtol = tol32)
+    # Guards on gap_threshold
+    for bad_gt in (-0.1, NaN, Inf)
+        @test_throws r"^ArgumentError: gap_threshold must be finite and non-negative" gauge_targets(
+            grid1, x_sel, v_eq; gap_threshold = bad_gt)
+    end
 end
 
 @testset "the gauge step: exact properties for any μ" begin
@@ -409,7 +432,28 @@ end
     @test maximum(abs, grid_moment(grid, r_box.markers, 0) .- grid_moment(grid, mk, 0)) <
           1e-12
 
-    # Guards on GaugeRezoning box parameters
+    # Selective gap_threshold in GaugeRezoning uses selective targets, reduces gaps, and
+    # conserves moments cleanly
+    g_sel = GaugeRezoning(grid; K = (0, 2, 3), shape_order = 3, vel_weight = 1.0,
+        target_relax = 0.25, gap_threshold = 2.0, V_box = V, μ_up_cap = 0.25,
+        μ_dn_cap = 0.25, dτ0 = 0.5)
+    @test g_sel.gap_threshold == 2.0
+    r_sel = remap(g_sel, mk)
+    @test r_sel.info.τ > 0
+    @test maximum(abs, r_sel.markers.v) <= V
+    expected_μstar = 0.25 .* gauge_targets(grid, mk.x, mk.v; gap_threshold = 2.0)
+    prob_sel = GaugeRezoningProblem(g_sel, mk)
+    @test prob_sel.μstar == gauge_targets(grid, mk.x, mk.v; gap_threshold = 2.0)
+    @test count(iszero, r_sel.info.μstar) == count(iszero, expected_μstar)
+    @test count(iszero, r_sel.info.μstar) > count(iszero, gauge_targets(grid, mk.x, mk.v))
+    @test mean_gap_ratio(grid, r_sel.markers.x, r_sel.markers.v) <
+          mean_gap_ratio(grid, mk.x, mk.v)
+    @test isapprox(total_weight(r_sel.markers), total_weight(mk); rtol = 1e-12)
+    @test isapprox(total_momentum(r_sel.markers), total_momentum(mk); atol = 1e-12,
+        rtol = 1e-12)
+    @test isapprox(kinetic_energy(r_sel.markers), kinetic_energy(mk); rtol = 1e-12)
+
+    # Guards on GaugeRezoning box and selective target parameters
     @test_throws r"^ArgumentError: V_box must be positive" GaugeRezoning(grid; V_box = 0.0)
     @test_throws r"^ArgumentError: barrier must be finite and non-negative" GaugeRezoning(
         grid; barrier = -1e-5)
@@ -417,6 +461,10 @@ end
         grid; μ_up_cap = 0.0)
     @test_throws r"^ArgumentError: μ_dn_cap must be finite and positive" GaugeRezoning(
         grid; μ_dn_cap = -1.0)
+    for bad_gt in (-0.5, NaN, Inf)
+        @test_throws r"^ArgumentError: gap_threshold must be finite and non-negative" GaugeRezoning(
+            grid; gap_threshold = bad_gt)
+    end
 
     # gauge_moment_project restores exact grid charge and kinetic energy after a perturbation
     # that increases kinetic energy while keeping canonical momenta unchanged

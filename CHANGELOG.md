@@ -971,6 +971,17 @@
     `symp_cumulative`, so symplecticity errors stay visible on `--no-cum-symp` Tier B runs and
     without the K78 cumulative y-scale distortion; added a closed-loop fallback to panel (d) of
     `overview_symplecticity` in `scripts/long_pic/plot_summary.jl`.
+  - Added selective per-marker gap-threshold targeting (`gap_threshold = 0` default) to
+    `gauge_targets` and `GaugeRezoning` (`src/remapping/gauge.jl`): when `gap_threshold > 0`, only
+    interior markers bordering a velocity gap wider than `gap_threshold` times the group mean gap
+    receive local midpoint targets, cutting unnecessary velocity perturbation and homotopy folds.
+  - Updated `realistic_pic_method` (`src/standard/realistic_pic.jl`) to conserve cubic B-spline
+    local heat flux (`k = 3`: `K = (0, 2, 3)` with `gap_threshold = 2.0` on `:gauge`, and
+    `K_mom = (0, 1, 2, 3)` on `:sliced`, `:projection`, and `:nonseparable`), use
+    `variant = :weight_dependent` on `:projection` for `N ≤ 10_000` (keeping `:control_B` at
+    Tier B), and remove the redundant `:projection_charge` and `:nonseparable_charge` presets
+    whose inner `ChargeConservingReweighting` weights were overwritten by `WeightedMomentSqueeze`
+    (which already enforces exact cubic B-spline charge alongside current, energy, and heat flux).
   - Documented `weighted_canonical_squeeze`, `velocity_momentum_lift`, cubic B-spline
     velocity-weighted `GaugeRezoning`, `WeightedMomentSqueeze`, `fit_weights = :input`,
     `v_symmetric` sampling, problem-specific diagnostics, and overview symplecticity plotting
