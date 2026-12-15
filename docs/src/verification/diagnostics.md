@@ -188,7 +188,7 @@ starting at ``10^{-16}`` and a dotted reference line at ``10^{-16}``. As a resul
   symplecticity whenever cumulative tracking is disabled (`--no-cum-symp`), pins exact-identity
   constructions such as [`GaugeRezoning`](@ref) onto the ``10^{-16}`` floor behind the mass trace,
   and stretches the shared vertical scale across dozens of decades whenever closed-loop
-  finite-difference discontinuities amplify tangent norms geometrically (see `K78` in
+  finite-difference discontinuities amplify tangent norms geometrically (see
   [Known issues](@ref verification-known-issues)). Plotting `symp_open_loop` (teal dashed line with
   open circles) alongside `symp_closed_loop` (purple dotted line with filled diamonds) separates
   algebraic map symplecticity (``\lesssim 10^{-9}`` for symplectic maps versus ``O(1)`` for

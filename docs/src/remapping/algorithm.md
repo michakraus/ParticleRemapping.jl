@@ -65,7 +65,8 @@ The method type is [`GaugeRezoning`](@ref) with default parameters `K = (0, 2)`,
 `shape_order = 1`, `vel_weight = 0`, `target_relax = 1`), step 2 is [`gauge_newton`](@ref), step
 2.3 is [`gauge_newton_step`](@ref), and steps 2–4 are [`gauge_homotopy`](@ref), where
 `solver = :schur` solves the Jacobi-equilibrated system ``D^{-1} S D^{-1}`` by `pinv`
-(`rtol = 1e-10`, with a `LinearAlgebra.QRIteration()` SVD fallback on `LAPACKException`). When
+(`rtol = 1e-10`, with a `LinearAlgebra.QRIteration()` SVD fallback on `LAPACKException`) so
+rank-deficient constraint Jacobians still yield a minimum-norm step. When
 `shape_order = 3`, `vel_weight > 0`, `target_relax != 1`, or `V_box` is finite with
 `solver = :schur` (and `compare_solvers = false`), `remap` uses a direct Schur-complement homotopy
 that accumulates ``S`` per marker into pre-allocated buffers (without assembling a sparse

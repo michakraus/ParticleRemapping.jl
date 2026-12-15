@@ -470,7 +470,7 @@ markers past the velocity box boundary.
 To reweight variable-weight markers from ``w_a`` to ``\bar{w}_a = \mu_a w_a`` while conserving
 total mass ``W_{\mathrm{tot}} = \sum_{a=1}^{N} w_a = \sum_{a=1}^{N} w_a \mu_a`` and total
 momentum ``\sum_{a=1}^{N} \bar{p}_a = \sum_{a=1}^{N} p_a``, generalise the momentum scaling to
-[`weighted_canonical_squeeze`](@ref):
+[`weighted_canonical_squeeze`](@ref SlicedRedistribution.weighted_canonical_squeeze):
 
 ```math
 M = \operatorname{diag}(\mu) + \frac{1}{W_{\mathrm{tot}}} (\mu \odot w)(\mathbf{1} - \mu)^\top ,
