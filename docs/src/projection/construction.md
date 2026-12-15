@@ -666,7 +666,7 @@ self-consistent runs, the fitted canonical map ``R_\theta`` composes with either
 - a trailing [convex KL-entropy gauge projection](@ref remap-moment-project)
   (`ParticleRemapping.GaugeProjectedRemap`), which holds ``(X, P)`` fixed and projects weights onto
   exact linear-hat grid charge and global kinetic energy, backtracking along ``s \cdot \theta``
-  (``s = 2^{-k}``) whenever ``K_{\min}(P) \ge 0.98\, K_0``; or
+  (``s = 2^{-k}``) whenever ``K_{\min}(P) \ge 0.98\, K_0`` or projection fails to converge; or
 - a trailing [variable-weight cubic B-spline moment squeeze](@ref remap-weighted-moment-squeeze)
   (`ParticleRemapping.WeightedMomentSqueeze`, paired with `fit_weights = :input`), which
   additionally constrains periodic cubic B-spline local current ``M^{(1)}`` and local kinetic

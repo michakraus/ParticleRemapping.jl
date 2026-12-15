@@ -499,7 +499,7 @@ In components, letting ``c_w = \frac{1}{W_{\mathrm{tot}}} \sum_{c=1}^{N} (1 - \m
 \bar{x}_a = x^{\mathrm{anc}}_a + \frac{1}{\mu_a} \Bigl( (x_a - x^{\mathrm{anc}}_a) - s_w (1 - \mu_a) \Bigr) .
 ```
 
-For frozen ``(\mu, x^{\mathrm{anc}})`` with ``\sum_a w_a \mu_a = W_{\mathrm{tot}}``, this map has
+For frozen ``(w, \mu, x^{\mathrm{anc}})`` with ``\sum_a w_a \mu_a = W_{\mathrm{tot}}``, this map has
 four exact properties:
 
 1. **Exact open-loop symplecticity:** ``M^\top M^{-\top} = I`` holds identically, so

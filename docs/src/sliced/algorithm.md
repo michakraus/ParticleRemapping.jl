@@ -123,12 +123,12 @@ time, pulling every position slice toward global empirical momentum quantiles er
 modulations ``\delta f(x, v)``.
 
 Setting `velocity_momentum_lift = true` on [`SlicedQuantileRemap`](@ref) (with ``0 \le \beta_{\mathrm{intra}, p} < 1``)
-avoids both failure modes in stage 4 (both in 1D and per axis for ``d > 1``):
+avoids both failure modes in steps 3–4 (both in 1D and per axis for ``d > 1``):
 
 1. Sort each position slice ``b`` by the lifted velocity ``\tilde{v}_a = \tilde{p}_a / (m w_a)``
    rather than by ``\tilde{p}_a``.
 2. Within each slice of ``n_b \ge 3`` markers, build equispaced target velocities spanning the
-   slice's own speed range ``[\tilde{v}_{(1)}, \tilde{v}_{(n_b)}]``, shift them by the unique
+   slice's own velocity range ``[\tilde{v}_{(1)}, \tilde{v}_{(n_b)}]``, shift them by the unique
    constant ``\Delta v_b`` that conserves local slice momentum
    ``\sum_{a \in b} w_a v^*_a = \sum_{a \in b} w_a \tilde{v}_a``, clamp to ``[-V_{\max}, V_{\max}]``,
    and form frozen momentum targets ``p^{\mathrm{tgt}}_a = m w_a v^*_a`` (adjusted globally so
@@ -143,9 +143,11 @@ avoids both failure modes in stage 4 (both in 1D and per axis for ``d > 1``):
 For frozen ``(p^{\mathrm{tgt}}, x^{\mathrm{anc}})``, the Jacobian is diagonal with reciprocal
 factors ``(1 - \beta_{\mathrm{intra}, p})^{-1}`` on ``x`` and ``(1 - \beta_{\mathrm{intra}, p})``
 on ``p``, so the lift is an exact linear symplectic diffeomorphism on ``\mathbb{R}^{2N}`` that
-conserves total momentum, keeps every velocity inside ``[-V_{\max}, V_{\max}]``, and preserves
+conserves total momentum, keeps velocity targets inside ``[-V_{\max}, V_{\max}]``, and preserves
 spatial variations across slices. When `state_anchors = true`, ``x^{\mathrm{anc}} = \tilde{x}``
-keeps positions unchanged during the velocity lift.
+keeps positions unchanged during the velocity lift; pairing `velocity_momentum_lift = true` with
+`iterations = 0` also skips the uniform weight squeeze and preserves the incoming weights ``w`` for
+a trailing [variable-weight cubic B-spline moment squeeze](@ref remap-weighted-moment-squeeze).
 
 ## Worked example: four markers on a mini-checkerboard
 

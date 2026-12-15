@@ -32,8 +32,9 @@ order:
 5. **Apply the canonical map.** Advance ``(x_a, p_a)`` through ``R_\theta`` at the old weights
    ``w_a`` to obtain ``(x^S_a, p^S_a)``.
 6. **Reweight (gauge step).** Wrap positions periodically and assign the new weights at fixed
-   canonical momentum: ``(x'_a, p'_a, w'_a) = (x^S_a \bmod L, p^S_a, w^*_a)`` and
-   ``v'_a = p'_a / (m w'_a)`` — replacing ``w^*_a`` by the exponentially tilted weights of
+   canonical momentum: ``(x'_a, p'_a, w'_a) = (x^S_a \bmod L, p^S_a, w^*_a)`` (retaining incoming
+   weights ``w'_a = w_a`` when `fit_weights = :input`) and ``v'_a = p'_a / (m w'_a)`` — replacing
+   those weights by the exponentially tilted weights of
    [charge-conserving reweighting](@ref projection-charge) when `charge` is attached, projecting
    weights onto linear-hat charge and global kinetic energy via
    [`gauge_moment_project`](@ref ParticleRemapping.gauge_moment_project) when wrapped in

@@ -191,7 +191,7 @@ starting at ``10^{-16}`` and a dotted reference line at ``10^{-16}``. As a resul
   finite-difference discontinuities amplify tangent norms geometrically (see `K78` in
   [Known issues](@ref verification-known-issues)). Plotting `symp_open_loop` (teal dashed line with
   open circles) alongside `symp_closed_loop` (purple dotted line with filled diamonds) separates
-  algebraic map symplecticity (``\sim 10^{-10}`` for symplectic maps versus ``O(1)`` for
+  algebraic map symplecticity (``\lesssim 10^{-9}`` for symplectic maps versus ``O(1)`` for
   non-symplectic baselines) from closed-loop state dependence on a compact shared scale. Likewise,
   panel `(d)` of `overview_symplecticity` in `scripts/long_pic/plot_summary.jl` falls back to the
   maximum per-remap closed-loop defect when no run carries finite `symp_cumulative`.

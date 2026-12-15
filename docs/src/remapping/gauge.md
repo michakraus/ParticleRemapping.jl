@@ -111,7 +111,9 @@ when total energy is conserved, this basis mismatch injects spurious electrostat
 into the plasma. Setting `shape_order = 3` on [`GaugeRezoning`](@ref) and
 [`GaugeRezoningProblem`](@ref) evaluates the moment constraints ``c_i^{(k)}(\mu)`` on the periodic
 cubic B-spline basis (``4`` active nodes per marker instead of ``2``), matching the field solver's
-deposition basis and keeping the electrostatic field energy unchanged across every remap.
+deposition basis and keeping the electrostatic field energy unchanged across every remap. The
+explicit optimality and sparsity expressions below are written for `shape_order = 1` (``2`` active
+nodes) and extend identically to ``4`` active nodes per marker for `shape_order = 3`.
 
 ## Targets
 
@@ -155,8 +157,10 @@ Maxwellian tails: because ``c^{(2)}`` carries ``v_a^2`` leverage, weighting ``J`
 lets the optimiser satisfy local kinetic energy by dumping disproportionate stretches onto
 low-weight, high-``|v_a|`` tail markers. Setting ``\gamma_v > 0`` (such as `vel_weight = 1.0`)
 balances that leverage across core and tail while keeping the Lagrangian Hessian strictly diagonal.
-The scalar ``s > 0`` only rescales the Lagrange multipliers. The problem structure is
-[`GaugeRezoningProblem`](@ref) and its objective is [`gauge_objective`](@ref).
+The scalar ``s > 0`` only rescales the Lagrange multipliers. `vel_weight` is a parameter on
+[`GaugeRezoning`](@ref) applied by `remap` to both the quadratic and barrier terms;
+[`GaugeRezoningProblem`](@ref), [`gauge_objective`](@ref), and the explicit optimality equations
+below correspond to the default ``\gamma_v = 0`` (``\tilde{w}_a = w_a``) case.
 
 ## Optimality conditions
 
@@ -735,8 +739,9 @@ This three-step coupling has three decisive consequences:
   strictly positive, and no marker is pushed outside ``[-V_{\mathrm{box}}, V_{\mathrm{box}}]``.
 - **Exact cubic B-spline charge, current, and local kinetic energy:** matching the cubic B-spline
   basis of `VlasovMethods.PoissonField` eliminates basis-mismatch field-energy jumps, spurious
-  Langmuir currents, and local thermal-energy drift to round-off (``\sim 10^{-15}``).
-- **Exact open-loop symplecticity and momentum conservation:** for frozen ``(\mu, x^{\mathrm{anc}})``,
+  Langmuir currents, and local thermal-energy drift to the dual Newton tolerance
+  (``\lesssim 10^{-12}``).
+- **Exact open-loop symplecticity and momentum conservation:** for frozen ``(w, \mu, x^{\mathrm{anc}})``,
   the composition with any open-loop symplectic spatial map (`SlicedQuantileRemap`,
   `KickDriftRemap`, `NonSeparableRemap`) preserves ``\omega_N`` and total momentum to round-off.
   For parametrised projection maps, backtracking along ``s \cdot \theta`` (``s = 2^{-k}``) guarantees

@@ -542,9 +542,10 @@ On ``v``-even initial distributions (`:two_stream`, `:linear_landau`, `:nonlinea
 unpaired random jitter inside each cell produces an ``O(1/\sqrt{N})`` initial total momentum
 ``P_0 \neq 0`` and extra initial density noise; in the two-stream instability, a non-zero ``P_0``
 drives immediate secular drift of the saturated BGK electron hole. Enabling `v_symmetric = true`
-samples antithetic pairs ``(x, v)`` and ``(x, -v)`` across conjugate velocity rows (and pairs
-``(x, v)`` with ``(-x, -v)`` along the centre velocity row when ``n`` is odd), guaranteeing
-``P_0 = 0`` to round-off for both even and odd ``n``. Passing an explicit shared `--seed` (default
+samples antithetic pairs ``(x, v)`` and ``(x, -v)`` across conjugate velocity rows (and, when ``n``
+is odd, pairs ``(x, v)`` with ``(-x, -v)`` along the centre velocity row and places the centre cell
+at ``v = 0``, nudged only where ``f_0(x, 0) = 0``), guaranteeing ``P_0 = 0`` to round-off for even
+``n`` and for ``x``-symmetric distributions about ``x = L/2`` at odd ``n``. Passing an explicit shared `--seed` (default
 `1234`) in `scripts/long_pic/simulate.jl` ensures every method starts from the identical marker
 ensemble so post-saturation differences reflect remapping behaviour rather than sampling variance.
 
