@@ -3,6 +3,8 @@ using LinearAlgebra
 using Random
 using Test
 
+include("../helpers/allocations.jl")
+
 Random.seed!(12)
 
 @testset "pack and the canonical matrix" begin
@@ -211,8 +213,8 @@ end
     @test isfinite(d_sub_nf) && d_sub_nf < 0.9
 
     # Zero-allocation check for symplectic_2form behind a function barrier (fast and fallback paths)
-    alloc_2form(f::F, a::A, b::B) where {F, A, B} = (f(a, b); @allocated f(a, b))
-    alloc_ctrl(f::F, a::A) where {F, A} = (f(a); @allocated f(a))
+    alloc_2form(f::F, a::A, b::B) where {F, A, B} = min_allocated(f, a, b)
+    alloc_ctrl(f::F, a::A) where {F, A} = min_allocated(f, a)
     ua = randn(Xoshiro(3), 400)
     wa = randn(Xoshiro(4), 400)
     @test alloc_ctrl(collect, ua) > 0
@@ -403,4 +405,43 @@ end
         m_gauge, mk, r_gauge; seed = -1)
     @test_throws r"^ArgumentError: remap_symplecticity_defects: seed must be" ParticleRemapping.remap_symplecticity_defects(
         m_gauge, mk, r_gauge; seed = big(2)^70)
+end
+
+@testset "min_allocated" begin
+    mutable struct _AllocProbe
+        calls::Int
+        spike_calls::Tuple{Vararg{Int}}
+    end
+    function (p::_AllocProbe)(sink; extra::Bool = false)
+        p.calls += 1
+        if p.calls in p.spike_calls || extra
+            sink[] += length(Vector{Float64}(undef, 16))
+        else
+            sink[] += 1
+        end
+        return nothing
+    end
+
+    sink = Ref(0)
+    @test min_allocated(collect, 1:16) > 0
+    @test min_allocated(3, collect, 1:16) > 0
+
+    rejected = _AllocProbe(0, (1,))
+    @test_throws r"^ArgumentError: min_allocated requires n >= 1" min_allocated(
+        0, rejected, sink)
+    @test_throws r"^ArgumentError: min_allocated requires n >= 1" min_allocated(
+        -1, rejected, sink)
+    @test rejected.calls == 0
+
+    warmup = _AllocProbe(0, (1,))
+    @test min_allocated(1, warmup, sink) == 0
+    @test warmup.calls == 2
+
+    spiked = _AllocProbe(0, (1, 2, 6))
+    @test min_allocated(spiked, sink) == 0
+    @test spiked.calls == 6
+
+    kwprobe = _AllocProbe(0, ())
+    @test min_allocated(3, kwprobe, sink; extra = true) > 0
+    @test kwprobe.calls == 4
 end

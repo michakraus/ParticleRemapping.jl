@@ -485,6 +485,11 @@
 
 ### Changed
 
+- **Test allocation checks take the minimum of five warm readings through `min_allocated`.**
+  `test/helpers/allocations.jl` defines `min_allocated([n = 5,] f, args...; kw...)`, and
+  `test/common/symplectic.jl` routes all three allocation assertions through it under the existing
+  `check_bounds != 1` guard alongside unit tests for the helper. Tests only: no source file
+  changes.
 - Every figure and animation follows the common style. The figure files of the
   spline-projection redistribution are named `redistribution-*`; the slice-coloured stages of the
   sliced map are `sliced-slices.{pdf,mp4}`, and `sliced-stages.{pdf,mp4}` are its S2 and A1.
