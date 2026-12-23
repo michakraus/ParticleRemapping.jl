@@ -485,6 +485,12 @@
 
 ### Changed
 
+- **Standardised ExplicitImports quality checks in `test/quality/explicit_imports.jl`.** Replaced
+  standalone `check_*` calls with `test_explicit_imports(ParticleRemapping; ...)` (enabling all
+  seven checks including public import and qualified-access checks with owner-annotated ignore
+  tuples) and added `test_explicit_imports` coverage for `ParticleRemappingVlasovMethodsExt`
+  (`ParticleRemappingMakieExt` is documented as skipped because `Makie` is not in
+  `test/Project.toml`). Tests only: no source file changes.
 - **Test allocation checks take the minimum of five warm readings through `min_allocated`.**
   `test/helpers/allocations.jl` defines `min_allocated([n = 5,] f, args...; kw...)`, and
   `test/common/symplectic.jl` routes all three allocation assertions through it (keeping the two
