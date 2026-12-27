@@ -1,1 +1,1 @@
-- Short-circuit `electric_wave_density` when `exp(-v^2 / 1.4)` underflows to zero (both in `f0` and before the backward characteristic loop when the velocity lower bound already underflows), returning `0.0` instead of `NaN` or `DomainError` at extreme finite `|v|`.
+- **Short-circuit `electric_wave_density` on extreme finite `|v|` underflow.** Return `0.0` instead of `NaN` or `DomainError` when `exp(-v^2 / 1.4)` underflows to zero, both in `f0` and before the backward characteristic loop when the velocity lower bound already underflows.

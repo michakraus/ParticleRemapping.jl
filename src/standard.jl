@@ -122,8 +122,8 @@ function electric_wave_density(x::Real, v::Real; variant::Symbol = :represented,
     # E(t, x) = -0.85 sin(x) - 0.75 sin(2x - 1.3t) has |E| ≤ 1.6 everywhere, so the foot
     # velocity satisfies |v_foot| ≥ |v| - 1.6 * steps * |Δt / m|. When that lower bound already
     # underflows exp(-v^2 / 1.4) to zero, f0 vanishes identically without advancing x into overflow.
-    if isfinite(x) && isfinite(v)
-        v_min = abs(float(v)) - 1.6 * max(steps, 0) * abs(Δt / m)
+    if steps > 0 && isfinite(x) && isfinite(v)
+        v_min = abs(float(v)) - 1.6 * steps * abs(Δt / m)
         v_min > 0 && iszero(exp(-v_min^2 / 1.4)) && return 0.0 / Z
     end
     E = SlicedRedistribution._electric_wave_field
