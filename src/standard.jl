@@ -263,7 +263,9 @@ _box_markers(mk::Markers, Lx::Real) = Markers(_into_box.(mk.x, Lx), mk.v, mk.w; 
 function _boxed_stage_type(::Type{Markers{T, A, W}},
         ::Type{L}) where {
         T <: Real, A <: Array{T}, W <: Vector{T}, L <: Real}
-    promote_type(T, L) === T ? RemapStage{Markers{T, A, W}} : RemapStage
+    W2 = L <: Irrational ? Float64 : promote_type(L, Int)
+    isconcretetype(Markers{T, A, W}) && promote_type(T, W2) === T ?
+    RemapStage{Markers{T, A, W}} : RemapStage
 end
 function _boxed_stage_type(::Type{RemapStage{M}}, ::Type{L}) where {
         M <: Markers, L <: Real}
