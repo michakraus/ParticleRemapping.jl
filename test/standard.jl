@@ -209,6 +209,7 @@ end
     m_sl = case_method(:sliced, board)
     r_sl = remap(m_sl, board.markers)
     fr_sl = standard_frames(board, m_sl, r_sl)
+    @test fr_sl isa Vector{RemapStage{Markers{Float64, Vector{Float64}, Vector{Float64}}}}
     @test length(fr_sl) == 160
     @test all(f -> length(f.markers) == 400, fr_sl)
     @test all(f -> all(x -> -1 <= x < 1, f.markers.x), fr_sl)
@@ -266,7 +267,7 @@ end
     run_zb = (; snapshots = ZeroBasedVector(run900.snapshots[1:2]),
         times = ZeroBasedVector([0.0, 0.25]))
     fr_zb = standard_frames(long, m_long, r_long; run = run_zb)
-    @test fr_zb isa Vector{RemapStage}
+    @test fr_zb isa Vector{RemapStage{Markers{Float64, Vector{Float64}, Vector{Float64}}}}
     @test axes(fr_zb) == (Base.OneTo(length(fr_zb)),)
     @test length(fr_zb) == 2 + 160
     @test fr_zb[1].label == "t = 0.0"
@@ -274,6 +275,19 @@ end
     # empty `_box_stages` keeps `Vector{RemapStage}` rather than `Vector{Any}`
     empty_box = @inferred ParticleRemapping._box_stages(RemapStage[], 1.0)
     @test empty_box isa Vector{RemapStage} && isempty(empty_box)
+    # `_box_stages` preserves concrete type when `2Lx` does not widen `T`, and falls back when it does
+    mk32 = Markers(Float32[4.0, 5.0], Float32[0.1, 0.2], Float32[0.5, 0.5]; m = 1.0f0)
+    st32 = [RemapStage(mk32, "a")]
+    box32_same = @inferred ParticleRemapping._box_stages(st32, 1.0f0)
+    @test box32_same isa
+          Vector{RemapStage{Markers{Float32, Vector{Float32}, Vector{Float32}}}}
+    box32_pi = @inferred ParticleRemapping._box_stages(st32, π)
+    @test box32_pi isa Vector{RemapStage}
+    @test box32_pi[1].markers isa Markers{Float64, Vector{Float64}, Vector{Float64}}
+    mk_i8 = Markers(Int8[4, 5], Int8[0, 1], Int8[1, 1]; m = Int8(1))
+    box_i8 = @inferred ParticleRemapping._box_stages([RemapStage(mk_i8, "a")], Int8(2))
+    @test box_i8 isa Vector{RemapStage}
+    @test box_i8[1].markers isa Markers{Int64, Vector{Int64}, Vector{Int64}}
 
     # spline N = 16 long run with run snapshots prepended: 51 + 102 = 153 frames
     small = wave_case(; N = 16, T = 25)
@@ -312,6 +326,7 @@ end
     # control: plain and remapped runs diverge
     @test !markers_near(h.plain.markers, h.remapped.markers, 2π)
     fr = standard_frames(h)
+    @test fr isa Vector{RemapStage{Markers{Float64, Vector{Float64}, Vector{Float64}}}}
     @test length(fr) == 51
     @test all(f -> length(f.markers) == 900, fr)
     @test all(f -> all(x -> -π <= x < π, f.markers.x), fr)

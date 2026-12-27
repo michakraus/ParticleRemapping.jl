@@ -272,11 +272,24 @@ include("standard/failure_map.jl")
 # The markers of `mk` with every position mapped into `[−Lx, Lx)`.
 _box_markers(mk::Markers, Lx::Real) = Markers(_into_box.(mk.x, Lx), mk.v, mk.w; m = mk.m)
 
+function _boxed_stage_type(::Type{Markers{T, A, W}},
+        ::Type{L}) where {
+        T <: Real, A <: Array{T}, W <: Vector{T}, L <: Real}
+    W2 = L <: Irrational ? Float64 : promote_type(L, Int)
+    isconcretetype(Markers{T, A, W}) && promote_type(T, W2) === T ?
+    RemapStage{Markers{T, A, W}} : RemapStage
+end
+function _boxed_stage_type(::Type{RemapStage{M}}, ::Type{L}) where {
+        M <: Markers, L <: Real}
+    _boxed_stage_type(M, L)
+end
+_boxed_stage_type(::Type, ::Type) = RemapStage
+
 function _box_stages(stages::AbstractVector{<:RemapStage}, Lx::Real)
-    out = RemapStage[]
-    sizehint!(out, length(stages))
-    for st in stages
-        push!(out, RemapStage(_box_markers(st.markers, Lx), st.label))
+    S = _boxed_stage_type(eltype(stages), typeof(Lx))
+    out = Vector{S}(undef, length(stages))
+    for (i, st) in enumerate(stages)
+        out[i] = RemapStage(_box_markers(st.markers, Lx), st.label)
     end
     out
 end
@@ -319,10 +332,10 @@ function standard_frames(case::StandardCase, method::AbstractRemap, result::Rema
     end
     remap_fr = _box_stages(remap_frames(method, case.markers, result), Lx)
     run === nothing && return remap_fr
-    snaps = RemapStage[]
-    sizehint!(snaps, length(run.snapshots))
-    for (mk, t) in zip(run.snapshots, run.times)
-        push!(snaps, RemapStage(_box_markers(mk, Lx), "t = $(round(t; digits = 2))"))
+    S = _boxed_stage_type(eltype(run.snapshots), typeof(Lx))
+    snaps = Vector{S}(undef, length(run.snapshots))
+    for (i, (mk, t)) in enumerate(zip(run.snapshots, run.times))
+        snaps[i] = RemapStage(_box_markers(mk, Lx), "t = $(round(t; digits = 2))")
     end
     vcat(snaps, remap_fr)
 end
@@ -332,12 +345,12 @@ function standard_frames(h::NamedTuple)
         "no frames: the construction :$(h.key) failed on the remap history"))
     Lx = Float64(π)
     remap_times = h.remapped.remap_times
-    out = RemapStage[]
-    sizehint!(out, min(length(h.remapped.snapshots), length(h.remapped.times)))
-    for (mk, t) in zip(h.remapped.snapshots, h.remapped.times)
+    S = _boxed_stage_type(eltype(h.remapped.snapshots), typeof(Lx))
+    out = Vector{S}(undef, min(length(h.remapped.snapshots), length(h.remapped.times)))
+    for (i, (mk, t)) in enumerate(zip(h.remapped.snapshots, h.remapped.times))
         label = t in remap_times ? "t = $(round(t; digits = 2)), after a remap" :
                 "t = $(round(t; digits = 2))"
-        push!(out, RemapStage(_box_markers(mk, Lx), label))
+        out[i] = RemapStage(_box_markers(mk, Lx), label)
     end
     out
 end

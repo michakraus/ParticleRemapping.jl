@@ -68,9 +68,6 @@ package), it gives **27 passes, 2 failures and 1 error** of 30 reached assertion
   ([`implicit_step_jacobian`](@ref)). The variational defect drops to ``6.4 \cdot 10^{-16}`` and
   the closed-loop identity holds to ``3.6 \cdot 10^{-15}`` relative; fourth-order differences stay
   as a secondary check against their ``10^{-8}`` round-off bound.
-- A self pair ``a = b`` of [`PairwiseSplineHamiltonian`](@ref) has constant relative position
-  ``0``; because SimpleSplines 0.4 returns `NaN` partials for dual numbers at knot ``0`` of a
-  periodic basis, the package evaluates self pairs at plain `0`.
 
 ## Dual-relaxation audit: numbers of the note and of the research log
 

@@ -187,6 +187,41 @@ H = mean_field_hamiltonian(ex.h, ex.φ)
         @inferred particle_implicit_midpoint(Ψ_inf, ex.Z0[1], ex.τ)
         @inferred particle_symplectic_euler(Ψ_inf, ex.Z0[1], ex.τ)
 
+        # Parameter AD and mixed-precision promotion through the Hamiltonian return type
+        ad_pim = ForwardDiff.derivative(
+            a -> particle_implicit_midpoint(
+                z -> a * (z[1]^2 + z[2]^2), [1.0, 0.0], 0.1; iters = 5)[1],
+            1.0)
+        ad_pse = ForwardDiff.derivative(
+            a -> particle_symplectic_euler(
+                z -> a * (z[1]^2 + z[2]^2), [1.0, 0.0], 0.1; iters = 5)[1],
+            1.0)
+        ad_ens = ForwardDiff.derivative(
+            a -> ensemble_implicit_midpoint(
+                Z -> a * sum(z -> z[1]^2 + z[2]^2, Z), [[1.0, 0.0], [0.0, 1.0]], 0.1;
+                iters = 5)[1][1][1],
+            1.0)
+        ad_mf = ForwardDiff.derivative(
+            a -> mean_field_single_hamiltonian(
+                (ζ, Λ) -> a * (ζ[1]^2 + Λ[1]), ζ -> [ζ[1]^2], [[1.0, 0.0]])([0.5, 0.2]),
+            1.0)
+        @test isapprox(ad_pim, -0.0392; rtol = 8 * eps(Float64))
+        @test isapprox(ad_pse, -0.08; rtol = 8 * eps(Float64))
+        @test isapprox(ad_ens, ad_pim; rtol = 8 * eps(Float64))
+        @test isapprox(ad_mf, 1.5; rtol = 8 * eps(Float64))
+        φ32(ζ) = Float32[sin(ζ[1]) * ζ[2], cos(ζ[1]) + 0.3f0 * ζ[2] ^ 2]
+        Z32 = [Float32[0.5, 0.5], Float32[-0.2, 0.3]]
+        Ψ32 = mean_field_single_hamiltonian(ex.h, φ32, Z32)
+        Λ32 = sum(φ32, Z32) / length(Z32)
+        G32 = sum(ζ -> ForwardDiff.gradient(L -> ex.h(ζ, L), Λ32), Z32)
+        ref32 = ex.h(Float32[0.5, 0.5], Λ32) +
+                dot(G32, φ32(Float32[0.5, 0.5])) / length(Z32)
+        @test isapprox(Ψ32(Float32[0.5, 0.5]), ref32; rtol = 8 * eps(Float64))
+        @test eltype(particle_implicit_midpoint(
+            z -> 0.5 * (z[1]^2 + z[2]^2), Float32[1.0, 0.0], 0.1f0; iters = 5)) === Float64
+        @test eltype(particle_symplectic_euler(
+            z -> 0.5 * (z[1]^2 + z[2]^2), Float32[1.0, 0.0], 0.1f0; iters = 5)) === Float64
+
         data = mean_field_step_example(ex)
         sgrid = range(0, 1; length = 11)
         fr = @inferred mean_field_step_frames(ex; s = sgrid, hold = 2)
