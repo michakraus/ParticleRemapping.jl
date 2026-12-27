@@ -648,9 +648,11 @@ end
         @test !occursin("A dynamical test", lim_txt)
     end
 
-    @testset "Verification ledger, K9/K41/K42, and solver benchmark notes" begin
-        for kcode in ("K9", "K41", "K42")
+    @testset "Verification ledger, #66/#67 (K9/K41), and solver benchmark notes" begin
+        @test !occursin("KNOWN_ISSUES.md", ver_txt)
+        for (kcode, gh) in (("K9", "#66"), ("K41", "#67"))
             @test occursin(Regex("\\b$kcode\\b"), ver_txt)
+            @test occursin(gh, ver_txt)
         end
         @test occursin("@ref verification-known-issues", ver_txt)
         @test occursin(":kkt", ver_txt)

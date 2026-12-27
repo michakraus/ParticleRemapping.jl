@@ -120,23 +120,20 @@ interactive set-up that produced them was not recorded.
 
 ## Tracked known issues
 
-All tracked issues concerning `ParticleRemapping.Redistribution` are consolidated in
-[Known issues](@ref verification-known-issues) (keeping bare issue codes out of the tutorial
+Active issues concerning `ParticleRemapping.Redistribution` are tracked on
+[GitHub Issues](https://github.com/michakraus/ParticleRemapping.jl/issues) (see
+[Known issues](@ref verification-known-issues), keeping bare issue codes out of the tutorial
 chapters):
 
-| ID | Topic |
-|:--|:--|
-| `K1` | Upstream SimpleSplines 0.4 `NaN` derivative for dual numbers at knot ``x = 0`` of a periodic basis; `PairwiseSplineHamiltonian` evaluates self pairs at plain `0`. |
-| `K2` | Unscaled pairwise relaxation step (`relax_step = 0.006`) ejects targets outside ``\Omega_v`` at larger ``N`` (e.g., 900 markers), causing `kkt_spline_projection` to throw. |
-| `K3` | `remap(::SplineRedistribution, ·)` returns without throwing when forward Newton fails to reach the targets (e.g., 244-marker hole-filling case); only `info.target_error` and `info.residual` expose it. |
-| `K4` | The 16-marker verification set-up has midpoint contraction number ``2.266 > 1`` and single-step symplectic Euler caustic ``1.391 > 1``; two substeps restore contraction for symplectic Euler. |
-| `K36` | On `wave_case(; N = 16, T = 25)` at seed 0 on ``V = 3``, `SplineRedistribution` passes on Julia 1.13.4 (`0` outside) and leaves markers outside the box on Julia 1.14.0-beta1 due to round-off sensitivity. |
-| `K67` | `cotangent_lift_modes` evaluates `q[a] - q[b]`, `sin`/`cos`, and `p[a] - p[b]` in input element types before multiplying by `inv_n::T`, losing precision on mixed-precision inputs or wrapping extreme signed integers. |
-| `K68` | `cotangent_lift_modes` lacks power-of-two scaling for extreme `p` near `floatmax(T)`, subnormal `p`, and huge `q`. |
-| `K69` | `cotangent_lift_modes` does not guard non-finite `q`/`p` at entry and iterates over self-pairs `a == b` (`Inf - Inf = NaN`). |
-| `K70` | `variational_closed_loop` returns `Union{Nothing, Tuple{Any, Any}}` for `jacobians` from a runtime `Bool` keyword, so `@inferred` fails. |
-| `K71` | `test/redistribution/method.jl` builds its multi-dimensional rejection fixture with unseeded `rand(2, 4)`. |
-| `K72` | `test/redistribution/closedloop.jl` checks mixed `Float32`/`Float64` precision in `(Float32.(q), p)` order only, not `(q, Float32.(p))`. |
+| Issue | Legacy ID | Topic |
+|:--|:--|:--|
+| [#68](https://github.com/michakraus/ParticleRemapping.jl/issues/68) | `K2` | Unscaled pairwise relaxation step (`relax_step = 0.006`) ejects targets outside ``\Omega_v`` at larger ``N`` (e.g., 900 markers), causing `kkt_spline_projection` to throw. |
+| [#69](https://github.com/michakraus/ParticleRemapping.jl/issues/69) | `K3` | `remap(::SplineRedistribution, ·)` returns without throwing when forward Newton fails to reach the targets (e.g., 244-marker hole-filling case); only `info.target_error` and `info.residual` expose it. |
+| [#70](https://github.com/michakraus/ParticleRemapping.jl/issues/70) | `K4` | The 16-marker verification set-up has midpoint contraction number ``2.266 > 1`` and single-step symplectic Euler caustic ``1.391 > 1``; two substeps restore contraction for symplectic Euler. |
+| [#71](https://github.com/michakraus/ParticleRemapping.jl/issues/71) | `K36` | On `wave_case(; N = 16, T = 25)` at seed 0 on ``V = 3``, `SplineRedistribution` passes on Julia 1.13.4 (`0` outside) and leaves markers outside the box on Julia 1.14.0-beta1 due to round-off sensitivity. |
+| [#72](https://github.com/michakraus/ParticleRemapping.jl/issues/72) | `K68` | `cotangent_lift_modes` lacks power-of-two scaling for extreme `p` near `floatmax(T)`, subnormal `p`, and huge `q`. |
+| [#73](https://github.com/michakraus/ParticleRemapping.jl/issues/73) | `K69` | `cotangent_lift_modes` does not guard non-finite `q`/`p` at entry and iterates over self-pairs `a == b` (`Inf - Inf = NaN`). |
+| [#74](https://github.com/michakraus/ParticleRemapping.jl/issues/74) | `K70` | `variational_closed_loop` returns `Union{Nothing, Tuple{Any, Any}}` for `jacobians` from a runtime `Bool` keyword, so `@inferred` fails. |
 
 ## The test files
 
@@ -157,5 +154,5 @@ chapters):
 | Script | What it does |
 |:--|:--|
 | `scripts/redistribution/verify_symplectic_redistribution.jl` | runs R1–R5 for both relaxations, prints every number of the table above next to the quoted value, and checks the statements and the controls (71 assertions) |
-| `scripts/redistribution/failure_cases.jl` | prints the numbers of the [verification set-up](@ref rd-setup), of [hole filling](@ref rd-holes) and of the [limitations](@ref rd-limitations-page): the standard example with both schemes and substeps, the 900-marker relaxation (`K2`), the 244-marker hole-filling case (`K3`, 44 s) and the basis sizes for ``d = 1, 2, 3`` |
+| `scripts/redistribution/failure_cases.jl` | prints the numbers of the [verification set-up](@ref rd-setup), of [hole filling](@ref rd-holes) and of the [limitations](@ref rd-limitations-page): the standard example with both schemes and substeps, the 900-marker relaxation (`#68`, legacy `K2`), the 244-marker hole-filling case (`#69`, legacy `K3`, 44 s) and the basis sizes for ``d = 1, 2, 3`` |
 | `scripts/redistribution/make_figures.jl` | writes to `results/redistribution/` the standard pictures `redistribution-remap.pdf` (S1), `redistribution-stages.pdf` (S2) and `redistribution-stages.mp4` (A1), and `redistribution-fold.pdf`, `redistribution-projections.pdf`, `redistribution-relaxation.pdf`, `redistribution-relaxation.mp4`, `redistribution-relaxation-900.pdf`, `redistribution-newton.pdf` and `redistribution-closed-loop.pdf` |

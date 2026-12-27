@@ -599,9 +599,15 @@ end
         @test occursin("x_h = \\pi", recon_sec)
         @test occursin("x_h = \\pi/2", recon_sec)
         @test occursin("@ref verification-known-issues", verif_txt)
-        for kid in ("K10", "K11", "K12", "K16", "K17", "K18", "K19", "K21",
-            "K39", "K40", "K44", "K45")
-            @test occursin(kid, verif_txt)
+        @test !occursin("KNOWN_ISSUES.md", verif_txt)
+        for (kid, gh) in (
+            ("K10", "#75"), ("K11", "#76"), ("K12", "#77"), ("K16", "#78"),
+            ("K17", "#65"), ("K18", "#79"), ("K19", "#80"), ("K21", "#81"),
+            ("K39", "#82"), ("K40", "#83"), ("K53", "#84"), ("K58", "#85"),
+            ("K60", "#86")
+        )
+            @test occursin(Regex("\\b$kid\\b"), verif_txt)
+            @test occursin(gh, verif_txt)
         end
         @test occursin(r"10\^\{-13\}", verif_txt)
         @test occursin(r"rounding\s+boundary"i, verif_txt)

@@ -8,7 +8,6 @@ const NS = NotesSyncScript
 const REPO_ROOT = normpath(joinpath(@__DIR__, "..", ".."))
 const DOCS_DIR = joinpath(REPO_ROOT, "docs", "src")
 const REFS_BIB = joinpath(DOCS_DIR, "refs.bib")
-const KNOWN_ISSUES_MD = joinpath(REPO_ROOT, "KNOWN_ISSUES.md")
 const VERIF_KNOWN_ISSUES_MD = joinpath(DOCS_DIR, "verification", "known_issues.md")
 const MAKE_JL = joinpath(REPO_ROOT, "docs", "make.jl")
 
@@ -164,17 +163,6 @@ const VERIFIED_NEW_RECORDS = (
     )
 )
 
-const KNOWN_ISSUE_SECTIONS = (
-    "Upstream",
-    "Remapping",
-    "Redistribution",
-    "Projection",
-    "SlicedRedistribution",
-    "Common",
-    "Standard test set",
-    "Manual"
-)
-
 function write_text(path, content; crlf = false)
     mkpath(dirname(path))
     data = crlf ? replace(replace(content, "\r\n" => "\n"), "\n" => "\r\n") : content
@@ -241,46 +229,13 @@ function make_sync_fixture(root;
     """
     write_text(joinpath(docs_dir, "index.md"), index_md; crlf)
 
-    known_root = """
-    # Known issues
-
-    ## Upstream
-
-    ### K1 · Example upstream issue
-
-    - **location:** `src/a.jl:1`
-    - **problem:** Example.
-    - **evidence:** Example.
-    - **kind:** upstream
-    - **found:** 2026-11-20
-
-    ## Redistribution
-
-    ### K36 · Example redistribution issue
-
-    - **location:** `src/b.jl:2`
-    - **problem:** Example.
-    - **evidence:** Example.
-    - **kind:** defect
-    - **found:** 2026-11-29
-    """
-    write_text(joinpath(root, "KNOWN_ISSUES.md"), known_root; crlf)
-
     known_doc = something(known_issues_doc_override,
         """
         # [Known issues](@id verification-known-issues)
 
-        ## Upstream
-
-        | ID | Location | Kind | Summary |
-        |:--|:--|:--|:--|
-        | `K1` | `src/a.jl:1` | `upstream` | Example upstream issue. |
-
-        ## Redistribution
-
-        | ID | Location | Kind | Summary |
-        |:--|:--|:--|:--|
-        | `K36` | `src/b.jl:2` | `defect` | Example redistribution issue. |
+        Known defects and follow-up items are tracked on
+        [GitHub Issues](https://github.com/michakraus/ParticleRemapping.jl/issues)
+        (historical entries carry `migrated-from-known-issues`).
         """)
     write_text(joinpath(docs_dir, "verification", "known_issues.md"), known_doc; crlf)
 
@@ -373,26 +328,16 @@ end
     end
 end
 
-@testset "docs/src/verification/known_issues.md parity and docs/make.jl wiring" begin
+@testset "docs/src/verification/known_issues.md and docs/make.jl wiring" begin
     @test isfile(VERIF_KNOWN_ISSUES_MD)
-    known_root = replace(read(KNOWN_ISSUES_MD, String), "\r\n" => "\n")
     known_doc = replace(read(VERIF_KNOWN_ISSUES_MD, String), "\r\n" => "\n")
 
     @test occursin("# [Known issues](@id verification-known-issues)", known_doc)
+    @test occursin("https://github.com/michakraus/ParticleRemapping.jl/issues", known_doc)
+    @test occursin("migrated-from-known-issues", known_doc)
+    @test !occursin("KNOWN_ISSUES.md", known_doc)
     @test !occursin("~/", known_doc)
     @test !occursin("/Users/", known_doc)
-
-    doc_headings = [String(m[1]) for m in eachmatch(r"^##\s+(.+?)\s*$"m, known_doc)]
-    @test doc_headings == collect(KNOWN_ISSUE_SECTIONS)
-
-    root_ids = NS.extract_known_issue_root_ids(known_root)
-    doc_declared, doc_dups, doc_all = NS.extract_known_issue_doc_ids(known_doc)
-    @test isempty(doc_dups)
-    @test length(root_ids) >= 59
-    @test doc_declared == root_ids
-    @test issubset(doc_all, root_ids)
-    @test "K36" in root_ids && "K36" in doc_declared
-    @test !("K35" in root_ids) && !("K35" in doc_all)
 
     make_text = replace(read(MAKE_JL, String), "\r\n" => "\n")
     @test occursin("\"Known issues\" => \"verification/known_issues.md\"", make_text)
@@ -462,6 +407,17 @@ end
           ["Low:1958"]
     @test NS.extract_docs_citations("```\n[Ghost:2099](@cite)\n```\n[Low:1958](@cite)\n") ==
           ["Low:1958"]
+    # Inline triple-backtick code span at line start is not a fenced code block opening
+    @test NS.strip_fenced_code("```foo```\n[Bogus:2099](@cite)\n") ==
+          "```foo```\n[Bogus:2099](@cite)\n"
+    @test NS.extract_docs_citations("```foo```\n[Bogus:2099](@cite)\n") == ["Bogus:2099"]
+    @test NS.extract_docs_citations("```[Ghost:2099](@cite)```\n[Low:1958](@cite)\n") ==
+          ["Low:1958"]
+    # DocumenterCitations style-override syntax `@cite%style%`
+    @test NS.extract_docs_citations("See [Low:1958](@cite%numeric%).") == ["Low:1958"]
+    @test NS.extract_docs_citations(
+        "See [Low paper](@cite%numeric% Low:1958) and [Moser:1965](@Citet*%authoryear%).") ==
+          ["Low:1958", "Moser:1965"]
 
     # LaTeX citations: capitalized, citeyearpar, and % comments vs escaped \%
     @test NS.extract_tex_citations("\\Citet{Low:1958}, \\Citep*[p. 2]{Moser:1965}, \\citeyearpar{Faghihi:2020}") ==
@@ -802,61 +758,44 @@ end
         @test r_bnum.status == 1
         @test any(m -> occursin("2.88", m), r_bnum.mismatches)
 
-        # 17. Missing K-ID in docs/src/verification/known_issues.md
-        f_missk = make_sync_fixture(joinpath(tmp, "missing_k");
+        # 17. Missing anchor in docs/src/verification/known_issues.md
+        f_noanchor = make_sync_fixture(joinpath(tmp, "missing_anchor");
+            known_issues_doc_override = """
+            # Known issues
+
+            Tracked on [GitHub Issues](https://github.com/michakraus/ParticleRemapping.jl/issues).
+            """)
+        r_noanchor = NS.run_sync_checks([
+            "--docs-dir=$(f_noanchor.docs_dir)",
+            "--scripts-dir=$(f_noanchor.scripts_dir)",
+            "--docs-only"
+        ])
+        @test r_noanchor.status == 1
+        @test any(m -> occursin("verification-known-issues", m), r_noanchor.mismatches)
+
+        # 18. Missing GitHub Issues link or retired KNOWN_ISSUES.md citation in known_issues.md
+        f_staleki = make_sync_fixture(joinpath(tmp, "stale_known_issues");
             known_issues_doc_override = """
             # [Known issues](@id verification-known-issues)
 
-            ## Upstream
-
-            | ID | Location | Kind | Summary |
-            |:--|:--|:--|:--|
-            | `K1` | `src/a.jl:1` | `upstream` | Example upstream issue. |
+            Tracked in `KNOWN_ISSUES.md`.
             """)
-        r_missk = NS.run_sync_checks([
-            "--docs-dir=$(f_missk.docs_dir)",
-            "--scripts-dir=$(f_missk.scripts_dir)",
+        r_staleki = NS.run_sync_checks([
+            "--docs-dir=$(f_staleki.docs_dir)",
+            "--scripts-dir=$(f_staleki.scripts_dir)",
             "--docs-only"
         ])
-        @test r_missk.status == 1
-        @test any(m -> occursin("K36", m), r_missk.mismatches)
-
-        # 18. Closed/unlisted K-ID (K35) in known_issues.md
-        f_extrak = make_sync_fixture(joinpath(tmp, "extra_k");
-            known_issues_doc_override = """
-            # [Known issues](@id verification-known-issues)
-
-            ## Upstream
-
-            | ID | Location | Kind | Summary |
-            |:--|:--|:--|:--|
-            | `K1` | `src/a.jl:1` | `upstream` | Example upstream issue (see K35). |
-
-            ## Redistribution
-
-            | ID | Location | Kind | Summary |
-            |:--|:--|:--|:--|
-            | `K36` | `src/b.jl:2` | `defect` | Example redistribution issue. |
-            """)
-        r_extrak = NS.run_sync_checks([
-            "--docs-dir=$(f_extrak.docs_dir)",
-            "--scripts-dir=$(f_extrak.scripts_dir)",
-            "--docs-only"
-        ])
-        @test r_extrak.status == 1
-        @test any(m -> occursin("K35", m), r_extrak.mismatches)
+        @test r_staleki.status == 1
+        @test any(m -> occursin("GitHub Issues", m), r_staleki.mismatches)
+        @test any(m -> occursin("KNOWN_ISSUES.md", m), r_staleki.mismatches)
 
         # 18b. Local filesystem path in known_issues.md
         f_localpath = make_sync_fixture(joinpath(tmp, "local_path");
             known_issues_doc_override = """
             # [Known issues](@id verification-known-issues)
 
-            See ~/Research/local/path.
-
-            | ID | Location | Kind | Summary |
-            |:--|:--|:--|:--|
-            | `K1` | `src/a.jl:1` | `upstream` | Example. |
-            | `K36` | `src/b.jl:2` | `defect` | Example. |
+            See ~/Research/local/path and
+            [GitHub Issues](https://github.com/michakraus/ParticleRemapping.jl/issues).
             """)
         r_localpath = NS.run_sync_checks([
             "--docs-dir=$(f_localpath.docs_dir)",

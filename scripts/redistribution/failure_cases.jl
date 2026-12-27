@@ -1,10 +1,10 @@
 # Where the spline-projection redistribution works and where it fails: the numbers of the
-# experiments page, of the limitations page and of KNOWN_ISSUES.md K2 and K3, and the basis sizes
-# of the section on higher dimensions.
+# experiments page, of the limitations page and of GitHub issues #68 (legacy K2) and #69 (legacy
+# K3), and the basis sizes of the section on higher dimensions.
 #
 #     julia --startup-file=no --project=scripts scripts/redistribution/failure_cases.jl
 #
-# Runs about a minute; the hole-filling case (K3) takes most of it.
+# Runs about a minute; the hole-filling case (#69, legacy K3) takes most of it.
 
 using ParticleRemapping
 using LinearAlgebra
@@ -41,7 +41,7 @@ for (name, method) in (
 end
 flush(stdout)
 
-# 2. K2: 900 markers with the default relaxation step.
+# 2. #68 (legacy K2): 900 markers with the default relaxation step.
 rng = MersenneTwister(1)
 N2 = 900
 x2 = 2π .* rand(rng, N2)
@@ -50,7 +50,7 @@ mk2 = Markers(x2, v2, fill(1 / N2, N2); m = 1.0)
 d = SplineRedistribution()
 rel = declustering_relaxation(x2, v2; Lx = d.Lx, σx = d.σx, σv = d.σv, step = d.relax_step,
     iterations = d.relax_iterations, v_wall = d.v_wall, k_wall = d.k_wall)
-@printf("\n2. K2: %d markers, default relaxation (step %.3f, %d steps)\n", N2,
+@printf("\n2. #68 (K2): %d markers, default relaxation (step %.3f, %d steps)\n", N2,
     d.relax_step, d.relax_iterations)
 @printf("   max |v| before %.2f, max |v̄| after %.2f (Vmax = %.1f), largest displacement %.2f\n",
     maximum(abs, v2), maximum(abs, rel.v), d.Vmax,
@@ -65,12 +65,13 @@ end
 println("   remap: ", message)
 flush(stdout)
 
-# 3. K3: the 244 markers of the hole-filling problem, relaxation step scaled by 16/256.
+# 3. #69 (legacy K3): the 244 markers of the hole-filling problem, relaxation step scaled by 16/256.
 prob = hole_filling_problem(; nL = 16, hole_a = 0.9, hole_b = 0.8)
 m3 = SplineRedistribution(; Vmax = 4.0, relax_step = 0.006 * 16 / 256)
 t3 = @elapsed r3 = remap(m3, prob.markers)
 rep3 = conservation_report(prob.markers, r3.markers)
-@printf("\n3. K3: hole-filling problem, N = %d, relax_step = %.6f (%.0f s)\n", prob.N,
+@printf("\n3. #69 (K3): hole-filling problem, N = %d, relax_step = %.6f (%.0f s)\n",
+    prob.N,
     m3.relax_step, t3)
 @printf("   target error %.3g, contraction number %.3g, Newton residual %.3g\n",
     r3.info.target_error, only(r3.info.contraction), only(r3.info.residual))

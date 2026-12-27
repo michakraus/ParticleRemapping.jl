@@ -26,7 +26,6 @@ const BACKGROUND_MD = joinpath(CLOSING_DOCS, "background.md")
 const MAKE_JL = joinpath(CLOSING_REPO, "docs", "make.jl")
 const RUNTESTS_JL = joinpath(CLOSING_REPO, "test", "runtests.jl")
 const REFS_BIB = joinpath(CLOSING_DOCS, "refs.bib")
-const KNOWN_ISSUES_ROOT = joinpath(CLOSING_REPO, "KNOWN_ISSUES.md")
 const KNOWN_ISSUES_DOC = joinpath(CLOSING_DOCS, "verification", "known_issues.md")
 const PLONG_SUMMARY_CSV = joinpath(
     CLOSING_DOCS, "assets", "standard", "P_long", "summary.csv")
@@ -320,7 +319,6 @@ end
     diagnostics_txt = read_lf(DIAGNOSTICS_MD)
     figures_txt = read_lf(FIGURES_MD)
     make_txt = read_lf(MAKE_JL)
-    known_root = read_lf(KNOWN_ISSUES_ROOT)
     known_doc = read_lf(KNOWN_ISSUES_DOC)
     plong = read_summary_csv(PLONG_SUMMARY_CSV)
     w144 = read_summary_csv(W144_SUMMARY_CSV)
@@ -1055,16 +1053,13 @@ end
         @test first(verif_idx) < first(ki_idx) < first(lib_idx)
     end
 
-    @testset "KNOWN_ISSUES.md and docs/src/verification/known_issues.md invariants for K52 and K55" begin
-        # K52 is absent from both files
-        @test !occursin(r"^### K52 · "m, known_root)
-        @test !occursin(r"\bK52\b", known_doc)
-
-        # K55 points to docs/src/background.md:165-166 in both files, matching background.md
-        @test occursin("`docs/src/background.md:165-166`", known_root)
-        @test !occursin("`docs/src/background.md:98`", known_root)
-        @test occursin("`docs/src/background.md:165-166`", known_doc)
-        @test !occursin("`docs/src/background.md:98`", known_doc)
+    @testset "docs/src/verification/known_issues.md points to GitHub Issues and background.md anchor holds" begin
+        @test occursin("# [Known issues](@id verification-known-issues)", known_doc)
+        @test occursin("https://github.com/michakraus/ParticleRemapping.jl/issues", known_doc)
+        @test occursin("migrated-from-known-issues", known_doc)
+        @test !occursin("KNOWN_ISSUES.md", known_doc)
+        @test !occursin("~/", known_doc)
+        @test !occursin("/Users/", known_doc)
         bg_lines = split(read_lf(BACKGROUND_MD), '\n')
         @test startswith(bg_lines[165], "empty_cells(x, v) =")
     end

@@ -615,8 +615,13 @@ end
 
         # Consolidated K-issue pointers with link to verification-known-issues
         @test occursin("@ref verification-known-issues", verif_txt)
-        for kid in ("K1", "K2", "K3", "K4", "K36", "K67", "K68", "K69", "K70", "K71", "K72")
+        @test !occursin("KNOWN_ISSUES.md", verif_txt)
+        for (kid, gh) in (
+            ("K2", "#68"), ("K3", "#69"), ("K4", "#70"), ("K36", "#71"),
+            ("K68", "#72"), ("K69", "#73"), ("K70", "#74")
+        )
             @test occursin(Regex("\\b$kid\\b"), verif_txt)
+            @test occursin(gh, verif_txt)
         end
     end
 

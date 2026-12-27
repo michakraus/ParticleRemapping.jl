@@ -81,17 +81,17 @@ automatically by `test/standard/results.jl` and `scripts/check_notes_sync.jl`):
 ## Documentation and notes-sync verification
 
 Seven fast `core` test files under `test/verification/` and one standalone consistency script guard
-the tutorial prose, mathematics, cross-references, citations, and known-issues parity:
+the tutorial prose, mathematics, cross-references, citations, and the known-issues page:
 
 - **`scripts/check_notes_sync.jl`** (`--docs-only`, `--docs-dir`, `--notes-dir`, `--scripts-dir`,
   `--note`): stdlib-only checker verifying `docs/src/refs.bib` integrity and all `@cite`/`\cite*`
   keys, `\includegraphics` PDFs against `scripts/<construction>/make_figures.jl`, `\label`/`\eqref`/
   `\ref` and `(@id ...)` uniqueness, committed benchmark dates and `% sync-check:` numbers, and
-  1-to-1 ID parity between `KNOWN_ISSUES.md` and `docs/src/verification/known_issues.md`.
-- **`test/verification/notes_sync.jl`**: verifies all 30 entries of `docs/src/refs.bib` against
-  their authoritative metadata records, `KNOWN_ISSUES.md` ↔ `docs/src/verification/known_issues.md`
-  parity, `docs/make.jl` wiring, and `scripts/check_notes_sync.jl` across `--docs-only` and
-  synthetic drift fixtures (LF and CRLF).
+  `docs/src/verification/known_issues.md` wiring (anchor, GitHub Issues link, and no local paths).
+- **`test/verification/notes_sync.jl`**: verifies all 32 entries of `docs/src/refs.bib` against
+  their authoritative metadata records, `docs/src/verification/known_issues.md` and `docs/make.jl`
+  wiring, and `scripts/check_notes_sync.jl` across `--docs-only` and synthetic drift fixtures (LF
+  and CRLF).
 - **`test/verification/foundations_docs.jl`**: checks `index.md`, `background.md`, `symplectic.md`,
   and `obstructions.md` (structural taxonomy, practitioner decision guide, Vlasov–Poisson and
   exterior-calculus derivations, worked examples verified against live Julia calls, exercises,
@@ -105,8 +105,8 @@ the tutorial prose, mathematics, cross-references, citations, and known-issues p
 - **`test/verification/sliced_docs.jl`**: checks all 9 tutorial pages of `docs/src/sliced/` and
   `docs/src/verification/sliced.md`.
 - **`test/verification/closing_docs.jl`**: checks `standard.md`, `basic.md`, `comparison.md`,
-  `verification.md`, `figures.md`, `docs/make.jl`, `KNOWN_ISSUES.md`, and
-  `docs/src/verification/known_issues.md` — including live CSV verification of all 17 rows of
+  `verification.md`, `figures.md`, `docs/make.jl`, and `docs/src/verification/known_issues.md` —
+  including live CSV verification of all 17 rows of
   `docs/src/assets/standard/P_long/summary.csv`, the Maxwellian fold-shift derivation, exact
   `test/runtests.jl` group counts, the Schur–KKT scale factor, figure inventory completeness, whole-document
   Markdown AST hygiene, `@ref`/`@cite` resolution, and zero bare `K`-codes or ranking words.

@@ -41,7 +41,7 @@ const SADDLE = ("1.81", "0.47", "0.927", "4.2e-3", "1.84", "0.47", "0.008")
 # end on. The fit of the kicks and drifts from θ = 0 at x_h = π reaches the mirror-symmetric
 # saddle. It leaves the saddle and ends on `quoted`, or it ends on the saddle with
 # `SUCCESS, stationary`, and on a Julia with a prerelease tag also with `LINESEARCH_FAILED`, at
-# the numbers `SADDLE` (KNOWN_ISSUES.md, K17).
+# the numbers `SADDLE` (GitHub issue #65; legacy K17).
 function accepted_codes(hole_x, v, quoted; version = VERSION)
     hole_x ≈ π && v === :weight_dependent || return (quoted,)
     isempty(version.prerelease) ? (quoted, "SUCCESS, stationary") :

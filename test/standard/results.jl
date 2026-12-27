@@ -892,10 +892,14 @@ end
     prose_lines = filter(l -> !startswith(l, "|") && !startswith(l, "#"), split(tb_lf, '\n'))
     tb_prose = join(prose_lines, "\n")
     tb_flat = squash(tb_prose)
+    box_regex(V) = Regex("V\\s*=\\s*" * replace(fmtnum(V), "." => "\\.") *
+                         "(?![\\d]|\\.\\d)")
+    @test occursin(box_regex(4.0), "On V = 4.")
+    @test occursin(box_regex(2.5), "On V = 2.5.")
+    @test !occursin(box_regex(4.0), "On V = 4.5")
+    @test !occursin(box_regex(4.0), "On V = 40")
     for (V, _) in no_tb
-        @test occursin(
-            Regex("V\\s*=\\s*" * replace(fmtnum(V), "." => "\\.") * "(?![\\d.])"),
-            tb_flat)
+        @test occursin(box_regex(V), tb_flat)
     end
     @test occursin(r"no\s+``T_b``|no\s+rung\s+qualifies"i, tb_flat)
     @test occursin(r"0\s*(?:to|–|-)\s*4", tb_flat)
@@ -1123,14 +1127,10 @@ const BASIC_LINKS = ("projection/index.md" => ["basic-projection"],
 end
 
 @testset "the throws of the gauge rezoning name an empty node" begin
-    # the entry of the platform-dependent Schur step is closed, and every entry that a page
-    # cites is an entry of the file
-    known = read(joinpath(@__DIR__, "..", "..", "KNOWN_ISSUES.md"), String)
-    closed = 35
-    @test !occursin(Regex("^### K$closed · ", "m"), known)
-    entries = Set(m[1] for m in eachmatch(r"^### (K\d+) · "m, known))
+    # none of the benchmark pages cite bare legacy K-codes or the retired KNOWN_ISSUES.md file
     for page in PAGES
-        @test all(m -> m[1] in entries, eachmatch(r"\b(K\d+)\b", TEXT[page]))
+        @test !occursin(r"\bK\d+\b", TEXT[page])
+        @test !occursin("KNOWN_ISSUES.md", TEXT[page])
     end
     # the size at which the failure map of W gives the gauge rezoning the class `throws`, and
     # both pages name the size and the empty node
@@ -1153,17 +1153,18 @@ end
 end
 
 @testset "the spline row at 16 markers that depends on the Julia version is marked" begin
-    # the sizes 16 and 144 section on the redistribution page references K36 directly or via
-    # the verification / known-issues appendix, and K36 is documented in both ledgers
+    # the sizes 16 and 144 section on the redistribution page links to the verification page
+    # and the known-issues page, and the redistribution verification ledger records K36 (#71)
     sz_sec = extract_section(TEXT[RD], SZ)
     @test sz_sec !== nothing
     sz_flat = squash(sz_sec)
-    @test occursin("(`KNOWN_ISSUES.md`, K36)", sz_flat) ||
-          occursin(r"@ref\s+(?:verification-known-issues|rd-verification)\b", sz_flat)
-    known = read(joinpath(@__DIR__, "..", "..", "KNOWN_ISSUES.md"), String)
-    @test occursin(r"^### K36 · "m, known)
+    @test occursin(r"@ref\s+(?:verification-known-issues|rd-verification)\b", sz_flat)
+    rd_verif = read(joinpath(DOCS, "verification", "redistribution.md"), String)
+    @test occursin(r"\bK36\b", rd_verif)
+    @test occursin("#71", rd_verif)
     known_doc = read(joinpath(DOCS, "verification", "known_issues.md"), String)
-    @test occursin(r"^(?:###\s+K36\b|\|\s*`?K36`?\s*\|)"m, known_doc)
+    @test occursin("https://github.com/michakraus/ParticleRemapping.jl/issues", known_doc)
+    @test !occursin("KNOWN_ISSUES.md", known_doc)
 end
 
 const INTEGER_MEASURES = (:outside, :empty_after, :window_empty_after)

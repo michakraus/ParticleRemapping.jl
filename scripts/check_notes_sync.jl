@@ -1,5 +1,5 @@
 # Consistency checker between ParticleRemapping documentation (`docs/src/`), figure scripts
-# (`scripts/<slug>/make_figures.jl`), `KNOWN_ISSUES.md`, and the four standalone LaTeX notes.
+# (`scripts/<slug>/make_figures.jl`), and the four standalone LaTeX notes.
 #
 # Usage:
 #   julia --startup-file=no scripts/check_notes_sync.jl --docs-only [--docs-dir=DIR] [--scripts-dir=DIR] [--note=SLUG]
@@ -280,11 +280,14 @@ function strip_fenced_code(md_text::AbstractString)
     for line in split(normalize_lf(md_text), '\n')
         s = lstrip(line)
         if fence_char === nothing
-            m = match(r"^(`{3,}|~{3,})", s)
+            m = match(r"^(`{3,}|~{3,})(.*)$", s)
             if m !== nothing
-                fence_char = s[firstindex(s)]
-                fence_len = length(m[1])
-                continue
+                cand_char = s[firstindex(s)]
+                if cand_char != '`' || !occursin('`', m[2])
+                    fence_char = cand_char
+                    fence_len = length(m[1])
+                    continue
+                end
             end
             push!(out, line)
         else
@@ -353,7 +356,7 @@ end
 function extract_docs_citations(md_text::AbstractString)
     body = strip_inline_code(strip_fenced_code(md_text))
     cited = String[]
-    pat = r"\[([^\[\]]+)\]\(\s*@[cC]ite(?:t|p|alt|alp|num)?\*?(?:\s+([^)\s][^)]*))?\s*\)"
+    pat = r"\[([^\[\]]+)\]\(\s*@[cC]ite(?:t|p|alt|alp|num)?\*?(?:%[^%\s]+%)?(?:\s+([^)\s][^)]*))?\s*\)"
     for m in eachmatch(pat, body)
         keys_raw = (m[2] !== nothing && !isempty(strip(m[2]))) ? m[2] : m[1]
         key_part = first(split(keys_raw, ';'))
@@ -575,7 +578,7 @@ function extract_docs_anchors(md_text::AbstractString)
 end
 
 # ---------------------------------------------------------------------------
-# 4. Benchmark CSV dates/numbers and Known Issues parity
+# 4. Benchmark CSV dates/numbers
 # ---------------------------------------------------------------------------
 
 function _csv_fields(line::AbstractString)
@@ -825,29 +828,6 @@ function check_tex_benchmark_sync(raw_tex::AbstractString, note_name::AbstractSt
     return mismatches
 end
 
-function extract_known_issue_root_ids(known_md_text::AbstractString)
-    text = normalize_lf(known_md_text)
-    return Set(String(m[1]) for m in eachmatch(r"^###\s+(K\d+)\s+·\s+"m, text))
-end
-
-function extract_known_issue_doc_ids(doc_text::AbstractString)
-    text = normalize_lf(doc_text)
-    declared = Set{String}()
-    duplicates = Set{String}()
-    for line in split(text, '\n')
-        m = match(r"^(?:###\s+(K\d+)\b|\|\s*`?(K\d+)`?\s*\|)", line)
-        m === nothing && continue
-        id = String(something(m.captures[1], m.captures[2]))
-        if id in declared
-            push!(duplicates, id)
-        else
-            push!(declared, id)
-        end
-    end
-    all_mentions = Set(String(m[1]) for m in eachmatch(r"\b(K\d+)\b", text))
-    return declared, duplicates, all_mentions
-end
-
 # ---------------------------------------------------------------------------
 # Main runner
 # ---------------------------------------------------------------------------
@@ -936,15 +916,11 @@ function run_sync_checks(args)
         end
     end
 
-    # Check 4c: KNOWN_ISSUES.md <-> docs/src/verification/known_issues.md parity
-    known_root_path = normpath(joinpath(opts.docs_dir, "..", "..", "KNOWN_ISSUES.md"))
+    # Check 4c: docs/src/verification/known_issues.md pointer to GitHub Issues
     known_doc_path = joinpath(opts.docs_dir, "verification", "known_issues.md")
-    if !isfile(known_root_path)
-        push!(mismatches, "KNOWN_ISSUES.md does not exist: $known_root_path")
-    elseif !isfile(known_doc_path)
+    if !isfile(known_doc_path)
         push!(mismatches, "docs/src/verification/known_issues.md does not exist: $known_doc_path")
     else
-        root_ids = extract_known_issue_root_ids(read(known_root_path, String))
         doc_text = normalize_lf(read(known_doc_path, String))
         if !occursin("(@id verification-known-issues)", doc_text)
             push!(mismatches,
@@ -954,22 +930,13 @@ function run_sync_checks(args)
             push!(mismatches,
                 "docs/verification/known_issues.md: contains local filesystem path (~ or /Users/)")
         end
-        doc_declared, doc_dups, doc_all = extract_known_issue_doc_ids(doc_text)
-        for id in sort!(collect(doc_dups))
-            push!(mismatches, "docs/verification/known_issues.md: duplicate entry '$id'")
-        end
-        for id in sort!(collect(setdiff(root_ids, doc_declared)))
+        if !occursin("github.com/michakraus/ParticleRemapping.jl/issues", doc_text)
             push!(mismatches,
-                "docs/verification/known_issues.md: missing active KNOWN_ISSUES.md entry '$id'")
+                "docs/verification/known_issues.md: missing GitHub Issues link")
         end
-        for id in sort!(collect(setdiff(doc_declared, root_ids)))
+        if occursin("KNOWN_ISSUES.md", doc_text)
             push!(mismatches,
-                "docs/verification/known_issues.md: unlisted or closed entry '$id'")
-        end
-        for id in sort!(collect(setdiff(doc_all, root_ids)))
-            id in doc_declared && continue
-            push!(mismatches,
-                "docs/verification/known_issues.md: mentions unlisted or closed ID '$id'")
+                "docs/verification/known_issues.md: cites retired KNOWN_ISSUES.md")
         end
     end
 
