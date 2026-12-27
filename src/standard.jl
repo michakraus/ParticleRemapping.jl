@@ -110,10 +110,11 @@ function electric_wave_density(x::Real, v::Real; variant::Symbol = :represented,
     _check_variant(variant)
     cut = variant === :represented
     function f0(xx, vv)
-        cut && abs(vv) > V0 && return 0.0
-        e = exp(-vv^2 / 1.4)
-        iszero(e) && return 0.0
-        (1.0 + 0.35 * cos(xx)) * (0.40 + vv^2) * e
+        vf = float(vv)
+        cut && abs(vf) > V0 && return 0.0
+        e = exp(-vf^2 / 1.4)
+        iszero(e) && isfinite(xx) && isfinite(vf) && return 0.0
+        (1.0 + 0.35 * cos(xx)) * (0.40 + vf^2) * e
     end
     dx0, dv0 = 2Lx / Nx, 2V0 / Nv
     Z = sum(f0(-Lx + (i - 0.5) * dx0, -V0 + (j - 0.5) * dv0) for i in 1:Nx, j in 1:Nv) *

@@ -64,6 +64,26 @@ end
             @test electric_wave_density(1.0, v_ext; variant, steps) === 0.0
         end
     end
+    for v_int in (4_000_000_000, typemax(Int64), typemin(Int64), Int8(100), Int8(-128),
+        10^10 // 1)
+        for variant in (:represented, :positive), steps in (0, 500)
+
+            @test electric_wave_density(1.0, v_int; variant, steps) === 0.0
+        end
+    end
+    @test electric_wave_density(1.0, Int8(20); steps = 0, variant = :positive) ===
+          electric_wave_density(1.0, 20.0; steps = 0, variant = :positive)
+    for (x_nf, v_nf) in ((NaN, 100.0), (NaN, 1e155), (Inf, 100.0), (Inf, 1e155),
+        (1.0, Inf), (1.0, -Inf), (1.0, NaN))
+        @test isnan(electric_wave_density(x_nf, v_nf; steps = 0, variant = :positive))
+    end
+    @test isnan(electric_wave_density(NaN, 1e155; steps = 500, variant = :positive))
+    for (x_inf, v_inf) in ((Inf, 1e155), (1.0, Inf), (1.0, -Inf))
+        # Base.sin throws DomainError on ±Inf (not a package guard message)
+        # ast-grep-ignore: test-throws-bare-type
+        @test_throws DomainError electric_wave_density(x_inf, v_inf; steps = 500,
+            variant = :positive)
+    end
     wc = wave_case(; N = 16, T = 5.0)
     for v_ext in (1e155, 1e160, 1e300, 3e307, 1e308)
         @test wc.positive(1.0, v_ext) === 0.0
