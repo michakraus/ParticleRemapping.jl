@@ -70,7 +70,7 @@ package), it gives **27 passes, 2 failures and 1 error** of 30 reached assertion
   as a secondary check against their ``10^{-8}`` round-off bound.
 - A self pair ``a = b`` of [`PairwiseSplineHamiltonian`](@ref) has constant relative position
   ``0``; because SimpleSplines 0.4 returns `NaN` partials for dual numbers at knot ``0`` of a
-  periodic basis (`K1`), the package evaluates self pairs at plain `0`.
+  periodic basis, the package evaluates self pairs at plain `0`.
 
 ## Dual-relaxation audit: numbers of the note and of the research log
 
