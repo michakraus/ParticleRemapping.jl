@@ -56,6 +56,19 @@ end
     # the represented density vanishes beyond the lattice, the positive one does not
     @test electric_wave_density(0.0, 3.0; steps = 0) == 0
     @test electric_wave_density(0.0, 3.0; steps = 0, variant = :positive) > 0
+    # extreme finite |v| where v^2 overflows and exp(-v^2 / 1.4) underflows returns 0.0
+    # without NaN or DomainError in the backward characteristic
+    for v_ext in (1e155, -1e155, 1e160, 1e300, 3e307, 1e308, -1e308)
+        for variant in (:represented, :positive), steps in (0, 500)
+
+            @test electric_wave_density(1.0, v_ext; variant, steps) === 0.0
+        end
+    end
+    wc = wave_case(; N = 16, T = 5.0)
+    for v_ext in (1e155, 1e160, 1e300, 3e307, 1e308)
+        @test wc.positive(1.0, v_ext) === 0.0
+        @test wc.represented(1.0, v_ext) === 0.0
+    end
 end
 
 # The distance of the positions `a` and `b` on the circle of length `L`.
