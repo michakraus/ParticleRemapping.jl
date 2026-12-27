@@ -182,7 +182,7 @@ H = mean_field_hamiltonian(ex.h, ex.φ)
 
     @testset "mean_field_step_frames" begin
         # Concrete return types for ensemble and single-particle midpoint steppers
-        Zn_inf, M_inf = @inferred ensemble_implicit_midpoint(H, ex.Z0, ex.τ)
+        _, M_inf = @inferred ensemble_implicit_midpoint(H, ex.Z0, ex.τ)
         Ψ_inf = @inferred mean_field_single_hamiltonian(ex.h, ex.φ, M_inf)
         @inferred particle_implicit_midpoint(Ψ_inf, ex.Z0[1], ex.τ)
         @inferred particle_symplectic_euler(Ψ_inf, ex.Z0[1], ex.τ)
