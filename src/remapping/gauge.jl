@@ -293,8 +293,9 @@ The sparse KKT matrix `[diag(H) Gᵀ; G 0]` of the Newton step of the gauge rezo
 """
 function gauge_kkt_matrix(H::AbstractVector, G::AbstractMatrix)
     nc = size(G, 1)
+    T = promote_type(eltype(H), eltype(G))
     Gs = sparse(G)
-    [spdiagm(0 => H) Gs'; Gs spzeros(eltype(H), nc, nc)]
+    vcat(hcat(spdiagm(0 => H), sparse(Gs')), hcat(Gs, spzeros(T, nc, nc)))
 end
 
 """

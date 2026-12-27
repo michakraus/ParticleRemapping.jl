@@ -391,4 +391,24 @@ end
             r"^DomainError(?s:.)*the total of the target weights must be finite and positive",
             sprint(showerror, e_neg))
     end
+
+    @testset "extreme weight scales avoid intermediate overflow and underflow" begin
+        hp = HatProjection(4, 5)
+        L, V = 2.0, 3.0
+        x = [0.2, 0.6, 1.2, 1.6]
+        v = [0.6, -0.9, 1.2, -1.5]
+        xt, vt = copy(x), copy(v)
+        ratios = [1.0, 2.0, 3.0, 4.0]
+        t_pos = ones(4, 5)
+        for (w_scale, f_scale) in ((1e200, 1e-200), (1e-200, 1e200))
+            w_ext = ratios .* w_scale
+            dens_ext = (xs, vs) -> ratios .* f_scale
+            for target in (nothing, t_pos)
+                tw = projection_target_weights(hp, x, v, w_ext, xt, vt; L, V,
+                    density = dens_ext, target)
+                @test all(isfinite, tw) && all(>(0), tw)
+                @test close8(tw, w_ext)
+            end
+        end
+    end
 end

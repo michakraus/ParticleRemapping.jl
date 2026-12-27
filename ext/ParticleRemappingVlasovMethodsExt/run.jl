@@ -15,16 +15,6 @@ function _check_steps(steps::Integer)
     steps >= 1 || throw(ArgumentError("run_pic needs steps >= 1, got steps = $steps"))
 end
 
-# Half the least-squares slope of log W over the times in `window`, since the field energy grows
-# as e^{2γt}; `nothing` when the history ends before the window does.
-function _growth_rate(t, W, window)
-    t[end] >= window[2] || return nothing
-    sel = findall(s -> window[1] <= s <= window[2], t)
-    τ, y = t[sel], log.(W[sel])
-    d = τ .- sum(τ) / length(τ)
-    sum(d .* (y .- sum(y) / length(y))) / sum(abs2, d) / 2
-end
-
 # One march of `case` over `steps` steps of VlasovMethods' leapfrog, with a remap by `method`
 # after every step k with k % R == 0 (none for `method === nothing`). The positions of the march
 # are those of the case shifted by L/2 onto [0, L), left unwrapped; the periodic basis of the
@@ -133,10 +123,10 @@ function _pic_row(case, label, R, steps, variant, charge_noise, march, reference
         error_class = f === nothing ? nothing : f.class,
         error_message = f === nothing ? nothing : f.message,
         failed_at = f === nothing ? nothing : f.step,
-        march.t, march.W, rate = _growth_rate(march.t, march.W, window),
+        march.t, march.W, rate = ParticleRemapping._window_rate(march.t, march.W, window),
         W_reference = reference === nothing ? nothing : reference.W,
         rate_reference = reference === nothing ? nothing :
-                         _growth_rate(reference.t, reference.W, window),
+                         ParticleRemapping._window_rate(reference.t, reference.W, window),
         charge_noise, charge_deviation = reference === nothing ? nothing : march.deviation,
         march.max_v, march.remaps, march.time_push, march.time_remap,
         julia = string(VERSION), package = string(pkgversion(ParticleRemapping)),

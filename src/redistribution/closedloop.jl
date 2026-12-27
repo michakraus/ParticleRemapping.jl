@@ -144,17 +144,22 @@ function cotangent_lift_modes(q::AbstractVector, p::AbstractVector, M::Integer)
     dq_mat = zeros(T, n, M)
     dp_mat = zeros(T, n, M)
     for k in 1:M
-        for a in 1:n, b in 1:n
-
-            s = sin(k * (q[a] - q[b]))
-            c = cos(k * (q[a] - q[b]))
-            vals[k] += inv_n * (p[a] - p[b]) * s
-            g_q = inv_n * (p[a] - p[b]) * k * c
-            dq_mat[a, k] += g_q
-            dq_mat[b, k] -= g_q
-            g_p = inv_n * s
-            dp_mat[a, k] += g_p
-            dp_mat[b, k] -= g_p
+        for a in 1:n
+            qa = T(q[a])
+            pa = T(p[a])
+            for b in 1:n
+                qb = T(q[b])
+                pb = T(p[b])
+                s, c = sincos(k * (qa - qb))
+                dp = pa - pb
+                vals[k] += inv_n * dp * s
+                g_q = inv_n * dp * k * c
+                dq_mat[a, k] += g_q
+                dq_mat[b, k] -= g_q
+                g_p = inv_n * s
+                dp_mat[a, k] += g_p
+                dp_mat[b, k] -= g_p
+            end
         end
     end
     vals, dq_mat, dp_mat

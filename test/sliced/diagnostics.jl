@@ -8,6 +8,15 @@ using Test
     @test periodic_wrap(-1.0, 1.0) == -1.0
     @test periodic_wrap(1.0, 1.0) == -1.0
     @test isapprox(periodic_wrap(7.0, π), 7.0 - 2π; rtol = 8 * eps())
+    # positions whose mod rounds up to +Lx clamp to -Lx rather than escaping [-Lx, Lx)
+    @test @inferred(periodic_wrap(-6.283185307179587, 2π)) == -2π
+    @test @inferred(periodic_wrap(prevfloat(-Float64(π)), π)) == -Float64(π)
+    @test @inferred(periodic_wrap(prevfloat(-3.0f0), 3.0f0)) === -3.0f0
+    @test -1.0 <= @inferred(periodic_wrap(prevfloat(-1.0), 1.0)) < 1.0
+    @test -Float32(π) <= @inferred(periodic_wrap(prevfloat(-Float32(π)), Float32(π))) <
+          Float32(π)
+    @test -Float64(π) <= periodic_wrap(prevfloat(Float64(π)), π) < Float64(π)
+    @test @inferred(periodic_wrap(0.25, 1)) === 0.25
 end
 
 @testset "quadrant counts" begin

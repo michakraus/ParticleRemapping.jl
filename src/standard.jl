@@ -261,7 +261,12 @@ include("standard/failure_map.jl")
 _box_markers(mk::Markers, Lx::Real) = Markers(_into_box.(mk.x, Lx), mk.v, mk.w; m = mk.m)
 
 function _box_stages(stages::AbstractVector{<:RemapStage}, Lx::Real)
-    [RemapStage(_box_markers(st.markers, Lx), st.label) for st in stages]
+    out = RemapStage[]
+    sizehint!(out, length(stages))
+    for st in stages
+        push!(out, RemapStage(_box_markers(st.markers, Lx), st.label))
+    end
+    out
 end
 
 """
@@ -302,8 +307,11 @@ function standard_frames(case::StandardCase, method::AbstractRemap, result::Rema
     end
     remap_fr = _box_stages(remap_frames(method, case.markers, result), Lx)
     run === nothing && return remap_fr
-    snaps = [RemapStage(_box_markers(mk, Lx), "t = $(round(t; digits = 2))")
-             for (mk, t) in zip(run.snapshots, run.times)]
+    snaps = RemapStage[]
+    sizehint!(snaps, length(run.snapshots))
+    for (mk, t) in zip(run.snapshots, run.times)
+        push!(snaps, RemapStage(_box_markers(mk, Lx), "t = $(round(t; digits = 2))"))
+    end
     vcat(snaps, remap_fr)
 end
 
@@ -312,10 +320,14 @@ function standard_frames(h::NamedTuple)
         "no frames: the construction :$(h.key) failed on the remap history"))
     Lx = Float64(π)
     remap_times = h.remapped.remap_times
-    [RemapStage(_box_markers(mk, Lx),
-         t in remap_times ? "t = $(round(t; digits = 2)), after a remap" :
-         "t = $(round(t; digits = 2))")
-     for (mk, t) in zip(h.remapped.snapshots, h.remapped.times)]
+    out = RemapStage[]
+    sizehint!(out, min(length(h.remapped.snapshots), length(h.remapped.times)))
+    for (mk, t) in zip(h.remapped.snapshots, h.remapped.times)
+        label = t in remap_times ? "t = $(round(t; digits = 2)), after a remap" :
+                "t = $(round(t; digits = 2))"
+        push!(out, RemapStage(_box_markers(mk, Lx), label))
+    end
+    out
 end
 
 """

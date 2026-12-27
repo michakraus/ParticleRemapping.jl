@@ -119,18 +119,31 @@ function _clip_open(io, p::_Panel)
         "<g clip-path=\"url(#$id)\">")
 end
 
+function _weight_unit(wa, lo::T, hi::T) where {T <: AbstractFloat}
+    hi == lo && return zero(T)
+    span = hi - lo
+    if isinf(span)
+        lo2 = lo / 2
+        hi2 = hi / 2
+        return (T(wa) / 2 - lo2) / (hi2 - lo2)
+    end
+    (T(wa) - lo) / span
+end
+
 # The colour and the radius of every marker of every state: one colour range and one size
 # reference for all states, the marker area proportional to the weight.
 function _marker_styles(stages, colors, rmax)
     ws = [s.markers.w for s in stages]
-    lo, hi = extrema(reduce(vcat, ws))
-    wref = maximum(abs, (lo, hi))
-    iszero(wref) && (wref = one(wref))
-    hi == lo && (hi = lo + 1)
+    lo_raw, hi_raw = extrema(reduce(vcat, ws))
+    lo, hi = float(lo_raw), float(hi_raw)
+    wref_raw = max(abs(lo), abs(hi))
+    wref = iszero(wref_raw) ? one(wref_raw) : wref_raw
+    rmax_f = float(rmax)
     map(enumerate(ws)) do (k, w)
         c = _colors(colors, k)
-        fill = c === nothing ? [_viridis((wa - lo) / (hi - lo)) for wa in w] : c
-        (fill, max.(0.35rmax, rmax .* sqrt.(clamp.(w ./ wref, 0, 1))))
+        fill = c === nothing ? [_viridis(_weight_unit(wa, lo, hi)) for wa in w] : c
+        rad = max.(0.35 * rmax_f, rmax_f .* sqrt.(clamp.(w ./ wref, 0, 1)))
+        (fill, rad)
     end
 end
 

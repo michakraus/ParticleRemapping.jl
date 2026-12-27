@@ -162,6 +162,10 @@ end
           "ArgumentError: bump_on_tail_case needs N >= 1 and a seed >= 0, got N = 0, seed = 1234"
     @test shown(ArgumentError, () -> bump_on_tail_case(; seed = -1)) ==
           "ArgumentError: bump_on_tail_case needs N >= 1 and a seed >= 0, got N = 10000, seed = -1"
+    @test_throws r"^ArgumentError: bump_on_tail_case needs N <= " bump_on_tail_case(;
+        N = big(2)^70)
+    @test_throws r"^ArgumentError: bump_on_tail_case needs N <= " bump_on_tail_case(;
+        N = Int128(typemax(Int)) + 1)
     other = bump_on_tail_case(; N = 2500, seed = 2)
     @test length(other.markers) == 2500
     @test other.V == 8.0

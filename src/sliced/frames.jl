@@ -116,13 +116,16 @@ function lift_frames(plan::SlicedLiftPlan, before::Markers;
         frames_per_stage::Integer = 30, hold::Integer = 8)
     before.x isa AbstractVector || throw(ArgumentError(
         "lift_frames needs 1D-1V markers; x has size $(size(before.x))"))
-    m, w = before.m, before.w
-    q, p = before.x, momentum(before)
+    T = eltype(before.x)
+    before_vec = Markers(
+        collect(T, before.x), collect(T, before.v), collect(T, before.w), before.m)
+    m, w = before_vec.m, before_vec.w
+    q, p = before_vec.x, momentum(before_vec)
     plans = [plan]
     state(q, p) = Markers(q, p ./ (m .* w), w; m = m)
     steps = frames_per_stage > 0 ? range(0, 1; length = frames_per_stage + 1)[2:end] :
             Float64[]
-    frames = fill(RemapStage(before, _STAGE_LABELS[1]), hold)
+    frames = fill(RemapStage(before_vec, _STAGE_LABELS[1]), hold)
     stages = ((_scaled_lift_q, _STAGE_LABELS[2]), (_scaled_lift_p, _STAGE_LABELS[3]))
     for (lift, label) in stages
         q0, p0 = q, p
@@ -146,6 +149,16 @@ function _plane_stage_type(::Type{RemapStage{Markers{
 end
 _plane_stage_type(::Type) = RemapStage
 
+function _to_one_based_vector(::Type{S}, a::AbstractVector) where {S}
+    v = Vector{S}(undef, length(a))
+    i = 1
+    @inbounds for x in a
+        v[i] = x
+        i += 1
+    end
+    v
+end
+
 """
     position_plane_frames(frames) -> Vector{RemapStage}
 
@@ -161,12 +174,17 @@ function position_plane_frames(frames::AbstractVector{<:RemapStage})
             "position_plane_frames needs 2 × N markers; got size $(size(mk.x))"))
     end
     T = _plane_stage_type(eltype(frames))
-    T[let mk = f.markers, S = eltype(mk.x)
-          RemapStage(
-              Markers(
-                  collect(S, @view(mk.x[1, :])), collect(S, @view(mk.x[2, :])),
-                  collect(S, mk.w), mk.m),
-              f.label)
-      end
-      for f in frames]
+    out = Vector{T}(undef, length(frames))
+    for (i, f) in enumerate(frames)
+        mk = f.markers
+        S = eltype(mk.x)
+        r1, r2 = axes(mk.x, 1)
+        out[i] = RemapStage(
+            Markers(
+                _to_one_based_vector(S, @view(mk.x[r1, :])),
+                _to_one_based_vector(S, @view(mk.x[r2, :])),
+                _to_one_based_vector(S, mk.w), mk.m),
+            f.label)
+    end
+    out
 end

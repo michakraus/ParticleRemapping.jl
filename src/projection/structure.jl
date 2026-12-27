@@ -55,13 +55,15 @@ at `z_k` is the gradient of the ensemble Hamiltonian with respect to `z_k`.
 """
 function mean_field_single_hamiltonian(h, φ, Z)
     Λ = sum(φ, Z) / length(Z)
-    G = sum(ζ -> ForwardDiff.gradient(L -> h(ζ, L), Λ), Z)
+    G = zeros(eltype(Λ), length(Λ))
+    for ζ in Z
+        G .+= ForwardDiff.gradient(L -> h(ζ, L), Λ)
+    end
     N = length(Z)
     ζ -> h(ζ, Λ) + dot(G, φ(ζ)) / N
 end
 
 _to_points(v) = [v[(2k - 1):(2k)] for k in 1:(length(v) ÷ 2)]
-_jvec(g) = [g[2], -g[1]]
 
 """
     ensemble_gradient(H, Z)
@@ -99,13 +101,23 @@ One step of the implicit midpoint rule `z′ = z + τ J ∇H((z + z′)/2)` for 
 midpoints.
 """
 function ensemble_implicit_midpoint(H, Z, τ; iters = 200)
-    Zn = copy(Z)
+    T = float(promote_type(eltype(eltype(Z)), typeof(τ)))
+    Zn = [collect(T, ζ) for ζ in Z]
+    M = [collect(T, ζ) for ζ in Z]
     for _ in 1:iters
-        M = [(Z[k] + Zn[k]) / 2 for k in eachindex(Z)]
+        for k in eachindex(Z)
+            M[k] = (Z[k] .+ Zn[k]) ./ 2
+        end
         G = ensemble_gradient(H, M)
-        Zn = [Z[k] + τ * _jvec(G[k]) for k in eachindex(Z)]
+        for k in eachindex(Z)
+            gk = G[k]
+            Zn[k] = T[Z[k][1] + τ * gk[2], Z[k][2] - τ * gk[1]]
+        end
     end
-    Zn, [(Z[k] + Zn[k]) / 2 for k in eachindex(Z)]
+    for k in eachindex(Z)
+        M[k] = (Z[k] .+ Zn[k]) ./ 2
+    end
+    Zn, M
 end
 
 """
@@ -114,11 +126,13 @@ end
 One step of symplectic Euler of the single-particle Hamiltonian `Ψ` from the point `ζ = (ξ, η)`.
 """
 function particle_symplectic_euler(Ψ, ζ, τ; iters = 200)
-    η = ζ[2]
+    T = float(promote_type(eltype(ζ), typeof(τ)))
+    ξ = T(ζ[1])
+    η = T(ζ[2])
     for _ in 1:iters
-        η = ζ[2] - τ * ForwardDiff.gradient(Ψ, [ζ[1], η])[1]
+        η = T(ζ[2] - τ * ForwardDiff.gradient(Ψ, T[ξ, η])[1])
     end
-    [ζ[1] + τ * ForwardDiff.gradient(Ψ, [ζ[1], η])[2], η]
+    T[ξ + τ * ForwardDiff.gradient(Ψ, T[ξ, η])[2], η]
 end
 
 """
@@ -127,9 +141,11 @@ end
 One step of the implicit midpoint rule of the single-particle Hamiltonian `Ψ` from the point `ζ`.
 """
 function particle_implicit_midpoint(Ψ, ζ, τ; iters = 200)
-    ζn = ζ
+    T = float(promote_type(eltype(ζ), typeof(τ)))
+    ζn = collect(T, ζ)
     for _ in 1:iters
-        ζn = ζ + τ * _jvec(ForwardDiff.gradient(Ψ, (ζ + ζn) / 2))
+        g = ForwardDiff.gradient(Ψ, (ζ .+ ζn) ./ 2)
+        ζn = T[ζ[1] + τ * g[2], ζ[2] - τ * g[1]]
     end
     ζn
 end
@@ -199,7 +215,7 @@ function mean_field_step_frames(ex = mean_field_example(); s = range(0, 1; lengt
     Ψ = mean_field_single_hamiltonian(ex.h, ex.φ, M)
     circle = ex.circle[1:every:end]
     frames = fill((; points = ex.Z0, boundary = circle, label = "before"), hold)
-    for si in s[2:end]
+    for si in Iterators.drop(s, 1)
         pts = particle_implicit_midpoint.(Ref(Ψ), ex.Z0, si * ex.τ)
         bnd = particle_implicit_midpoint.(Ref(Ψ), circle, si * ex.τ)
         push!(frames,

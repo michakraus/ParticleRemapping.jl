@@ -34,7 +34,11 @@ puts its middle row on `v = 0`, where `f₀ = 0`: those `n` markers have weight 
 function two_stream_case(; N::Integer = 900, loader::Symbol = :lattice, seed::Integer = 0,
         V::Real = 6.0)
     L, VL, α, k = 4π, 5.0, 1e-3, 0.5
-    f0(x, v) = (1 + α * cos(k * (x + L / 2))) * v^2 * exp(-v^2 / 2) / sqrt(2π)
+    function f0(x, v)
+        e = exp(-v^2 / 2)
+        iszero(e) && return zero(promote_type(Float64, typeof(x), typeof(e)))
+        (1 + α * cos(k * (x + L / 2))) * v^2 * e / sqrt(2π)
+    end
     markers = if loader === :lattice
         n = _lattice_side(N)
         # A single cell has its centre at v = 0, where f₀ = 0, so no c gives Σ w = L.
@@ -87,7 +91,7 @@ v)`, `f = (1 − ε cos κx) ((1 − α) e^{−v²/2} + (α/σ) e^{−(v − v�
 
 `parameters` holds the run of [`run_pic`](@ref): `cells = 16` and `degree = 3` of the potential,
 the step `dt = 0.1`, `steps = 250`, the fit `window = (5.0, 17.5)`, and `rate = nothing`: P2 has
-no reference rate. An `ArgumentError` refuses `N < 1` and a negative seed; [`StandardCase`](@ref)
+no reference rate. An `ArgumentError` refuses `N < 1`, `N > typemax(Int)` and a negative seed; [`StandardCase`](@ref)
 refuses a box `V` that does not hold every marker.
 
 Needs `using VlasovMethods`, which loads the extension `ParticleRemappingVlasovMethodsExt`.

@@ -42,6 +42,7 @@ const VLASOV_NON_PUBLIC_QUALIFIED = (
     :_central_diff_scaled!,        # ParticleRemapping
     :_closed_loop_canonical_map,   # ParticleRemapping
     :_weight_scaled_tangent_pairs, # ParticleRemapping
+    :_window_rate,                 # ParticleRemapping
     :realistic_pic_method,         # ParticleRemapping
     :remap_symplecticity_defects,  # ParticleRemapping
     :run_continuum_reference,      # ParticleRemapping
