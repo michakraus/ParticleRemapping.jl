@@ -201,8 +201,10 @@ function _animate_run(path, frames::AbstractVector{<:RemapStage}, history, remap
     Colorbar(fig[1, 2], sc; label = "weight w")
     limits!(ax, -Lx, Lx, -vlim, vlim)
     ax2 = Axis(fig[2, 1]; xlabel = L"t", ylabel = "cells")
-    tmax = max(float(history.times[end]), 1.0)
-    ymax = max(1.1 * max(maximum(history.empty), 10 * maximum(history.rstd)), 1.0)
+    tmax_raw = history.times[end]
+    tmax = tmax_raw > 0 ? float(tmax_raw) : 1.0
+    ymax_raw = 1.1 * max(maximum(history.empty), 10 * maximum(history.rstd))
+    ymax = ymax_raw > 0 ? float(ymax_raw) : 1.0
     limits!(ax2, 0, tmax, 0, ymax)
     isempty(remap_times) ||
         vlines!(ax2, remap_times; color = (:gray, 0.5), linestyle = :dash)

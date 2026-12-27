@@ -55,7 +55,8 @@ at `z_k` is the gradient of the ensemble Hamiltonian with respect to `z_k`.
 """
 function mean_field_single_hamiltonian(h, φ, Z)
     Λ = sum(φ, Z) / length(Z)
-    G = zeros(eltype(Λ), length(Λ))
+    T = float(promote_type(eltype(Λ), typeof(h(first(Z), Λ))))
+    G = zeros(T, length(Λ))
     for ζ in Z
         G .+= ForwardDiff.gradient(L -> h(ζ, L), Λ)
     end
@@ -101,7 +102,7 @@ One step of the implicit midpoint rule `z′ = z + τ J ∇H((z + z′)/2)` for 
 midpoints.
 """
 function ensemble_implicit_midpoint(H, Z, τ; iters = 200)
-    T = float(promote_type(eltype(eltype(Z)), typeof(τ)))
+    T = float(promote_type(eltype(eltype(Z)), typeof(τ), typeof(H(Z))))
     Zn = [collect(T, ζ) for ζ in Z]
     M = [collect(T, ζ) for ζ in Z]
     for _ in 1:iters
@@ -126,7 +127,7 @@ end
 One step of symplectic Euler of the single-particle Hamiltonian `Ψ` from the point `ζ = (ξ, η)`.
 """
 function particle_symplectic_euler(Ψ, ζ, τ; iters = 200)
-    T = float(promote_type(eltype(ζ), typeof(τ)))
+    T = float(promote_type(eltype(ζ), typeof(τ), typeof(Ψ(ζ))))
     ξ = T(ζ[1])
     η = T(ζ[2])
     for _ in 1:iters
@@ -141,7 +142,7 @@ end
 One step of the implicit midpoint rule of the single-particle Hamiltonian `Ψ` from the point `ζ`.
 """
 function particle_implicit_midpoint(Ψ, ζ, τ; iters = 200)
-    T = float(promote_type(eltype(ζ), typeof(τ)))
+    T = float(promote_type(eltype(ζ), typeof(τ), typeof(Ψ(ζ))))
     ζn = collect(T, ζ)
     for _ in 1:iters
         g = ForwardDiff.gradient(Ψ, (ζ .+ ζn) ./ 2)
