@@ -142,6 +142,33 @@ end
     @test isapprox(vmix, vals[1:2]; rtol = 16 * eps(Float32))
     @test isapprox(dqmix, dq_mat[:, 1:2]; rtol = 16 * eps(Float32))
     @test isapprox(dpmix, dp_mat[:, 1:2]; rtol = 16 * eps(Float32))
+    vmix2, dqmix2, dpmix2 = cotangent_lift_modes(q, Float32.(p), 2)
+    @test eltype(vmix2) === Float64 && eltype(dqmix2) === Float64 &&
+          eltype(dpmix2) === Float64
+    @test isapprox(vmix2, vals[1:2]; rtol = 16 * eps(Float32))
+    @test isapprox(dqmix2, dq_mat[:, 1:2]; rtol = 16 * eps(Float32))
+    @test isapprox(dpmix2, dp_mat[:, 1:2]; rtol = 16 * eps(Float32))
+    # Element differences and trig calls run in promoted type T, avoiding narrow-type loss/overflow
+    # and signed-Int wraparound
+    vf32q, dqf32q, dpf32q = cotangent_lift_modes(Float32[0.5, 1.0], Float64[1.0, 2.0], 1)
+    vf64q, dqf64q, dpf64q = cotangent_lift_modes(Float64[0.5, 1.0], Float64[1.0, 2.0], 1)
+    @test isapprox(vf32q, vf64q; rtol = 8 * eps(Float64))
+    @test isapprox(dqf32q, dqf64q; rtol = 8 * eps(Float64))
+    @test isapprox(dpf32q, dpf64q; rtol = 8 * eps(Float64))
+    vib, _, _ = cotangent_lift_modes([0, 1], BigFloat[1, 2], 1)
+    @test eltype(vib) === BigFloat
+    @test isapprox(vib[1], sin(BigFloat(1)); rtol = 8 * eps(BigFloat))
+    vovf, dqovf, dpovf = cotangent_lift_modes(Float64[0.5, 0.9], Float32[2.0f38, -2.0f38], 1)
+    vovf_ref, dqovf_ref, dpovf_ref = cotangent_lift_modes(
+        Float64[0.5, 0.9], Float64.(Float32[2.0f38, -2.0f38]), 1)
+    @test all(isfinite, vovf) && all(isfinite, dqovf) && all(isfinite, dpovf)
+    @test isapprox(vovf, vovf_ref; rtol = 8 * eps(Float64))
+    @test isapprox(dqovf, dqovf_ref; rtol = 8 * eps(Float64))
+    @test isapprox(dpovf, dpovf_ref; rtol = 8 * eps(Float64))
+    vext, _, _ = cotangent_lift_modes([typemax(Int), -1], [1, 2], 1)
+    @test isapprox(vext[1], -sin(Float64(typemax(Int)) - Float64(-1)); rtol = 8 *
+                                                                              eps(Float64))
+    @test abs(vext[1]) > 0.9
 
     # Edge cases and input guards
     v0, dq0, dp0 = cotangent_lift_modes(q, p, 0)

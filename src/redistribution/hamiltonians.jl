@@ -39,14 +39,6 @@ The number `N_θ` of parameters of the linear ensemble Hamiltonian `H`.
 """
 hamiltonian_parameter_count(H::PairwiseSplineHamiltonian) = H.Mp + H.Mx * H.Mp^2
 
-# The relative position (q_a − q_b) mod Lx. The self pair is the constant 0, whose derivative
-# vanishes identically; SimpleSplines 0.4 returns NaN partials for a dual number at the knot 0
-# of a periodic basis, so the self pair must not carry the partials of q_a − q_a.
-function _pair_difference(H::PairwiseSplineHamiltonian, q::AbstractVector, a::Integer,
-        b::Integer)
-    a == b ? zero(H.Lx) : mod(q[a] - q[b], H.Lx)
-end
-
 # The momentum basis χ_r^{(d)}(p_a / p_s) / p_s^d as an N × M_p matrix.
 function _momentum_basis(H::PairwiseSplineHamiltonian, p::AbstractVector, d::Integer)
     [evaluate(H.bp, r, p[a] / H.p_scale, d) / H.p_scale^d
@@ -69,7 +61,7 @@ function basis_hamiltonians(H::PairwiseSplineHamiltonian, q::AbstractVector, p::
     c_fac = H.p_scale / (2 * n)
     for a in 1:n, b in 1:n
 
-        dq_ab = _pair_difference(H, q, a, b)
+        dq_ab = q[a] - q[b]
         for m in 1:(H.Mx)
             phi0 = evaluate(H.bx, m, dq_ab, 0)
             phi0 == 0 && continue
@@ -117,7 +109,7 @@ function basis_hamiltonian_gradients(H::PairwiseSplineHamiltonian, q::AbstractVe
     c_fac = H.p_scale / (2 * n)
     for a in 1:n, b in 1:n
 
-        dq_ab = _pair_difference(H, q, a, b)
+        dq_ab = q[a] - q[b]
         for m in 1:(H.Mx)
             phi0 = evaluate(H.bx, m, dq_ab, 0)
             phi1 = evaluate(H.bx, m, dq_ab, 1)
@@ -171,7 +163,7 @@ function pairwise_hamiltonian_derivatives(H::PairwiseSplineHamiltonian, q::Abstr
     c_fac = H.p_scale / (2 * n)
     for a in 1:n, b in 1:n
 
-        dq_ab = _pair_difference(H, q, a, b)
+        dq_ab = q[a] - q[b]
         for m in 1:(H.Mx)
             phi0 = evaluate(H.bx, m, dq_ab, 0)
             phi1 = evaluate(H.bx, m, dq_ab, 1)

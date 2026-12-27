@@ -245,3 +245,42 @@ end
     @test_throws r"^DimensionMismatch: svg_player_json: the colours of state 1 must hold one colour per marker$" svg_player_json(
         stages; window = (0, 1, -1, 1), id = "t", colors = ["#000000"])
 end
+
+@testset "marker styles: extreme weights and inference" begin
+    st_inf = @inferred ParticleRemapping._marker_styles(stages, nothing, 7.0)
+    @test st_inf isa Vector{Tuple{Vector{String}, Vector{Float64}}}
+    cat = svg_category_colors([1, 2, 3])
+    st_cat = @inferred ParticleRemapping._marker_styles(stages, cat, 7.0)
+    @test st_cat isa Vector{Tuple{Vector{String}, Vector{Float64}}}
+    fcol = k -> k == 1 ? cat : nothing
+    st_fn = @inferred ParticleRemapping._marker_styles(stages, fcol, 7.0)
+    @test st_fn isa Vector{Tuple{Vector{String}, Vector{Float64}}}
+
+    # large equal weights (abs(lo) >= 2^53) and zero weights map to t = 0 without InexactError
+    s_eq = [RemapStage(mk([0.1, 0.5], [0.0, 0.0], [1e17, 1e17]), "eq")]
+    eq_styles = @inferred ParticleRemapping._marker_styles(s_eq, nothing, 7.0)
+    @test eq_styles[1][1] == fill(ParticleRemapping._viridis(0.0), 2)
+    @test eq_styles[1][2] == [7.0, 7.0]
+    @test !occursin("NaN", svg_stage_panels(s_eq; window = (0, 1, -1, 1)).svg)
+    @test JSON.parse(svg_player_json(s_eq; window = (0, 1, -1, 1), id = "eq"))["markers"] ==
+          2
+
+    s_zero = [RemapStage(mk([0.1, 0.5], [0.0, 0.0], [0.0, 0.0]), "zero")]
+    z_styles = @inferred ParticleRemapping._marker_styles(s_zero, nothing, 7.0)
+    @test z_styles[1][1] == fill(ParticleRemapping._viridis(0.0), 2)
+    @test all(isapprox.(z_styles[1][2], 0.35 * 7.0; rtol = 8 * eps()))
+
+    # extreme opposite weights where hi - lo overflows Float64 halve cleanly without NaN
+    s_ext = [RemapStage(
+        mk([0.1, 0.5, 0.9], [0.0, 0.0, 0.0], [-floatmax(Float64), 0.0, floatmax(Float64)]),
+        "ext")]
+    ext_styles = @inferred ParticleRemapping._marker_styles(s_ext, nothing, 7.0)
+    @test ext_styles[1][1] == [
+        ParticleRemapping._viridis(0.0),
+        ParticleRemapping._viridis(0.5),
+        ParticleRemapping._viridis(1.0)]
+    @test all(isfinite, ext_styles[1][2])
+    @test !occursin("NaN", svg_stage_panels(s_ext; window = (0, 1, -1, 1)).svg)
+    d_ext = JSON.parse(svg_player_json(s_ext; window = (0, 1, -1, 1), id = "ext"))
+    @test length(d_ext["steps"][1]["c"]) == 3
+end

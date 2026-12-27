@@ -118,6 +118,13 @@ end
 
 # ---- one map for all markers under a mean-field Hamiltonian ------------------------------------
 
+struct ZeroBasedS{T} <: AbstractVector{T}
+    data::Vector{T}
+end
+Base.size(v::ZeroBasedS) = (length(v.data),)
+Base.axes(v::ZeroBasedS) = (0:(length(v.data) - 1),)
+Base.getindex(v::ZeroBasedS, i::Int) = v.data[i + 1]
+
 Random.seed!(20261119)
 ex = mean_field_example()
 H = mean_field_hamiltonian(ex.h, ex.φ)
@@ -174,9 +181,15 @@ H = mean_field_hamiltonian(ex.h, ex.φ)
     end
 
     @testset "mean_field_step_frames" begin
+        # Concrete return types for ensemble and single-particle midpoint steppers
+        _, M_inf = @inferred ensemble_implicit_midpoint(H, ex.Z0, ex.τ)
+        Ψ_inf = @inferred mean_field_single_hamiltonian(ex.h, ex.φ, M_inf)
+        @inferred particle_implicit_midpoint(Ψ_inf, ex.Z0[1], ex.τ)
+        @inferred particle_symplectic_euler(Ψ_inf, ex.Z0[1], ex.τ)
+
         data = mean_field_step_example(ex)
         sgrid = range(0, 1; length = 11)
-        fr = mean_field_step_frames(ex; s = sgrid, hold = 2)
+        fr = @inferred mean_field_step_frames(ex; s = sgrid, hold = 2)
         @test length(fr) == 2 * 2 + 10
         @test all(length(f.points) == 274 && length(f.boundary) == 400 for f in fr)
         @test all(f.label == "before" && f.points == ex.Z0 &&
@@ -199,6 +212,15 @@ H = mean_field_hamiltonian(ex.h, ex.φ)
         @test length(fr_q) == 4
         @test fr_q[2].label == "implicit midpoint, s = 0.25"
         @test length(fr_q[1].boundary) == 200
+        # 0-based AbstractVector pseudo-time grid keeps all steps after the first
+        fr_zb = mean_field_step_frames(ex; s = ZeroBasedS([0.0, 0.5, 1.0]), hold = 1,
+            every = 20)
+        @test [f.label for f in fr_zb] ==
+              ["before", "implicit midpoint, s = 0.5", "implicit midpoint, s = 1.0",
+            "after the step"]
+        fr_zb0 = mean_field_step_frames(ex; s = ZeroBasedS([0.0, 1.0]), hold = 0,
+            every = 20)
+        @test [f.label for f in fr_zb0] == ["implicit midpoint, s = 1.0"]
         # default arguments: s of length 31, hold = 8, every = 10 -> 2 * 8 + 30 = 46 frames
         fr_def = mean_field_step_frames()
         @test length(fr_def) == 46

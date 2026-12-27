@@ -4,6 +4,8 @@ function ParticleRemapping.bump_on_tail_case(; N::Integer = 10_000, seed::Intege
         V::Real = 8.0)
     N >= 1 && seed >= 0 || throw(ArgumentError(
         "bump_on_tail_case needs N >= 1 and a seed >= 0, got N = $N, seed = $seed"))
+    N <= typemax(Int) || throw(ArgumentError(
+        "bump_on_tail_case needs N <= $(typemax(Int)), got N = $N"))
     ε, κ, α, σ, v₀ = 0.03, 0.3, 0.1, 0.5, 4.5
     L = 2π / κ
     # VlasovMethods' draw takes its accept–reject numbers from the default generator, which is

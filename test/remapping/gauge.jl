@@ -139,7 +139,12 @@ end
         d = min(mod(i - j, Ng), mod(j - i, Ng))
         d > 1 && @test S[(q - 1) * Ng + i, (r - 1) * Ng + j] == 0
     end
-    @test size(gauge_kkt_matrix(H, G)) == (length(mk) + 2Ng, length(mk) + 2Ng)
+    K = @inferred gauge_kkt_matrix(H, G)
+    @test K isa SparseMatrixCSC{Float64, Int}
+    @test size(K) == (length(mk) + 2Ng, length(mk) + 2Ng)
+    @test Matrix(K) == [Diagonal(H) Matrix(G)'; Matrix(G) zeros(2Ng, 2Ng)]
+    @inferred gauge_newton_step(H, G, gJ, c; solver = :schur)
+    @inferred gauge_newton_step(H, G, gJ, c; solver = :kkt)
     @test_throws r"^ArgumentError: solver must be :schur or :kkt" gauge_newton_step(
         H, G, gJ, c;
         solver = :lu)

@@ -97,6 +97,12 @@ end
         @test p > 0
         @test isapprox(p, f0(x + 2π, v); rtol = 1e-14)
     end
+    # extreme |v| above sqrt(floatmax(Float64)) ≈ 1.34e154 gives 0.0 rather than Inf * 0 = NaN
+    wide_p1 = two_stream_case(; V = 1e160)
+    for v_ext in (1e155, -1e155, 1e160, -1e300)
+        @test case_density(wide_p1, :positive)(0.0, v_ext) === 0.0
+        @test case_density(wide_p1, :represented)(0.0, v_ext) === 0.0
+    end
 end
 
 @testset "P1: the guards" begin
@@ -394,6 +400,12 @@ end
     r64_lo = remap(m64_bd, mk64_lo)
     @test all(vv -> -6.0 <= vv <= 6.0, r64_lo.markers.v)
     @test all(>(0), r64_lo.markers.w)
+    @test abs(total_weight(r64_lo.markers) - total_weight(mk64_lo)) /
+          total_weight(mk64_lo) < 1e-13
+    @test abs(total_momentum(r64_lo.markers) - total_momentum(mk64_lo)) /
+          (mk64_lo.m * sum(abs.(mk64_lo.w) .* abs.(mk64_lo.v))) < 1e-13
+    @test abs(kinetic_energy(r64_lo.markers) - kinetic_energy(mk64_lo)) /
+          kinetic_energy(mk64_lo) < 1e-13
 
     mk64_hi = Markers(
         fill(-1.0, 8) .+ collect(0:7) .* 0.005,
@@ -403,6 +415,12 @@ end
     r64_hi = remap(m64_bd, mk64_hi)
     @test all(vv -> -6.0 <= vv <= 6.0, r64_hi.markers.v)
     @test all(>(0), r64_hi.markers.w)
+    @test abs(total_weight(r64_hi.markers) - total_weight(mk64_hi)) /
+          total_weight(mk64_hi) < 1e-13
+    @test abs(total_momentum(r64_hi.markers) - total_momentum(mk64_hi)) /
+          (mk64_hi.m * sum(abs.(mk64_hi.w) .* abs.(mk64_hi.v))) < 1e-13
+    @test abs(kinetic_energy(r64_hi.markers) - kinetic_energy(mk64_hi)) /
+          kinetic_energy(mk64_hi) < 1e-13
 
     m32_bd = MomentMergeSplit(;
         L = Float32(4π), V = 6.0f0, nx = 3, nv = 1, max_per_cell = 2)
@@ -415,6 +433,12 @@ end
     r32_bd = remap(m32_bd, mk32_bd)
     @test all(vv -> -6.0f0 <= vv <= 6.0f0, r32_bd.markers.v)
     @test all(>(0), r32_bd.markers.w)
+    @test abs(total_weight(r32_bd.markers) - total_weight(mk32_bd)) /
+          total_weight(mk32_bd) < 16 * eps(Float32)
+    @test abs(total_momentum(r32_bd.markers) - total_momentum(mk32_bd)) /
+          (mk32_bd.m * sum(abs.(mk32_bd.w) .* abs.(mk32_bd.v))) < 16 * eps(Float32)
+    @test abs(kinetic_energy(r32_bd.markers) - kinetic_energy(mk32_bd)) /
+          kinetic_energy(mk32_bd) < 16 * eps(Float32)
 
     # Extreme scales: Float32 s = 1f30, Float64 V = 0.75*floatmax, Float32 V = floatmax,
     # Float64 v ~ 1e155 finite-K, subnormal V, and split-boundary cell containment

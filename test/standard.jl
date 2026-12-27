@@ -1,6 +1,13 @@
 using ParticleRemapping
 using Test
 
+struct ZeroBasedVector{T} <: AbstractVector{T}
+    data::Vector{T}
+end
+Base.size(v::ZeroBasedVector) = (length(v.data),)
+Base.axes(v::ZeroBasedVector) = (0:(length(v.data) - 1),)
+Base.getindex(v::ZeroBasedVector, i::Int) = v.data[i + 1]
+
 # The names that the expression `ex` uses, outside the `using` statements and the docstrings.
 function used_names!(names, ex)
     if ex isa Symbol
@@ -219,6 +226,21 @@ end
     fr_run_sh = standard_frames(long, m_long, r_long; run = run_shifted)
     @test all(x -> -π <= x < π, fr_run_sh[1].markers.x)
     @test markers_near(fr_run_sh[1].markers, init900, long.L)
+    # two-digit time formatting (separates digits = 2 from digits = 1) and 0-based `run` vectors
+    run_q = (; snapshots = run900.snapshots[1:2], times = [0.0, 0.25])
+    fr_q = standard_frames(long, m_long, r_long; run = run_q)
+    @test fr_q[2].label == "t = 0.25"
+    run_zb = (; snapshots = ZeroBasedVector(run900.snapshots[1:2]),
+        times = ZeroBasedVector([0.0, 0.25]))
+    fr_zb = standard_frames(long, m_long, r_long; run = run_zb)
+    @test fr_zb isa Vector{RemapStage}
+    @test axes(fr_zb) == (Base.OneTo(length(fr_zb)),)
+    @test length(fr_zb) == 2 + 160
+    @test fr_zb[1].label == "t = 0.0"
+    @test fr_zb[2].label == "t = 0.25"
+    # empty `_box_stages` keeps `Vector{RemapStage}` rather than `Vector{Any}`
+    empty_box = @inferred ParticleRemapping._box_stages(RemapStage[], 1.0)
+    @test empty_box isa Vector{RemapStage} && isempty(empty_box)
 
     # spline N = 16 long run with run snapshots prepended: 51 + 102 = 153 frames
     small = wave_case(; N = 16, T = 25)
@@ -276,6 +298,17 @@ end
     fr_sh = standard_frames(h_shifted)
     @test all(f -> all(x -> -π <= x < π, f.markers.x), fr_sh)
     @test markers_near(fr_sh[1].markers, init900, 2π)
+
+    # two-digit time formatting for regular and remap-time labels, and empty history typing
+    h_q = (; key = :sliced,
+        remapped = (; snapshots = h.remapped.snapshots[1:2], times = [0.25, 0.75],
+            remap_times = [0.75]))
+    fr_hq = standard_frames(h_q)
+    @test [f.label for f in fr_hq] == ["t = 0.25", "t = 0.75, after a remap"]
+    empty_hist = @inferred standard_frames((; key = :sliced,
+        remapped = (; snapshots = Markers[], times = Float64[],
+            remap_times = Float64[])))
+    @test empty_hist isa Vector{RemapStage} && isempty(empty_hist)
 
     # a failed remap history throws with its construction key
     h_fail = standard_remap_history(:projection; variant = :represented)

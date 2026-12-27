@@ -4,6 +4,20 @@ using ParticleRemapping
 using Random: MersenneTwister
 using Test
 
+struct ZeroBasedVector{T} <: AbstractVector{T}
+    data::Vector{T}
+end
+Base.size(v::ZeroBasedVector) = (length(v.data),)
+Base.axes(v::ZeroBasedVector) = (0:(length(v.data) - 1),)
+Base.getindex(v::ZeroBasedVector, i::Int) = v.data[i + 1]
+
+struct ZeroBasedMatrix{T} <: AbstractMatrix{T}
+    data::Matrix{T}
+end
+Base.size(m::ZeroBasedMatrix) = size(m.data)
+Base.axes(m::ZeroBasedMatrix) = (0:(size(m.data, 1) - 1), 0:(size(m.data, 2) - 1))
+Base.getindex(m::ZeroBasedMatrix, i::Int, j::Int) = m.data[i + 1, j + 1]
+
 ex = sliced_stages_example()
 before, result = ex.before, ex.result
 method = SlicedQuantileRemap(; B_v = 5, B_x = 12)
@@ -153,6 +167,14 @@ end
     fr_m = lift_frames(ex_m.plan, ex_m.before; frames_per_stage = 2, hold = 1)
     @test all(f.markers.m == 1.7 for f in fr_m)
     @test isapprox(fr_m[end].markers.v, ex_m.sliced.v; rtol = 8 * eps())
+    # SubArray-backed Markers materialize to Vector-backed stages
+    mk_view = Markers(view(ex.before.x, :), view(ex.before.v, :), view(ex.before.w, :),
+        ex.before.m)
+    fr_view = @inferred lift_frames(ex.plan, mk_view; frames_per_stage = 2, hold = 1)
+    @test length(fr_view) == 3 + 4
+    @test fr_view[1].markers.x == ex.before.x
+    @test isapprox(fr_view[end].markers.x, ex.sliced.x; rtol = 8 * eps())
+    @test isapprox(fr_view[end].markers.v, ex.sliced.v; rtol = 8 * eps())
     # refused input: 2 × N markers
     rng = MersenneTwister(31)
     mk2 = Markers(2π .* rand(rng, 2, 36) .- π, 0.8 .* randn(rng, 2, 36), 0.5 .+
@@ -186,6 +208,8 @@ end
     @test typeof(empty_typed) === typeof(pl) && isempty(empty_typed)
     empty_pl = @inferred position_plane_frames(RemapStage[])
     @test empty_pl isa Vector{RemapStage} && isempty(empty_pl)
+    empty_1d = @inferred position_plane_frames([RemapStage(before, "1d")][1:0])
+    @test empty_1d isa Vector{RemapStage} && isempty(empty_1d)
     # non-Vector weights (view, range), BitMatrix and heterogeneous frames via 4-argument Markers
     w_sub = view(ones(10), 1:4)
     mk_wsub = Markers(rand(rng, 2, 4), rand(rng, 2, 4), w_sub, 1.0)
@@ -231,9 +255,28 @@ end
     @test eltype(pl_het) === RemapStage
     @test pl_het[1].markers.w == ones(4)
     @test pl_het[2].markers.x == fill(true, 4)
-    # non-2×N frames are refused at any position in the vector
+    # 0-based AbstractMatrix markers and 0-based AbstractVector of stages return 1-based Vectors
+    x24 = [0.1 0.2 0.3 0.4; -0.5 -0.4 -0.3 -0.2]
+    v24 = [1.0 1.1 1.2 1.3; -1.0 -1.1 -1.2 -1.3]
+    mk_zb = Markers(ZeroBasedMatrix(x24), ZeroBasedMatrix(v24), ones(4), 1.0)
+    pl_zb = @inferred position_plane_frames([RemapStage(mk_zb, "zb")])
+    @test pl_zb isa Vector
+    @test axes(pl_zb) == (Base.OneTo(1),)
+    @test pl_zb[1].markers.x == x24[1, :]
+    @test pl_zb[1].markers.v == x24[2, :]
+
+    st_zb_vec = ZeroBasedVector([RemapStage(Markers(x24, v24, ones(4), 1.0), "zb-vec")])
+    pl_zb_vec = @inferred position_plane_frames(st_zb_vec)
+    @test pl_zb_vec isa Vector
+    @test axes(pl_zb_vec) == (Base.OneTo(1),)
+    @test pl_zb_vec[1].markers.x == x24[1, :]
+    @test pl_zb_vec[1].markers.v == x24[2, :]
+
+    # non-2×N frames are refused at any position in the vector (including 2-marker 1D-1V)
     @test_throws r"^ArgumentError: position_plane_frames needs 2 × N markers" position_plane_frames(
         [RemapStage(before, "1d")])
+    @test_throws r"^ArgumentError: position_plane_frames needs 2 × N markers" position_plane_frames(
+        [RemapStage(Markers([0.1, 0.2], [0.3, 0.4], [1.0, 1.0]), "1d-2")])
     @test_throws r"^ArgumentError: position_plane_frames needs 2 × N markers" position_plane_frames(
         [fr[1], RemapStage(before, "1d-later")])
     @test_throws r"^ArgumentError: position_plane_frames needs 2 × N markers" position_plane_frames(

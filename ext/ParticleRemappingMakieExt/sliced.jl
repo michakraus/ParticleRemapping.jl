@@ -57,7 +57,7 @@ function _SR.plot_sliced_stages(before::Markers, result::RemapResult; Lx = π,
     after = result.markers
     s = _weight_scale([after.w])
     ax = axis((2, 1), "(d) T_μ: weight squeeze, w̄ = w_ref μ")
-    # the squeeze moves some offsets far out of the box (K6): positions wrapped into it
+    # the squeeze moves some offsets far out of the box (#88): positions wrapped into it
     ParticleRemapping.plot_markers!(ax, Markers(info.q̄, info.p̄ ./ pu, after.w; m = m);
         s.colorrange, s.colorscale, s.wref, period = (-Lx, Lx))
 
@@ -201,8 +201,9 @@ function _animate_run(path, frames::AbstractVector{<:RemapStage}, history, remap
     Colorbar(fig[1, 2], sc; label = "weight w")
     limits!(ax, -Lx, Lx, -vlim, vlim)
     ax2 = Axis(fig[2, 1]; xlabel = L"t", ylabel = "cells")
-    tmax = history.times[end]
-    limits!(ax2, 0, tmax, 0, 1.1 * max(maximum(history.empty), 10 * maximum(history.rstd)))
+    tmax = max(float(history.times[end]), 1.0)
+    ymax = max(1.1 * max(maximum(history.empty), 10 * maximum(history.rstd)), 1.0)
+    limits!(ax2, 0, tmax, 0, ymax)
     isempty(remap_times) ||
         vlines!(ax2, remap_times; color = (:gray, 0.5), linestyle = :dash)
     lines!(ax2, lift(k -> history.times[1:k], k_obs), lift(k -> history.empty[1:k], k_obs);

@@ -267,7 +267,7 @@ function projection_target_weights(
     else
         fval = density(xt, vt)
     end
-    target === nothing && return (sum(w) / sum(fval)) .* fval
+    target === nothing && return sum(w) .* (fval ./ sum(fval))
     gval = [hat_interpolate(hp, target, xt[k] / L, vt[k] / V) for k in eachindex(xt)]
     bad = findfirst(g -> !(isfinite(g) && g > 0), gval)
     bad === nothing || throw(DomainError(gval[bad],
@@ -276,5 +276,5 @@ function projection_target_weights(
     total = sum(raw_w)
     isfinite(total) && total > 0 || throw(DomainError(total,
         "the total of the target weights must be finite and positive"))
-    (sum(w) / total) .* raw_w
+    sum(w) .* (raw_w ./ total)
 end

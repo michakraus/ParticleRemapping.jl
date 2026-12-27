@@ -5,7 +5,11 @@
 
 The position `x` mapped into `[−Lx, Lx)`: `mod(x + Lx, 2Lx) − Lx`.
 """
-periodic_wrap(x::Real, Lx::Real) = mod(x + Lx, 2Lx) - Lx
+function periodic_wrap(x::Real, Lx::Real)
+    r = mod(x + Lx, 2Lx) - Lx
+    Lx_r = oftype(r, Lx)
+    r >= Lx_r ? -Lx_r : r
+end
 
 """
     phase_quadrant_counts(x, v) -> (n₁, n₂, n₃, n₄)

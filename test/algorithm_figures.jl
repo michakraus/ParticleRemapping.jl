@@ -13,7 +13,7 @@ const EXAMPLES = Dict(
     :sliced => (40, 6, 6))
 
 @testset "algorithm_svg($key)" for (key, (N, panels, nsteps)) in EXAMPLES
-    s = algorithm_svg(key)
+    s = @inferred algorithm_svg(key)
     @test s.key == key
     p = s.panels.svg
     @test count_of(p, r"<clipPath") == panels

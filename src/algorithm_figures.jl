@@ -164,6 +164,17 @@ function _sliced_steps()
         animated = 1:6)
 end
 
+function _build_algorithm_svg(key::Symbol, s)
+    panels = svg_stage_panels(
+        s.stages; s.window, s.columns, s.overlays, s.targets, s.colors)
+    a = s.animated
+    player = svg_player_json(s.stages[a]; s.window, id = string(key),
+        overlays = s.overlays[a],
+        targets = s.targets isa AbstractVector ? s.targets[a] : s.targets,
+        colors = s.colors isa Function ? (k -> s.colors(a[k])) : s.colors)
+    (; key, panels, player)
+end
+
 """
     algorithm_svg(key) -> (; key, panels, player)
 
@@ -187,21 +198,13 @@ data for the Vue/SVG algorithm player (`player`, from [`svg_player_json`](@ref),
   lifts, the squeeze and the gauge step.
 """
 function algorithm_svg(key::Symbol)
-    s = key === :projection ? _projection_steps() :
-        key === :spline ? _spline_steps() :
-        key === :gauge ? _gauge_steps() :
-        key === :transport ? _transport_steps() :
-        key === :sliced ? _sliced_steps() :
-        throw(ArgumentError("unknown construction :$key; the keys are :projection, :spline, " *
-                            ":gauge, :transport and :sliced"))
-    panels = svg_stage_panels(
-        s.stages; s.window, s.columns, s.overlays, s.targets, s.colors)
-    a = s.animated
-    player = svg_player_json(s.stages[a]; s.window, id = string(key),
-        overlays = s.overlays[a],
-        targets = s.targets isa AbstractVector ? s.targets[a] : s.targets,
-        colors = s.colors isa Function ? (k -> s.colors(a[k])) : s.colors)
-    (; key, panels, player)
+    key === :projection && return _build_algorithm_svg(key, _projection_steps())
+    key === :spline && return _build_algorithm_svg(key, _spline_steps())
+    key === :gauge && return _build_algorithm_svg(key, _gauge_steps())
+    key === :transport && return _build_algorithm_svg(key, _transport_steps())
+    key === :sliced && return _build_algorithm_svg(key, _sliced_steps())
+    throw(ArgumentError("unknown construction :$key; the keys are :projection, :spline, " *
+                        ":gauge, :transport and :sliced"))
 end
 
 """
