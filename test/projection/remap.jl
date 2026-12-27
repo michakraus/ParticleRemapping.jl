@@ -158,12 +158,20 @@ hp = HatProjection(12, 13)
         ex = wave_example()
         density = (xs, vs) -> ex.density.(xs, vs)
         hw = HatProjection(16, 17)
+        tg_power = projection_targets(hw, ex.markers.x, ex.markers.v, ex.markers.w;
+            L = ex.L, V = ex.V, density, target_exponent = 0.25)
+        tg_unif = projection_targets(hw, ex.markers.x, ex.markers.v, ex.markers.w;
+            L = ex.L, V = ex.V, density, target_exponent = 0)
         # the home page and the README
         home = remap(
             NonSeparableRemap(; L = ex.L, V = ex.V, nξ = 6, nv = 7, nℓ = 3,
                 projection = hw, maxit = 5, density, target_exponent = 0.25),
             ex.markers)
         @test maxiters(home, 5)
+        @test isapprox(home.info.targets.x, tg_power.x; rtol = 8eps())
+        @test isapprox(home.info.targets.v, tg_power.v; rtol = 8eps())
+        @test isapprox(home.info.targets.w, tg_power.w; rtol = 8eps())
+        @test !isapprox(home.info.targets.w, tg_unif.w; rtol = 1e-2)
         # the algorithm page (lumped projection) and the overview of the projection
         algorithm = remap(
             KickDriftRemap(; L = ex.L, V = ex.V, projection = hw, maxit = 10,

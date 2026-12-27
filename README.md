@@ -84,5 +84,6 @@ against the source notes.
 ## Status
 
 The package is not registered. Its repository is the private
-[michakraus/ParticleRemapping.jl](https://github.com/michakraus/ParticleRemapping.jl). `KNOWN_ISSUES.md` lists the known defects and gaps.
+[michakraus/ParticleRemapping.jl](https://github.com/michakraus/ParticleRemapping.jl). Known defects and gaps are tracked on
+[GitHub Issues](https://github.com/michakraus/ParticleRemapping.jl/issues).
 `CHANGELOG.md` records the changes.

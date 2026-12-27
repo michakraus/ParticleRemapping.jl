@@ -173,6 +173,17 @@ const QUOTED_CLUSTERED = (
             for s in ("lattice_example", "``0.220``", "``4.5``", "``c f``")
                 @test !occursin(s, main_sec)
             end
+            # the overview's own method call and stage window
+            overview_call = match(
+                r"method = KickDriftRemap\((?s:.)*?\)\nresult = remap\(method, ex\.markers\)",
+                main_sec)
+            call = overview_call === nothing ? "" : overview_call.match
+            @test occursin("HatProjection(16, 17)", call)
+            @test !occursin("HatProjection(12, 13)", call)
+            @test occursin("target_exponent = 0.25", call)
+            stages_call = match(r"plot_stages\((?s:.)*?target_panels[^\n]*\)", main_sec)
+            stages = stages_call === nothing ? "" : stages_call.match
+            @test occursin("window = (0, 2π, -ex.V, ex.V)", stages)
             # the section ends before the next heading
             @test !occursin("A second example", main_sec)
 
@@ -215,6 +226,14 @@ const QUOTED_CLUSTERED = (
                     @test occursin("target_exponent = 0.25", call)
                     @test occursin("HatProjection(16, 17)", call)
                     @test !occursin("density", call)
+                elseif basename(path) in ("nonseparable.md", "index.md", "README.md")
+                    @test has("target_exponent = 0.25")
+                    ns = match(
+                        r"method = NonSeparableRemap\((?s:.)*?\)\r?\nr = remap\(method, (?:ex|prob)\.markers\)",
+                        text)
+                    call = ns === nothing ? "" : ns.match
+                    @test occursin("HatProjection(16, 17)", call)
+                    @test occursin("target_exponent = 0.25", call)
                 end
             end
         end

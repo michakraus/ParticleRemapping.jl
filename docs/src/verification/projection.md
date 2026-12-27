@@ -155,7 +155,7 @@ Benchmark and experiment numbers in this chapter follow a uniform reproducibilit
    cells of the hole-filling tables and the clustered example). Tests accept a new run within each
    range widened by its width on each side.
 3. **Platform- and version-sensitive cases.**
-   - **Hole-filling saddle at ``x_h = \pi`` (`K17`):** starting from ``\theta = 0`` with
+   - **Hole-filling saddle at ``x_h = \pi`` (`#65`, legacy `K17`):** starting from ``\theta = 0`` with
      `GeometricSolvers` 0.1.0 and 0.1.1 on Julia 1.13.4, the weight-dependent fit leaves the
      mirror-symmetric saddle in some CI jobs (`MAXITERS`, empty disk ``1.40``–``1.42``, fill
      ``0.93``–``1.06``, objective ``0.317``–``0.330``) and terminates on the saddle in others
@@ -166,13 +166,13 @@ Benchmark and experiment numbers in this chapter follow a uniform reproducibilit
      on `MAXITERS` at ``1.58, 0.90, 0.694`` on Linux (x86-64) and ``1.65, 0.82, 0.704`` on macOS
      (aarch64); the table quotes the combined range ``1.57``–``1.65``, ``0.81``–``0.90``,
      ``0.694``–``0.704``.
-   - **Repeated remaps (`K11`, `K18`):** in `standard_remap_history(:projection; variant =
+   - **Repeated remaps (`#76`, `#79`; legacy `K11`, `K18`):** in `standard_remap_history(:projection; variant =
      :positive)`, the kick–drift map throws `DomainError with 0.0` at ``t = 10`` on Julia 1.13,
      whereas on Julia 1.14 underflowed weights ``\lesssim 10^{-200}`` pass at ``t = 10`` and throw
      `DomainError with NaN` at ``t = 15``. For `:nonseparable`, target weights down to
      ``5.2 \cdot 10^{-307}`` at ``t = 10`` produce speeds up to ``2.6 \cdot 10^{303}`` and throw
      `DomainError with NaN` at ``t = 15``.
-   - **Standard-benchmark verification (`K19`):** `test/standard/results.jl` checks every quoted
+   - **Standard-benchmark verification (`#80`, legacy `K19`):** `test/standard/results.jl` checks every quoted
      number of [Numerical experiments](@ref projection-experiments) against the committed tables in
      `docs/src/assets/standard/` and re-runs the 22-row fast subset; the 15-minute full positive-
      density remap-history check lives in `scripts/standard/standard_experiments.jl`.
@@ -202,23 +202,23 @@ points of form differ between the scripts, tests, and note:
 
 ## Projection known-issues audit ledger
 
-All active Projection entries (and the upstream saddle entry `K17`) are tracked in `KNOWN_ISSUES.md`
-and summarised in the [Known issues](@ref verification-known-issues) appendix. The table below
-indexes the chapter-level audit IDs `K10`–`K45` (and later implementation/frame notes):
+Active Projection issues (and the upstream saddle issue `#65`, legacy `K17`) are tracked on
+[GitHub Issues](https://github.com/michakraus/ParticleRemapping.jl/issues) (see
+[Known issues](@ref verification-known-issues)). The table below indexes the migrated chapter
+issues by GitHub issue number and legacy `K`-ID:
 
-| ID | Kind | Scope / location | Summary |
-|:--|:--|:--|:--|
-| `K10` | `found late` | `src/projection/targets.jl:122` | Dense ``O(M^3)`` pseudo-inverse in `moser_targets` instead of ``O(M \log M)`` FFT/DCT. |
-| `K11` | `defect` | `src/projection/targets.jl` | Markers outside ``[-V, V]`` receive diverging targets, causing zero-weight failures in repeated remaps. |
-| `K12` | `defect` | `src/projection/charge.jl` | Cell-centred marker columns yield a numerically singular cubic B-spline charge Hessian; `KickDriftRemap` / `NonSeparableRemap` return `wc` with `charge_converged = false` while standalone `ChargeConservingReweighting` throws. |
-| `K16` | `found late` | `src/projection/experiments/hole_filling.jl` | Weight-dependent hole-filling fit at ``\beta = 10^{-3}`` ends on the 40-iteration budget rather than a minimum. |
-| `K17` | `upstream` | `scripts/projection/hole_filling.jl` | Mirror-symmetric saddle at ``x_h = \pi`` either escapes (`MAXITERS`) or terminates stationary (`SUCCESS` / `LINESEARCH_FAILED`) depending on rounding across runs and builds. |
-| `K18` | `defect` | `src/projection/remap.jl:186` | Near-underflow positive target weights pass positivity check, overflow fit residuals to `Inf`, and produce `NaN` weights on the next remap. |
-| `K19` | `missing test` | `scripts/standard/standard_experiments.jl` | Positive-density standard remap histories are checked in the 15-minute script rather than `test/standard.jl`. |
-| `K21` | `defect` | `src/projection/remap.jl:199` | Uniform-target remap of `clustered_example` amplifies tail momentum residuals via ``w^* \sim 3 \cdot 10^{-6}``, sending ~1/3 of markers outside ``[-V, V]``. |
-| `K39` | `found late` | `src/projection/targets.jl` | Very large `target_exponent` values (e.g. `10`) push targets far outside ``[-V, V]`` with zero weight. |
-| `K40` | `found late` | `src/projection/targets.jl` | Negative marker weights with `target_exponent > 0` throw raw `^` `DomainError` or target-node `ArgumentError` without naming marker weights. |
-| `K44` | `missing test` | `test/projection/example.jl:154` | Page tests in `example.jl` do not pin every `HatProjection(16, 17)` / `target_exponent = 0.25` occurrence across all four pages and `README.md`. |
-| `K45` | `missing test` | `test/projection/remap.jl:164` | Home-page `NonSeparableRemap` check asserts `MAXITERS` only, not separating `target_exponent = 0.25` from `0`. |
-| `K53`, `K54` | `found late` | `src/projection/targets.jl:248-280` | Unguarded offset axes, mismatched lengths, mixed-sign `fval`, non-finite inputs, and extreme-scale normalisation in `projection_target_weights`. |
-| `K58`–`K60`, `K66` | `found late` / `defect` | `src/projection/structure.jl`, `ext/.../projection.jl` | Unguarded edge inputs / 1-based slicing in `mean_field_step_frames` and `animate_mean_field_step`; `Any` propagation from midpoint helpers. |
+| Issue | Legacy ID | Kind | Scope / location | Summary |
+|:--|:--|:--|:--|:--|
+| [#75](https://github.com/michakraus/ParticleRemapping.jl/issues/75) | `K10` | `found late` | `src/projection/targets.jl:122` | Dense ``O(M^3)`` pseudo-inverse in `moser_targets` instead of ``O(M \log M)`` FFT/DCT. |
+| [#76](https://github.com/michakraus/ParticleRemapping.jl/issues/76) | `K11` | `defect` | `src/projection/targets.jl` | Markers outside ``[-V, V]`` receive diverging targets, causing zero-weight failures in repeated remaps. |
+| [#77](https://github.com/michakraus/ParticleRemapping.jl/issues/77) | `K12` | `defect` | `src/projection/charge.jl` | Cell-centred marker columns yield a numerically singular cubic B-spline charge Hessian; `KickDriftRemap` / `NonSeparableRemap` return `wc` with `charge_converged = false` while standalone `ChargeConservingReweighting` throws. |
+| [#78](https://github.com/michakraus/ParticleRemapping.jl/issues/78) | `K16` | `found late` | `src/projection/experiments/hole_filling.jl` | Weight-dependent hole-filling fit at ``\beta = 10^{-3}`` ends on the 40-iteration budget rather than a minimum. |
+| [#65](https://github.com/michakraus/ParticleRemapping.jl/issues/65) | `K17` | `upstream` | `scripts/projection/hole_filling.jl` | Mirror-symmetric saddle at ``x_h = \pi`` either escapes (`MAXITERS`) or terminates stationary (`SUCCESS` / `LINESEARCH_FAILED`) depending on rounding across runs and builds. |
+| [#79](https://github.com/michakraus/ParticleRemapping.jl/issues/79) | `K18` | `defect` | `src/projection/remap.jl:186` | Near-underflow positive target weights pass positivity check, overflow fit residuals to `Inf`, and produce `NaN` weights on the next remap. |
+| [#80](https://github.com/michakraus/ParticleRemapping.jl/issues/80) | `K19` | `missing test` | `scripts/standard/standard_experiments.jl` | Positive-density standard remap histories are checked in the 15-minute script rather than `test/standard.jl`. |
+| [#81](https://github.com/michakraus/ParticleRemapping.jl/issues/81) | `K21` | `defect` | `src/projection/remap.jl:199` | Uniform-target remap of `clustered_example` amplifies tail momentum residuals via ``w^* \sim 3 \cdot 10^{-6}``, sending ~1/3 of markers outside ``[-V, V]``. |
+| [#82](https://github.com/michakraus/ParticleRemapping.jl/issues/82) | `K39` | `found late` | `src/projection/targets.jl` | Very large `target_exponent` values (e.g. `10`) push targets far outside ``[-V, V]`` with zero weight. |
+| [#83](https://github.com/michakraus/ParticleRemapping.jl/issues/83) | `K40` | `found late` | `src/projection/targets.jl` | Negative marker weights with `target_exponent > 0` throw raw `^` `DomainError` or target-node `ArgumentError` without naming marker weights. |
+| [#84](https://github.com/michakraus/ParticleRemapping.jl/issues/84) | `K53` | `found late` | `src/projection/targets.jl:248-280` | Unguarded offset axes, mismatched lengths, mixed-sign `fval`, and non-finite inputs in `projection_target_weights`. |
+| [#85](https://github.com/michakraus/ParticleRemapping.jl/issues/85) | `K58` | `found late` | `src/projection/structure.jl:193` | Unguarded interior `s`, `hold`, `every`, empty `Z0`, and non-finite `τ` in `mean_field_step_frames`. |
+| [#86](https://github.com/michakraus/ParticleRemapping.jl/issues/86) | `K60` | `found late` | `ext/ParticleRemappingMakieExt/projection.jl:236` | Unguarded empty inputs, non-finite or extreme coordinates, and `framerate <= 0` in `animate_mean_field_step`. |

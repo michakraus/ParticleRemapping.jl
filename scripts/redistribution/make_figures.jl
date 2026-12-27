@@ -63,7 +63,7 @@ long = declustering_relaxation(q, v; Lx = ex.Lx, σx = ex.σx, σv = ex.σv, ste
     iterations = 40)
 animate_target_relaxation(out("redistribution-relaxation.mp4"), long.history; Lx = ex.Lx)
 
-# outside the verification set-up (KNOWN_ISSUES K2): 900 markers, the default relaxation
+# outside the verification set-up (GitHub issue #68, legacy K2): 900 markers, the default relaxation
 rng = MersenneTwister(1)
 x9, v9 = 2π .* rand(rng, 900), randn(rng, 900)
 r9 = declustering_relaxation(x9, v9; Lx = method.Lx, σx = method.σx, σv = method.σv)

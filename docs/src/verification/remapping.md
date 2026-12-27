@@ -127,24 +127,25 @@ VlasovMethods 0.5.1, family ``W`` at ``T = 5``, ``V = 3``, seed ``0``, positive 
 
 ## Known issues
 
-Active Remapping entries from `KNOWN_ISSUES.md` are tracked in the
-[Known issues](@ref verification-known-issues) appendix:
+Active Remapping issues are tracked on
+[GitHub Issues](https://github.com/michakraus/ParticleRemapping.jl/issues) (see
+[Known issues](@ref verification-known-issues)):
 
-- **`K9`** (`src/remapping/gauge.jl` `function gauge_newton_step(`, `found late`):
+- **[#66](https://github.com/michakraus/ParticleRemapping.jl/issues/66)** (legacy `K9`,
+  `src/remapping/gauge.jl` `function gauge_newton_step(`, `found late`):
   `gauge_newton_step` with `solver = :schur` converts the sparse periodic block-tridiagonal Schur
   complement to a dense `Matrix` and solves by Jacobi-equilibrated SVD
   `pinv(S ./ d ./ d'; rtol = 1e-10)` at ``O((\lvert\mathcal{K}\rvert N_g)^3)`` cost rather than
   exploiting the periodic block-tridiagonal structure at ``O(\lvert\mathcal{K}\rvert^3 N_g)``.
-- **`K41`** (`src/remapping/gauge.jl` `function gauge_newton_step(`, `found late`): the fixed
+- **[#67](https://github.com/michakraus/ParticleRemapping.jl/issues/67)** (legacy `K41`,
+  `src/remapping/gauge.jl` `function gauge_newton_step(`, `found late`): the fixed
   relative tolerance `rtol = 1e-10` in the equilibrated Schur `pinv` lies below `Float32` round-off
   (``\varepsilon \approx 1.2 \times 10^{-7}``), so singular values at round-off are retained in
   `Float32`; in `BigFloat`, `gauge_newton_step` throws `MethodError` because `LinearAlgebra` has no
   `svd!` method for `BigFloat`.
-- **`K42`** (`src/remapping/gauge.jl` `function gauge_kkt_matrix(`, `defect`): `gauge_kkt_matrix`
-  infers `Any`, so the `solver = :kkt` branch of `gauge_newton_step` infers `Tuple{Any, Any}`.
 
-See [Known issues](@ref verification-known-issues) for the cross-subsystem summary and
-`KNOWN_ISSUES.md` at the repository root for complete reproducers.
+See [Known issues](@ref verification-known-issues) for the label conventions and
+[GitHub Issues](https://github.com/michakraus/ParticleRemapping.jl/issues) for complete reproducers.
 
 ## Counts against the source note
 

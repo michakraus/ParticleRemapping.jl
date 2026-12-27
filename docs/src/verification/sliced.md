@@ -115,20 +115,13 @@ the Jacobian fold and subsequent non-finite linear solve.
 
 ## Known issues
 
-All active issues tracked for `SlicedRedistribution` in `KNOWN_ISSUES.md` are summarised below;
-full reproducers and discovery dates live in `KNOWN_ISSUES.md` and the
-[known issues appendix](@ref verification-known-issues).
+Active issues tracked for `SlicedRedistribution` live on
+[GitHub Issues](https://github.com/michakraus/ParticleRemapping.jl/issues) (see
+[Known issues](@ref verification-known-issues)):
 
-| ID | Location | Kind | Summary |
-|:--|:--|:--|:--|
-| `K5` | `src/sliced/map.jl:164` | `docs` | `remap(::SlicedQuantileRemap, ·)` computes ``\mu`` from the state by a predictor–corrector loop, so the map is canonical only for the frozen plan and ``\mu``. |
-| `K6` | `src/sliced/squeeze.jl` | `found late` | In the 900-marker long-time experiment, the weight squeeze displaces tail-slot markers by up to ``3.46`` from their anchors. |
-| `K27` | `src/sliced/diagnostics.jl:8` | `defect` | `periodic_wrap(x, Lx)` rounds a position a few ulp below ``-L_x`` up to ``L_x``, outside ``[-L_x, L_x)``. |
-| `K46` | `ext/ParticleRemappingMakieExt/sliced.jl:204-205` | `found late` | `_animate_run` and `animate_long_time_run` pass zero-span limits to Makie `limits!` when `times[end] == 0.0` or all `empty` and `rstd` entries are zero. |
-| `K56` | `src/sliced/frames.jl:115` | `found late` | `lift_frames` validates only that `before.x` is an `AbstractVector`, leaving negative counts, mismatched plan length, zero weights/mass, and non-finite coordinates unguarded. |
-| `K57` | `src/sliced/frames.jl:167` | `found late` | `position_plane_frames` slices `mk.x[1, :]` and `mk.x[2, :]` with 1-based row indices, throwing `BoundsError` on 0-based `AbstractMatrix` markers. |
-| `K61` | `src/sliced/frames.jl:125` | `found late` | `lift_frames` allocates its buffer from `before`, throwing `MethodError: Cannot convert` when `before` holds `SubArray` fields. |
-| `K62` | `src/sliced/frames.jl:164` | `found late` | `position_plane_frames` returns an `OffsetVector` rather than a `Vector` on a 0-based `AbstractVector` of stages. |
-| `K63` | `src/sliced/frames.jl:122` | `found late` | `lift_frames` computes `m .* w .* v` and `p ./ (m .* w)` without scaling, overflowing or underflowing at extreme mass and weight scales. |
-| `K64` | `test/sliced/frames.jl:235-242` | `missing test` | `test/sliced/frames.jl` tests 1D-1V refusal in `position_plane_frames` only on 100 markers, so dropping `mk.x isa AbstractMatrix` survives. |
-| `K65` | `test/sliced/frames.jl:185-233` | `missing test` | `test/sliced/frames.jl` does not test an empty typed vector of 1D-1V stages in `position_plane_frames`, so widening `A <: AbstractMatrix` in `_plane_stage_type` survives. |
+| Issue | Legacy ID | Location | Kind | Summary |
+|:--|:--|:--|:--|:--|
+| [#87](https://github.com/michakraus/ParticleRemapping.jl/issues/87) | `K5` | `src/sliced/map.jl:164` | `docs` | `remap(::SlicedQuantileRemap, ·)` computes ``\mu`` from the state by a predictor–corrector loop, so the map is canonical only for the frozen plan and ``\mu``. |
+| [#88](https://github.com/michakraus/ParticleRemapping.jl/issues/88) | `K6` | `src/sliced/squeeze.jl` | `found late` | In the 900-marker long-time experiment, the weight squeeze displaces tail-slot markers by up to ``3.46`` from their anchors. |
+| [#89](https://github.com/michakraus/ParticleRemapping.jl/issues/89) | `K56` | `src/sliced/frames.jl:115` | `found late` | `lift_frames` validates only that `before.x` is an `AbstractVector`, leaving negative counts, mismatched plan length, zero weights/mass, and non-finite coordinates unguarded. |
+| [#90](https://github.com/michakraus/ParticleRemapping.jl/issues/90) | `K63` | `src/sliced/frames.jl:122` | `found late` | `lift_frames` computes `m .* w .* v` and `p ./ (m .* w)` without scaling, overflowing or underflowing at extreme mass and weight scales. |

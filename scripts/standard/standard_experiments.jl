@@ -44,7 +44,7 @@ const stop = ParticleRemapping.Projection._fit_stop
 # each outcome, every fit lists the return codes and iterations that it ends on and the largest |v|
 # after it (`nothing` where no page quotes it), followed by the time and the error of the remap that
 # fails. The kick–drift run fails at t = 10 on Julia 1.13 and at t = 15 on Julia 1.14, through a
-# zero or an underflowing target weight (KNOWN_ISSUES.md, K11 and K18).
+# zero or an underflowing target weight (GitHub issues #76 and #79; legacy K11 and K18).
 const HISTORY = Dict(
     :projection => (
         (fits = (((("MAXITERS", 20),), "26.8–36.2"),), t_fail = 10.0,
