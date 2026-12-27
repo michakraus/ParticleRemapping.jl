@@ -100,11 +100,10 @@ same way.
 
 The scalar `density(x, v) = positive(periodic_wrap(x − π, π), v)` is the positive density of
 the case (see [`case_density`](@ref)) on the shifted positions. It is defined outside the box
-too, and is periodic in `x` with the period `2π`; as the positive density of the case, it is
-`NaN` for `|v|` above about `1.34e154` and throws a `DomainError` near `floatmax`. The represented
-density of the case is not the example's: with it, the projection throws on `W(144, 5)` at each
-of the 5 seeds of the standard test set. The box is `L = 2π` and `V = Float64(V)`, the mass
-`m = 1.2` and `N` the number of markers.
+too, is periodic in `x` with the period `2π`, and underflows to `0.0` for all finite extreme
+`|v|`. The represented density of the case is not the example's: with it, the projection throws
+on `W(144, 5)` at each of the 5 seeds of the standard test set. The box is `L = 2π` and
+`V = Float64(V)`, the mass `m = 1.2` and `N` the number of markers.
 
 `wave_example` adds no check of its own: an argument that [`wave_case`](@ref) or
 [`StandardCase`](@ref) refuses throws their `ArgumentError`.

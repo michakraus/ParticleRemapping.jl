@@ -269,6 +269,10 @@ end
     # a scalar of one point, defined outside the box too
     @test ex.density(1.0, 0.5) isa Float64
     @test isfinite(ex.density(1.0, 4.0)) && isfinite(ex.density(-7.0, -5.0))
+    @test ex.density(1.0, 1e155) === 0.0
+    @test ex.density(1.0, 1e308) === 0.0
+    @test ex.density(1.0, 4_000_000_000) === 0.0
+    @test wave_example(; T = 0).density(1.0, 4_000_000_000) === 0.0
 end
 
 @testset "wave_example: other sizes, rungs, seeds and boxes" begin
