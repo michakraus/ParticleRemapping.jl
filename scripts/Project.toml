@@ -17,7 +17,6 @@ CairoMakie = "0.15"
 Dates = "1"
 HDF5 = "0.17"
 Statistics = "1"
-VlasovMethods = "0.5.1"
 
 [sources]
 ParticleRemapping = {path = ".."}
