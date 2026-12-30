@@ -19,20 +19,14 @@ const NON_PUBLIC_QUALIFIED = (
 # ParticleRemappingVlasovMethodsExt ignore tuples. Declared before the root
 # test_explicit_imports call because ExplicitImports walks every extension
 # already loaded in the same worker process.
-const VLASOV_NON_OWNER_IMPORTS = (
-    :PeriodicBasisSpline,  # PoissonSolvers (not a direct dependency; imported via VlasovMethods)
-    :Potential            # PoissonSolvers (not a direct dependency; imported via VlasovMethods)
-)
 const VLASOV_NON_PUBLIC_IMPORTS = (
     :_REMAP_FAILURES,      # ParticleRemapping
-    :PeriodicBasisSpline,  # PoissonSolvers (imported via VlasovMethods)
-    :Potential,            # PoissonSolvers (imported via VlasovMethods)
     :energy,               # VlasovMethods
     :full_leapfrog_step!,  # VlasovMethods
     :update!              # VlasovMethods
 )
 const VLASOV_NON_OWNER_QUALIFIED = (
-    :FFTWBasis,            # PoissonSolvers (not a direct dependency; accessed via VlasovMethods)
+    :PoissonSolvers,       # PoissonSolvers (not a direct dependency; accessed via VlasovMethods)
 )
 const VLASOV_NON_PUBLIC_QUALIFIED = (
     :AbstractRemapTrigger,         # ParticleRemapping
@@ -49,12 +43,11 @@ const VLASOV_NON_PUBLIC_QUALIFIED = (
     :run_realistic_pic,            # ParticleRemapping
     :should_remap,                 # ParticleRemapping
     :symplectic_2form,             # ParticleRemapping
-    :FFTWBasis,                    # PoissonSolvers (accessed via VlasovMethods)
-    :GeometricIntegrators          # VlasovMethods (GeometricIntegrators module)
+    :GeometricIntegrators,         # VlasovMethods (GeometricIntegrators module)
+    :PoissonSolvers                # VlasovMethods (PoissonSolvers module)
 )
 
 test_explicit_imports(ParticleRemapping;
-    all_explicit_imports_via_owners = (; ignore = VLASOV_NON_OWNER_IMPORTS),
     all_explicit_imports_are_public = (; ignore = VLASOV_NON_PUBLIC_IMPORTS),
     all_qualified_accesses_via_owners = (; ignore = VLASOV_NON_OWNER_QUALIFIED),
     all_qualified_accesses_are_public = (;
@@ -65,7 +58,6 @@ using VlasovMethods
 const VLASOV_EXT = Base.get_extension(ParticleRemapping, :ParticleRemappingVlasovMethodsExt)
 @test VLASOV_EXT isa Module
 test_explicit_imports(VLASOV_EXT;
-    all_explicit_imports_via_owners = (; ignore = VLASOV_NON_OWNER_IMPORTS),
     all_explicit_imports_are_public = (; ignore = VLASOV_NON_PUBLIC_IMPORTS),
     all_qualified_accesses_via_owners = (; ignore = VLASOV_NON_OWNER_QUALIFIED),
     all_qualified_accesses_are_public = (; ignore = VLASOV_NON_PUBLIC_QUALIFIED))

@@ -122,8 +122,8 @@ end
 
 @testset "P2: the scripts' draw, on the case's box" begin
     case = bump_on_tail_case()
-    Random.seed!(1234)
-    p = initialize!(ParticleDistribution(1, 1, 10_000), BumpOnTail(κ = 0.3)).particles
+    p = initialize!(
+        ParticleDistribution(1, 1, 10_000), BumpOnTail(; κ = 0.3, seed = 1234)).particles
     x, v, w = vec(p.x), vec(p.v), vec(p.w)
     mk = case.markers
     @test mk.v == v
@@ -131,7 +131,7 @@ end
     @test mk.x == mod.(x, LP2) .- LP2 / 2
     @test all(==(LP2 / 10_000), mk.w)
     @test isapprox(sum(mk.w), LP2; rtol = 1e-14)
-    @test isapprox(maximum(abs, mk.v), 6.1775; rtol = 1e-4)
+    @test isapprox(maximum(abs, mk.v), 5.7909; rtol = 1e-4)
     @test case isa StandardCase
     @test case.family === :P2
     @test case.experiment === :wave
@@ -152,9 +152,12 @@ end
     a = rand()
     Random.seed!(99)
     @test a == rand()
-    bot = BumpOnTail(κ = 0.3)
+    bot = BumpOnTail(; κ = 0.3)
     for (x, v) in ((1.3, 4.2), (-9.0, 0.4), (5.0, -1.7), (10.2, 4.6), (-3.3, 6.5))
-        ref = VlasovMethods.f(x + LP2 / 2, v, bot)
+        fx = VlasovMethods.fₓ(x + LP2 / 2, bot)
+        fv = ((1 - bot.α) * exp(-v^2 / 2) +
+              bot.α / bot.σ * exp(-(v - bot.v₀)^2 / (2 * bot.σ^2))) / sqrt(2π)
+        ref = fx * fv
         @test isapprox(case_density(case, :represented)(x, v), ref; rtol = 1e-14)
         @test isapprox(case_density(case, :positive)(x, v), ref; rtol = 1e-14)
     end
@@ -170,6 +173,7 @@ end
     @test length(other.markers) == 2500
     @test other.V == 8.0
     @test other.parameters.N == 2500 && other.parameters.seed == 2
+    @test other.markers.v != bump_on_tail_case(; N = 2500, seed = 1234).markers.v
     wide = bump_on_tail_case(; N = 100, V = 9)
     @test wide.V == 9.0
     @test wide.parameters.V === 9.0
@@ -194,7 +198,8 @@ end
     p.x[1, :] .= case.markers.x .+ LP2 / 2
     p.v[1, :] .= case.markers.v
     p.w[1, :] .= case.markers.w
-    potential() = VlasovMethods.Potential(VlasovMethods.PeriodicBasisSpline((0.0, LP2), 4, 16))
+    PS = VlasovMethods.PoissonSolvers
+    potential() = PS.Potential(PS.PeriodicBasisSpline((0.0, LP2), 4, 16))
     nh = length(VlasovMethods.coefficients(PoissonField(potential())))
     SS = Snapshots(Float64, 1, N, nh, 251, ParameterSpace(Parameter(:χ, [1.0])))
     integrate_vp(p, (χ = 1.0,), PoissonField(potential()), SS,
@@ -202,8 +207,8 @@ end
     @test r.status === :success
     @test length(r.W) == 251
     @test all(isapprox.(r.W, SS.W[:, 1]; rtol = 1e-12))
-    @test isapprox(r.rate, 0.1582; rtol = 1e-3)
-    @test 6.8 < r.max_v < 7.0
+    @test isapprox(r.rate, 0.1682; rtol = 1e-3)
+    @test 6.3 < r.max_v < 6.6
 end
 
 @testset "the row of a run without remaps" begin

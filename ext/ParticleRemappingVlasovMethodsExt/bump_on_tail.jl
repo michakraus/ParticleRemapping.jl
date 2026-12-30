@@ -8,15 +8,10 @@ function ParticleRemapping.bump_on_tail_case(; N::Integer = 10_000, seed::Intege
         "bump_on_tail_case needs N <= $(typemax(Int)), got N = $N"))
     ε, κ, α, σ, v₀ = 0.03, 0.3, 0.1, 0.5, 4.5
     L = 2π / κ
-    # VlasovMethods' draw takes its accept–reject numbers from the default generator, which is
-    # seeded with `seed` here; the caller's stream is restored after the draw
-    state = copy(Random.default_rng())
-    particles = try
-        Random.seed!(seed)
-        initialize!(ParticleDistribution(1, 1, Int(N)), BumpOnTail(; ε, κ, α, σ, v₀)).particles
-    finally
-        copy!(Random.default_rng(), state)
-    end
+    # VlasovMethods' draw uses `Random.MersenneTwister(seed)` internally, leaving the caller's RNG untouched
+    particles = initialize!(
+        ParticleDistribution(1, 1, Int(N)),
+        BumpOnTail(; ε, κ, α, σ, v₀, seed = Int(seed))).particles
     # the type of a `ParticleDistribution` depends on the values of its dimensions, which
     # inference does not see; the assertion gives the markers their concrete type
     markers = Markers(

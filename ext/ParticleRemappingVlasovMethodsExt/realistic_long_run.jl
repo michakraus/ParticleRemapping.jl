@@ -247,7 +247,8 @@ function _run_realistic_pic_impl(case::ParticleRemapping.RealisticPICCase, metho
     w = Float64.(case.markers.w)
     m = Float64(case.markers.m)
     a = zeros(Float64, length(x))
-    field = PoissonField(Potential(PeriodicBasisSpline((0.0, L), 4, case.nx)))
+    PS = VlasovMethods.PoissonSolvers
+    field = PoissonField(PS.Potential(PS.PeriodicBasisSpline((0.0, L), 4, case.nx)))
     E_buf = Vector{Float64}(undef, n_hist_x)
 
     gx_diag = trigger isa ParticleRemapping.AdaptiveDistortionTrigger ? trigger.gx : 16
@@ -526,7 +527,7 @@ function ParticleRemapping.run_realistic_pic(case::ParticleRemapping.RealisticPI
 end
 
 # ---------------------------------------------------------------------------------------------
-# Continuum reference runners (`:grid_arakawa` on VlasovMethods 0.5.1+, `:spline_galerkin`
+# Continuum reference runners (`:grid_arakawa` on VlasovMethods 0.6+, `:spline_galerkin`
 # conditionally when `GalerkinMidpoint` is defined)
 # ---------------------------------------------------------------------------------------------
 
@@ -608,12 +609,13 @@ function _run_grid_arakawa_reference(case::ParticleRemapping.RealisticPICCase, n
     tg = _continuum_time_grid(tfinal, dt, save_dt; cfl_dt = 1.8 * (L / nx) / V)
     t_save, nsub, dt_eff, nsteps = tg.t_save, tg.nsub, tg.dt_eff, tg.nsteps
 
-    basis = VlasovMethods.FFTWBasis((0.0, L), nx)
+    PS = VlasovMethods.PoissonSolvers
+    basis = PS.FFTWBasis((0.0, L), nx)
     x_eval = collect(Float64, basis.xgrid[1:nx])
     v_eval = collect(range(-V, V; length = nv))
     values = [Float64(case.f(xi, vj)) for xi in x_eval, vj in v_eval]
     dist = VlasovMethods.GridDistribution(values, (0.0, L), (-V, V))
-    model = VlasovMethods.VlasovPoisson(dist, Potential(basis))
+    model = VlasovMethods.VlasovPoisson(dist, PS.Potential(basis))
     hx = Float64(step(dist.x))
     hv = Float64(step(dist.v))
     wx = fill(hx, nx)
@@ -760,9 +762,10 @@ function _run_spline_galerkin_reference(case::ParticleRemapping.RealisticPICCase
     _load_potential = getproperty(VlasovMethods, :_load_potential)
     _tensor_values = getproperty(VlasovMethods, :_tensor_values)
 
+    PS = VlasovMethods.PoissonSolvers
     dist = TensorSplineDistribution(xb, vb, case.f)
     space = SplineFactorSpace(xb, vb)
-    model = VlasovMethods.VlasovPoisson(dist, Potential(xb);
+    model = VlasovMethods.VlasovPoisson(dist, PS.Potential(xb);
         energy_gauge = ShiftedKineticEnergy())
     gm = GalerkinMidpoint(model, (0.0, tfinal), dt_eff; tol = 1e-12, max_iterations = 30)
 

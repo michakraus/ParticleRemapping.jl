@@ -30,7 +30,9 @@ LinearAlgebra = "1"
 Makie = "0.24"
 Printf = "1"
 Random = "1"
-SimpleSplines = "0.5, 0.6, 0.9"
+# VlasovMethods 0.6 requires SimpleSplines 0.9, so the Downgrade job cannot resolve an earlier
+# SimpleSplines series alongside the VlasovMethods extension test environment.
+SimpleSplines = "0.9"
 SparseArrays = "1"
-VlasovMethods = "0.5.1"
+VlasovMethods = "0.6"
 julia = "1.13"
