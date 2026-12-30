@@ -1,0 +1,1 @@
+- **Compat-only bump: `SimpleSplines` `[compat]` now accepts `0.7` and `0.8` alongside `0.5`, `0.6`, and `0.9`.** All five minor series (`0.5.0`, `0.6.6`, `0.7.0`, `0.8.2`, `0.9.0`) pass the B-spline, redistribution, redistribution-docs, and root `ExplicitImports` tests (`1795/1795` each); no code or behaviour changes.
