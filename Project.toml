@@ -25,7 +25,9 @@ ParticleRemappingVlasovMethodsExt = "VlasovMethods"
 
 [compat]
 ForwardDiff = "1.4"
-GeometricSolvers = "0.1"
+# VlasovMethods 0.6 requires GeometricSolvers 0.1.8, so the Downgrade job cannot resolve an
+# earlier GeometricSolvers patch alongside the VlasovMethods extension test environment.
+GeometricSolvers = "0.1.8"
 LinearAlgebra = "1"
 Makie = "0.24"
 Printf = "1"

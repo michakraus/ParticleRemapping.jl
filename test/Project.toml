@@ -19,7 +19,9 @@ Aqua = "0.8.14"
 ExplicitImports = "1.15"
 JSON = "1"
 ParallelTestRunner = "2.10"
-ReducedComplexityModeling = "0.6"
+# VlasovMethods 0.6 requires ReducedComplexityModeling 0.6.1, so the Downgrade job cannot resolve
+# 0.6.0 alongside the VlasovMethods extension test environment.
+ReducedComplexityModeling = "0.6.1"
 Test = "1"
 
 [sources]
