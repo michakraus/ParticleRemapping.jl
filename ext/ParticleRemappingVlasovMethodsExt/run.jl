@@ -29,7 +29,8 @@ function _march(case::StandardCase, steps::Integer, method, R::Integer, Mref)
     w = copy(case.markers.w)
     m = case.markers.m
     a = zeros(length(x))
-    field = PoissonField(Potential(PeriodicBasisSpline((0.0, L), p.degree + 1, p.cells)))
+    PS = VlasovMethods.PoissonSolvers
+    field = PoissonField(PS.Potential(PS.PeriodicBasisSpline((0.0, L), p.degree + 1, p.cells)))
     history = (;
         t = Float64[], W = Float64[], M = Vector{Float64}[], deviation = Float64[],
         grid = PeriodicGrid(L, 16), dt, hL, Mref)

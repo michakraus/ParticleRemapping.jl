@@ -81,12 +81,12 @@ end
     bump_on_tail_case(; N = 10_000, seed = 1234, V = 8.0)
 
 The case P2 of family `:P2`, the bump-on-tail run of VlasovMethods' scripts: the markers of
-VlasovMethods' own draw, `Random.seed!(seed)` and
-`initialize!(ParticleDistribution(1, 1, N), BumpOnTail(κ = 0.3))`, with their positions moved
-into the case's box by `mod(x, L) − L/2`, on `L = 2π/0.3` and the box `V`, with mass `1` and the
-experiment `:wave`. The state of the default generator is saved before the draw and restored
-after it, so the caller's stream does not change. The one density in both fields is `f(x + L/2,
-v)`, `f = (1 − ε cos κx) ((1 − α) e^{−v²/2} + (α/σ) e^{−(v − v₀)²/(2σ²)})/√(2π)` of
+VlasovMethods' own draw,
+`initialize!(ParticleDistribution(1, 1, N), BumpOnTail(κ = 0.3, seed = seed))`, with their
+positions moved into the case's box by `mod(x, L) − L/2`, on `L = 2π/0.3` and the box `V`, with
+mass `1` and the experiment `:wave`. `BumpOnTail` draws from its own seeded generator, so the
+caller's stream does not change. The one density in both fields is `f(x + L/2, v)`,
+`f = (1 − ε cos κx) ((1 − α) e^{−v²/2} + (α/σ) e^{−(v − v₀)²/(2σ²)})/√(2π)` of
 `BumpOnTail`, `ε = 0.03`, `κ = 0.3`, `α = 0.1`, `σ = 0.5`, `v₀ = 4.5`.
 
 `parameters` holds the run of [`run_pic`](@ref): `cells = 16` and `degree = 3` of the potential,

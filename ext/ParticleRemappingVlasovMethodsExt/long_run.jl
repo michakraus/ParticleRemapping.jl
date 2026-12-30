@@ -94,7 +94,8 @@ function _march_long(case::StandardCase, steps::Int, sample_every::Int, n_modes:
     w = Float64.(case.markers.w)
     m = Float64(case.markers.m)
     a = zeros(Float64, length(x))
-    field = PoissonField(Potential(PeriodicBasisSpline((0.0, L), p.degree + 1, p.cells)))
+    PS = VlasovMethods.PoissonSolvers
+    field = PoissonField(PS.Potential(PS.PeriodicBasisSpline((0.0, L), p.degree + 1, p.cells)))
     hist = (;
         t = Float64[], W = Float64[], K = Float64[], E = Float64[], P = Float64[],
         modes = Vector{Float64}[], dt, L, n_modes)

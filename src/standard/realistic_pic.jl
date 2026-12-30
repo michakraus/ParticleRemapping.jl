@@ -1163,7 +1163,7 @@ function run_realistic_pic end
                             nv = 256, dt = 0.05, save_dt = 0.5)
 
 Run a continuum 1D1V Vlasov–Poisson reference solver for `case`. Supports `:grid_arakawa` on
-`VlasovMethods 0.5.1+` and `:spline_galerkin` whenever `isdefined(VlasovMethods, :GalerkinMidpoint)`.
+`VlasovMethods 0.6+` and `:spline_galerkin` whenever `isdefined(VlasovMethods, :GalerkinMidpoint)`.
 
 Needs `using VlasovMethods`, which loads `ParticleRemappingVlasovMethodsExt`.
 """

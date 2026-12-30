@@ -3,7 +3,7 @@ module ParticleRemappingVlasovMethodsExt
 # The downstream family P of the standard test set on VlasovMethods' particle model: the case P2
 # of VlasovMethods' own bump-on-tail draw, and the runners of a case of family P with a remap every
 # R steps. `full_leapfrog_step!`, `energy` and `update!` are internal names of VlasovMethods;
-# `Potential` and `PeriodicBasisSpline` are PoissonSolvers' names, which VlasovMethods uses.
+# `Potential`, `PeriodicBasisSpline` and `FFTWBasis` live in `VlasovMethods.PoissonSolvers`.
 
 using LinearAlgebra: dot, norm
 using ParticleRemapping: ParticleRemapping, AbstractRemap, Markers, PeriodicGrid,
@@ -12,10 +12,9 @@ using ParticleRemapping: ParticleRemapping, AbstractRemap, Markers, PeriodicGrid
                          kinetic_energy, long_pic_method, momentum, pack, periodic_wrap,
                          phase_cell_statistics, pic_method, remap, total_momentum,
                          _REMAP_FAILURES
-using Random: Random
 using SimpleSplines: SimpleSplines
-using VlasovMethods: VlasovMethods, BumpOnTail, ParticleDistribution, PeriodicBasisSpline,
-                     PoissonField, Potential, energy, full_leapfrog_step!, initialize!,
+using VlasovMethods: VlasovMethods, BumpOnTail, ParticleDistribution,
+                     PoissonField, energy, full_leapfrog_step!, initialize!,
                      update!
 
 include("bump_on_tail.jl")
