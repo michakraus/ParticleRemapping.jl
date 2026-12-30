@@ -1,0 +1,1 @@
+- **Compat-only bump: `GeometricSolvers` `[compat]` floor raised from `0.1` to `0.1.8`.** Matches `VlasovMethods 0.6`'s `GeometricSolvers` floor so the `Downgrade` job resolves all lower bounds cleanly; no code or behaviour changes.
